@@ -1,38 +1,83 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>APEX — Suzuka</title><link rel="stylesheet" href="/src/style.css"><link rel="icon" href="data:,"></head>
-<body>
-<div id="loading"><div><strong>APEX<span> //</span></strong><p id="stage">SUZUKA　 /　 PREPARANDO CIRCUITO</p><progress max="100" value="10"></progress></div></div>
-<main id="menu" hidden>
-<header><b>APEX<span> //</span></b><em>TIME TRIAL　 /　 01</em></header>
-<section id="home">
-<small><i></i> JAPÓN　 /　 CONTRARRELOJ</small>
-<h1>SUZUKA</h1>
-<p class="car">APEX 02　 <span>●</span>　SECO　 /　 5,807 KM</p>
-<button id="play">Salir a pista <b>↗</b></button><button id="config">Configuración <b>＋</b></button>
-<button id="help">Controles <b>＋</b></button>
-</section>
-<section id="settings" hidden>
-<h2>Configuración</h2>
-<label>Gráficos<select id="quality"><option>Rendimiento</option><option selected>Equilibrado</option><option>Calidad</option></select></label>
-<label>Asistencias <input id="assist" type="checkbox" checked></label>
-<label>Movimiento de cámara <input id="motion" type="range" value="65"></label>
-<label>Sensibilidad <input id="sensitivity" type="range" min="50" max="140" value="100"></label>
-<label>Volumen <input id="volume" type="range" value="52"></label>
-<button id="apply">Aplicar y volver <b>↵</b></button>
-</section>
-<section id="keys" hidden>
-<h2>Controles</h2>
-<p>W / S　·　RT / LT　　 Acelerar / Frenar</p><p>A / D　·　Stick izquierdo　　 Dirección</p><p>C　·　Y　　 Cambiar cámara</p><p>E　·　RB　　 Mantener DRS en recta</p><p>Shift　·　A　　 Desplegar ERS</p><p>R　·　X　　 Reiniciar vuelta</p><p>Esc　·　Start　　 Pausa</p><p>F2　　 Diagnóstico</p>
-<button id="back">Volver <b>↵</b></button>
-</section>
-<footer>SUZUKA INTERNATIONAL RACING COURSE <em>34°50′ N　 136°32′ E</em></footer>
-</main>
-<div id="hud" hidden>
-<div class="panel timing"><small id="lap">VUELTA 01</small><strong id="time">0:00.000</strong>
-<div id="sectors"></div><div id="best"></div><div id="delta"></div></div>
-<canvas width="430" height="215" id="map"></canvas>
-<div id="notice"></div><div id="tyres"></div>
-<div class="panel dash"><div class="bar"><i id="rpm"></i></div><div id="speed"></div><div id="power"></div><div class="bar"><i id="gas"></i></div><div class="bar"><i id="brake"></i></div></div>
-<pre id="debug" hidden></pre>
-</div>
-<script type="module" src="/src/app.js"></script></body></html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>APEX — Suzuka</title>
+    <link rel="stylesheet" href="/src/style.css" />
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <div id="loading">
+      <div>
+        <strong>APEX<span> //</span></strong>
+        <p id="stage">SUZUKA　 /　 PREPARANDO CIRCUITO</p>
+        <progress max="100" value="10"></progress>
+      </div>
+    </div>
+    <main id="menu" hidden>
+      <header>
+        <b>APEX<span> //</span></b
+        ><em>TIME TRIAL　 /　 01</em>
+      </header>
+      <section id="home">
+        <small><i></i> JAPÓN　 /　 CONTRARRELOJ</small>
+        <h1>SUZUKA</h1>
+        <p class="car">APEX 02　 <span>●</span>　SECO　 /　 5,807 KM</p>
+        <button id="play">Salir a pista <b>↗</b></button
+        ><button id="config">Configuración <b>＋</b></button>
+        <button id="help">Controles <b>＋</b></button>
+      </section>
+      <section id="settings" hidden>
+        <h2>Configuración</h2>
+        <label
+          >Gráficos<select id="quality">
+            <option>Rendimiento</option>
+            <option selected>Equilibrado</option>
+            <option>Calidad</option>
+          </select></label
+        >
+        <label>Asistencias <input id="assist" type="checkbox" checked /></label>
+        <label>Movimiento de cámara <input id="motion" type="range" value="65" /></label>
+        <label
+          >Sensibilidad <input id="sensitivity" type="range" min="50" max="140" value="100"
+        /></label>
+        <label>Volumen <input id="volume" type="range" value="52" /></label>
+        <button id="apply">Aplicar y volver <b>↵</b></button>
+      </section>
+      <section id="keys" hidden>
+        <h2>Controles</h2>
+        <p>W / S　·　RT / LT　　 Acelerar / Frenar</p>
+        <p>A / D　·　Stick izquierdo　　 Dirección</p>
+        <p>C　·　Y　　 Cambiar cámara</p>
+        <p>E　·　RB　　 Mantener DRS en recta</p>
+        <p>Shift　·　A　　 Desplegar ERS</p>
+        <p>R　·　X　　 Reiniciar vuelta</p>
+        <p>Esc　·　Start　　 Pausa</p>
+        <p>F2　　 Diagnóstico</p>
+        <button id="back">Volver <b>↵</b></button>
+      </section>
+      <footer>SUZUKA INTERNATIONAL RACING COURSE <em>34°50′ N　 136°32′ E</em></footer>
+    </main>
+    <div id="hud" hidden>
+      <div class="panel timing">
+        <small id="lap">VUELTA 01</small><strong id="time">0:00.000</strong>
+        <div id="sectors"></div>
+        <div id="best"></div>
+        <div id="delta"></div>
+      </div>
+      <canvas width="430" height="215" id="map"></canvas>
+      <div id="notice"></div>
+      <div id="tyres"></div>
+      <div class="panel dash">
+        <div class="bar"><i id="rpm"></i></div>
+        <div id="speed"></div>
+        <div id="power"></div>
+        <div class="bar"><i id="gas"></i></div>
+        <div class="bar"><i id="brake"></i></div>
+      </div>
+      <pre id="debug" hidden></pre>
+    </div>
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>
