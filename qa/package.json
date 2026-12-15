@@ -1,0 +1,8 @@
+{
+  "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
+    "jsdom": "^26.1.0",
+    "node-gles-webgl2": "^0.5.2",
+    "web-audio-engine": "^0.13.4"
+  }
+}

@@ -1,0 +1,355 @@
+import * as T from 'three'
+import { vehicle, step, copy, timer, dt } from './physics.js'
+import { track, clamp, L } from './track.js'
+import { world } from './world.js'
+import { createCar } from './car.js'
+import { audio } from './audio.js'
+import { vec } from './art.js'
+const $ = (id) => document.getElementById(id),
+  progress = document.querySelector('progress')
+const frame = () => new Promise((r) => requestAnimationFrame(r))
+const prefs = ['quality', 'assist', 'volume', 'motion', 'sensitivity']
+for (const key of prefs) {
+  const v = localStorage.getItem('apex2.' + key)
+  if (v != null) {
+    if (key === 'assist') $(key).checked = v === 'true'
+    else $(key).value = v
+  }
+}
+const quality = $('quality').selectedIndex
+let road,
+  scene,
+  renderer,
+  cam,
+  car,
+  light,
+  sound,
+  camIndex = 0,
+  playing = false,
+  acc = 0,
+  prevTime = 0,
+  stats = false
+let c = vehicle(),
+  old = vehicle(),
+  visual = vehicle(),
+  clock = timer()
+const keys = new Set(),
+  padButtons = [],
+  input = {},
+  names = ['T-CAM', 'COCKPIT', 'HALO', 'CHASE', 'EXTERIOR']
+const views = [
+  [0, 1.34, 0.47, 68, 0.21],
+  [0, 0.865, 0.065, 78, 0.07],
+  [0, 1.15, -0.34, 79, 0.119],
+  [0, 2.28, 5.75, 60, 0.191],
+  [0.89, 0.68, 4.23, 74, 0.074],
+]
+const offset = vec()
+let noticeUntil = 0,
+  dx = 0,
+  dy = 0,
+  shake = 0
+function note(message) {
+  $('notice').textContent = message
+  noticeUntil = performance.now() + 1650
+}
+function change() {
+  camIndex = (camIndex + 1) % views.length
+  note(names[camIndex])
+}
+function reset() {
+  const best = clock.best,
+    bestSplits = clock.bestSplits
+  clock = timer()
+  Object.assign(clock, { best, bestSplits })
+  c = vehicle()
+  copy(old, c)
+  acc = 0
+  note('Vuelta reiniciada')
+}
+function toggle() {
+  playing = !playing
+  keys.clear()
+  acc = 0
+  prevTime = performance.now()
+  $('menu').hidden = playing
+  $('hud').hidden = !playing
+  if (playing) {
+    sound ??= audio()
+    sound.start()
+    note(names[camIndex])
+  } else {
+    sound?.stop()
+    $('play').innerHTML = 'Continuar <b>↗</b>'
+    panel('home')
+  }
+}
+function panel(id) {
+  for (const k of ['home', 'keys', 'settings']) $(k).hidden = k !== id
+}
+$('play').onclick = toggle
+$('help').onclick = () => panel('keys')
+$('config').onclick = () => panel('settings')
+$('back').onclick = () => panel('home')
+$('apply').onclick = () => {
+  for (const k of prefs) localStorage.setItem('apex2.' + k, k === 'assist' ? $(k).checked : $(k).value)
+  if (quality !== $('quality').selectedIndex) location.reload()
+  panel('home')
+}
+addEventListener('keydown', (e) => {
+  if (e.repeat || !car || !$('loading').hidden) return
+  keys.add(e.code)
+  if (e.code === 'Escape' && playing) toggle()
+  if (!playing) return
+  if (e.code === 'KeyC') change()
+  if (e.code === 'KeyR') reset()
+  if (e.code === 'F2') {
+    e.preventDefault()
+    stats = !stats
+    $('debug').hidden = !stats
+  }
+})
+addEventListener('keyup', (e) => keys.delete(e.code))
+addEventListener('blur', () => {
+  keys.clear()
+  if (playing) toggle()
+})
+function controls() {
+  const pad = Array.from(navigator.getGamepads?.() || []).find(Boolean)
+  const button = (i) => pad?.buttons[i]?.value || 0
+  const edge = (i) => {
+    const state = button(i) > 0.5,
+      down = state && !padButtons[i]
+    padButtons[i] = state
+    return down
+  }
+  if (edge(9) && car) toggle()
+  if (!playing) return
+  if (edge(3)) change()
+  if (edge(2)) reset()
+  const axis = pad?.axes[0] || 0
+  const key = (...codes) => Number(codes.some((k) => keys.has(k)))
+  input.turn = clamp(
+    ((key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') ||
+      Math.sign(axis) * Math.max(0, (Math.abs(axis) - 0.085) / 0.915) ** 1.45) *
+      $('sensitivity').value) /
+      100,
+    -1,
+    1,
+  )
+  input.gas = key('KeyW', 'ArrowUp') || button(7)
+  input.brake = key('KeyS', 'ArrowDown', 'Space') || button(6)
+  input.ers = key('ShiftLeft', 'ShiftRight') || button(0)
+  input.drs = key('KeyE') || button(5)
+  input.assist = $('assist').checked
+}
+function place(alpha, elapsed, now) {
+  const mix = (a, b, f) => a[f] + (b[f] - a[f]) * alpha
+  copy(visual, c)
+  for (const k of ['s', 'd', 'e', 'steer', 'ax', 'ay']) visual[k] = mix(old, c, k)
+  visual.wheels.forEach((w, i) => {
+    for (const k of ['spin', 'angle', 'travel']) w[k] = mix(old.wheels[i], c.wheels[i], k)
+  })
+  const p = road.sample(visual.s, visual.d),
+    root = car.root
+  root.position.set(p.x, p.y - (p.surface === 'kerb' ? 0.046 : 0) + 0.009, p.z)
+  root.rotation.set(Math.atan(p.grade), -p.h - visual.e, Math.atan(p.bank), 'YXZ')
+  car.animate(visual)
+  light(root.position)
+  if (!playing) {
+    cam.position.copy(root.localToWorld(offset.set(3.55 + Math.sin(now * 0.00019) * 0.16, 1.48, -6.22)))
+    cam.lookAt(root.localToWorld(offset.set(0.83, 0.48, 0.32)))
+    cam.fov = 37
+  } else {
+    const [x, y, z, fov, pitch] = views[camIndex],
+      motion = +$('motion').value / 100
+    dx += (c.ay - dx) * (1 - Math.exp(-7 * elapsed))
+    dy += (c.ax - dy) * (1 - Math.exp(-9 * elapsed))
+    shake +=
+      (c.wheels.reduce((sum, w) => sum + w.travel, 0) * 0.25 - shake) * (1 - Math.exp(-18 * elapsed))
+    offset.set(
+      x - dx * 0.0018 * motion,
+      y + motion * (shake + c.impact * 0.016 * Math.sin(now * 0.077)),
+      z + dy * 0.0035 * motion,
+    )
+    cam.position.copy(root.localToWorld(offset))
+    cam.quaternion.copy(root.quaternion)
+    cam.rotateY(-c.r * 0.083 * motion)
+    cam.rotateX(-pitch + dy * 0.0017 * motion)
+    cam.rotateZ(dx * 0.0011 * motion)
+    cam.fov = fov + Math.min(7, c.u * 0.074) * motion
+  }
+  cam.updateProjectionMatrix()
+}
+const fmt = (t) => Math.floor(t / 60) + ':' + (t % 60).toFixed(3).padStart(6, '0')
+const map = $('map').getContext('2d'),
+  outline = new Path2D()
+function updateHUD(now) {
+  if (now > noticeUntil) $('notice').textContent = ''
+  $('speed').innerHTML = '<b>' + c.gear + '</b>' + Math.round(c.u * 3.6) + ' <small>KM/H</small>'
+  $('power').textContent =
+    'ERS ' +
+    Math.round(c.ers) +
+    '% ' +
+    (c.boost ? '⚡' : '') +
+    '  DRS ' +
+    (c.drs ? 'ON' : '—') +
+    '  ' +
+    Math.round(c.rpm)
+  $('rpm').style.width = c.rpm / 150 + '%'
+  $('gas').style.width = input.gas * 100 + '%'
+  $('brake').style.width = input.brake * 100 + '%'
+  $('lap').textContent = 'VUELTA  ' + String(clock.lap).padStart(2, '0')
+  $('time').textContent = fmt(clock.time)
+  $('best').textContent = 'MEJOR  ' + (clock.best ? fmt(clock.best) : '—')
+  const splits = clock.time < 8 && clock.last ? clock.lastSplits : clock.splits
+  $('sectors').textContent = [0, 1, 2]
+    .map((i) => (splits[i] ? (splits[i] - (splits[i - 1] || 0)).toFixed(2) : 'S' + (i + 1)))
+    .join('  ')
+  $('delta').textContent =
+    'Δ  ' +
+    (clock.best ? (clock.delta >= 0 ? '+' : '') + clock.delta.toFixed(3) : '—') +
+    (clock.last ? '   ANT ' + fmt(clock.last) : '')
+  $('tyres').textContent = c.wheels
+    .map(
+      (w, i) =>
+        ['DI', 'DD', 'TI', 'TD'][i] +
+        ' ' +
+        Math.round(w.temp) +
+        '°  ' +
+        (100 * w.wear).toFixed(1) +
+        '%' +
+        (i === 1 ? '\n' : '   '),
+    )
+    .join('')
+  map.clearRect(0, 0, 430, 215)
+  map.lineWidth = 6
+  map.strokeStyle = '#ffffffca'
+  map.stroke(outline)
+  map.beginPath()
+  map.arc(355 + car.root.position.x * 0.194, 125 + car.root.position.z * 0.194, 10, 0, 7)
+  map.fillStyle = '#ff4026'
+  map.fill()
+  map.lineWidth = 3
+  map.stroke()
+}
+let duration = 0,
+  frames = 0,
+  simMs = 0,
+  ui = 0
+function animate(now) {
+  const elapsed = Math.min(0.1, (now - prevTime) * 0.001)
+  prevTime = now
+  controls()
+  if (playing) {
+    const start = performance.now()
+    acc += elapsed
+    while (acc >= dt) {
+      copy(old, c)
+      step(c, input, road)
+      clock.tick(c)
+      acc -= dt
+    }
+    simMs += performance.now() - start
+    sound.update(c, input.gas, $('volume').value / 100)
+    if (clock.best && clock.best !== Number(localStorage.getItem('apex2.best'))) {
+      localStorage.setItem('apex2.best', clock.best)
+      localStorage.setItem('apex2.splits', JSON.stringify(clock.bestSplits))
+    }
+  }
+  place(playing ? acc / dt : 1, elapsed, now)
+  if (playing && now - ui > 33) {
+    updateHUD(now)
+    ui = now
+  }
+  renderer.render(scene, cam)
+  frames++
+  if (now - duration >= 700) {
+    const ms = (now - duration) / frames,
+      info = renderer.info
+    if (stats)
+      $('debug').textContent = [
+        (1000 / ms).toFixed(1) + ' FPS   ' + ms.toFixed(2) + ' ms',
+        info.render.calls + ' draws   ' + info.render.triangles + ' tris',
+        'Sim ' + (simMs / frames).toFixed(2) + ' ms/frame',
+        'Heap ' +
+          (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '—') +
+          '   ' +
+          info.memory.textures +
+          ' tex',
+        (c.u * 3.6).toFixed(1) + ' km/h   δ ' + (c.steer * 57.296).toFixed(2) + '°',
+        's ' + c.s.toFixed(1) + ' m   d ' + c.d.toFixed(2) + ' m',
+        '    CARGA    DERIVA   SLIP',
+        ...c.wheels.map(
+          (w, i) =>
+            ['DI', 'DD', 'TI', 'TD'][i] +
+            ' ' +
+            Math.round(w.load) +
+            ' N   ' +
+            (w.alpha * 57.296).toFixed(1) +
+            '°    ' +
+            w.slip.toFixed(2),
+        ),
+      ].join('\n')
+    duration = now
+    frames = simMs = 0
+  }
+  requestAnimationFrame(animate)
+}
+async function init() {
+  const res = await fetch('/suzuka.geojson')
+  if (!res.ok) throw Error('Suzuka ' + res.status)
+  road = track(await res.json())
+  for (const p of road.pts) outline.lineTo(355 + p.x * 0.194, 125 + p.z * 0.194)
+  outline.closePath()
+  clock.best = Number(localStorage.getItem('apex2.best')) || 0
+  clock.bestSplits = JSON.parse(localStorage.getItem('apex2.splits') || '[]')
+  scene = new T.Scene()
+  cam = new T.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, 4800)
+  const surface = document.createElement('canvas')
+  const context = surface.getContext('webgl2', {
+    antialias: quality > 0,
+    powerPreference: 'high-performance',
+    alpha: true,
+  })
+  if (!context)
+    throw Error(
+      'WebGL 2 no disponible. Activá la aceleración gráfica de Chrome y reiniciá el navegador.',
+    )
+  renderer = new T.WebGLRenderer({ canvas: surface, context })
+  renderer.shadowMap.enabled = quality > 0
+  renderer.shadowMap.type = T.PCFShadowMap
+  renderer.toneMapping = T.ACESFilmicToneMapping
+  renderer.toneMappingExposure = 0.95
+  document.body.append(renderer.domElement)
+  function resize() {
+    cam.aspect = innerWidth / innerHeight
+    cam.updateProjectionMatrix()
+    renderer.setPixelRatio(Math.min(devicePixelRatio, [0.75, 1, 1.5][quality]))
+    renderer.setSize(innerWidth, innerHeight)
+  }
+  addEventListener('resize', resize)
+  resize()
+  progress.value = 30
+  $('stage').textContent = '01 / SUZUKA　 ·　 CONSTRUYENDO PISTA'
+  await frame()
+  light = world(scene, renderer, road, quality)
+  car = createCar(scene)
+  progress.value = 76
+  $('stage').textContent = '02 / APEX　 ·　 PREPARANDO MATERIALES'
+  await frame()
+  place(1, 0, 0)
+  if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, cam)
+  else renderer.compile(scene, cam)
+  renderer.render(scene, cam)
+  progress.value = 100
+  await frame()
+  $('loading').hidden = true
+  $('menu').hidden = false
+  duration = prevTime = performance.now()
+  requestAnimationFrame(animate)
+}
+init().catch((e) => {
+  $('stage').textContent = 'Error de inicio · ' + e.message
+  console.error(e)
+})
