@@ -1,0 +1,7 @@
+import {defineConfig} from '@playwright/test'
+export default defineConfig({
+ testDir:'tests',testMatch:'**/*.spec.js',timeout:150000,
+ use:{channel:'chrome',viewport:{width:1440,height:810},baseURL:'http://localhost:4188',
+ launchOptions:{args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']}},
+ webServer:{command:'npx vite preview --port 4188 --strictPort',url:'http://localhost:4188',reuseExistingServer:false}
+})
