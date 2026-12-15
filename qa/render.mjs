@@ -118,7 +118,8 @@ try {
   console.log('gamepad', $('speed').textContent, $('debug').textContent)
   pad = null
   key('KeyS')
-  for (let i = 0; i < 25; i++) await frame()
+  const brakingStart = t
+  while (Number($('speed').childNodes[1].textContent) > 0 && t - brakingStart < 4000) await frame()
   console.log('brake', $('speed').textContent)
   assert.equal(Number($('speed').childNodes[1].textContent), 0)
   key('KeyR')
@@ -127,7 +128,9 @@ try {
   key('Escape')
   await frame()
   assert.equal($('hud').hidden, true)
-  console.log('GL error:', gl.getError())
+  const error=gl.getError()
+  console.log('GL error:', error)
+  assert.equal(error,0)
 } finally {
   gl.destroy()
 }

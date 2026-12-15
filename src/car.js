@@ -315,7 +315,7 @@ export function createCar(scene) {
     }
     for (const h of [0.23, 0.472])
       for (const shift of [-0.35, 0.49]) {
-        const a = vec(side * 0.17, h + 0.082, z + shift),
+        const a = vec(side * 0.075, i < 2 && shift < 0 ? 0.29 + (h - 0.23) * 0.49 : h + 0.082, z + shift),
           b = vec(side * 0.735, h, z)
         const arm = rod(root, black, a.toArray(), b.toArray(), 0.021)
         arms.push({ arm, a, b, i })

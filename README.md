@@ -56,7 +56,7 @@ Para reproducir el ensayo de integración independiente, tras compilar, entrá e
 
 El reloj sintético de la prueba avanza al menos 65 ms por cuadro. Las cifras de coste anteriores usan tiempo de ejecución medido, no el contador de FPS de ese reloj. Los resultados no se extrapolan a una GPU dedicada.
 
-La prueba adicional `npx playwright test` usa Chrome instalado y guarda capturas de la interfaz en test-results. El flujo de GitHub Actions también la solicita. No se obtuvo resultado de ese flujo en esta sesión. Chrome de previsualización tenía WebGL desactivado y el navegador conectado solicitó autenticación para la publicación privada. Quedan pendientes Chrome con GPU, joystick físico, audio escuchado y validación subjetiva.
+La prueba adicional `npx playwright test` usa Chrome instalado y guarda capturas de la interfaz en test-results. El flujo de GitHub Actions también la solicita. No se obtuvo resultado de ese flujo en esta sesión. La previsualización inicial de Chrome tenía WebGL desactivado. La prueba interactiva posterior sí funcionó con Chrome conectado y Netlify. Quedan pendientes el joystick físico, el audio escuchado y la validación subjetiva.
 
 ## Capturas y comparación
 
@@ -70,3 +70,11 @@ Redline GP fue referencia para la instrumentación, el giro independiente y la r
 - Three.js 0.170.0 y Sky, MIT. Aviso en [LICENSE-three.txt](public/LICENSE-three.txt). Vite es una herramienta de compilación MIT. Playwright Test se usa como dependencia de desarrollo bajo Apache 2.0. Las dependencias de qa son solo para pruebas.
 - Monoplaza APEX 02, gráficos, materiales, entorno y audio de síntesis propios. El cargador anterior separaba triángulos del RB22 por material. No se logró inspeccionar ambos GLB originales completos ni confirmar sus permisos de redistribución. Se excluyeron del build. No se importaron recursos ni código de los tres juegos.
 - La elevación, los peraltes, las posiciones de boxes, tribunas y pianos se estimaron, sin levantamiento láser. Los contactos usan regiones de superficie y la suspensión simula el relieve del piano. No resuelve cada triángulo ni los impactos tridimensionales. La temperatura, el diferencial, el desgaste y el tren motriz son modelos simplificados. No hay marcha atrás, daños, rivales, sanciones por recortar ni paradas en boxes.
+
+## Prueba adicional en Chrome · Netlify
+
+El 15 de diciembre se abrió el deploy preview del PR 2 en Chrome con el perfil Equilibrado. Se comprobó mediante el canvas la resolución de 1.920 × 1.080. En Chase, cerca del metro 114 y a 158,5 km/h, el panel registró 144,0 FPS, 6,94 ms por cuadro, 176 llamadas de dibujo, 75.702 triángulos y 0,06 ms de simulación por cuadro. Otra muestra fuera de pista en la cámara exterior indicó 144,0 FPS. Son ventanas de unos 700 ms. No se verificó el modelo de GPU ni se midieron mínimos durante una vuelta humana completa.
+
+Se probó el inicio, aceleración, cambios, dirección, frenada a cero, las cinco cámaras, el paso por grava, reinicio, diagnóstico, pausa y apertura de ajustes. No se observaron errores de consola en esa prueba. La vista de diagnóstico corresponde a una compilación anterior al último ajuste de los puntos de anclaje de suspensión.
+
+[Menú en Chrome](docs/menu.jpg) · [T-Cam en Chrome](docs/onboard.jpg) · [Diagnóstico a 1080p](docs/prueba1080.jpg)
