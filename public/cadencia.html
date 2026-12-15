@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APEX · Diagnóstico de cadencia</title>
+<style>
+body{background:#10141b;color:white;font:17px/1.5 system-ui;max-width:660px;margin:10vh auto;padding:24px}
+a,b{color:#ff775c}output{display:block;font-size:30px;font-weight:bold}small{color:#b2bfd1}
+</style>
+<b>APEX　 //　 DIAGNÓSTICO</b>
+<h1>Frecuencia del navegador</h1>
+<p>Esta página mide el intervalo entre llamadas de animación con la pestaña visible. No carga el juego, Three.js, WebGL, audio ni la simulación.</p>
+<output>Midiendo…</output>
+<small></small>
+<p>Compará el valor con F2 en la misma ventana. Si ambos quedan cerca de un cuadro por segundo, revisá si la ventana está minimizada, oculta o si el navegador limita la actividad.</p>
+<a href="/">Volver a Suzuka</a>
+<script>
+const output=document.querySelector('output'), info=document.querySelector('small')
+let last=0,intervals=[]
+function sample(t){
+ if(last && t>last)intervals.push(t-last)
+ last=t
+ if(intervals.length>120)intervals.shift()
+ if(intervals.length && t-(sample.updated||0)>500){
+  sample.updated=t
+  const avg=intervals.reduce((a,b)=>a+b,0)/intervals.length
+  output.textContent=(1000/avg).toFixed(1)+' FPS · '+avg.toFixed(2)+' ms'
+  info.textContent=intervals.length+' intervalos · '+document.visibilityState+' · '+(document.hasFocus()?'con foco':'sin foco')
+ }
+ requestAnimationFrame(sample)
+}
+document.addEventListener('visibilitychange',()=>{last=0;intervals=[]})
+requestAnimationFrame(sample)
+</script>
+</html>
