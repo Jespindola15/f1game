@@ -78,3 +78,9 @@ El 15 de diciembre se abrió el deploy preview del PR 2 en Chrome con el perfil 
 Se probó el inicio, aceleración, cambios, dirección, frenada a cero, las cinco cámaras, el paso por grava, reinicio, diagnóstico, pausa y apertura de ajustes. No se observaron errores de consola en esa prueba. La vista de diagnóstico corresponde a una compilación anterior al último ajuste de los puntos de anclaje de suspensión.
 
 [Menú en Chrome](docs/menu.jpg) · [T-Cam en Chrome](docs/onboard.jpg) · [Diagnóstico a 1080p](docs/prueba1080.jpg)
+
+## Nueva pasada en producción
+
+Se verificó la [publicación en Netlify](https://f1-game-inibag.netlify.app/) con lienzo de 1920 × 1080. La primera aceleración alcanzó 154 km/h en 5,25 s de simulación. A continuación, tanto producción como la vista previa registraron aproximadamente 1 FPS, con intervalos cercanos a 1.000 ms y menos de 1 ms de simulación por cuadro. Persistió tras recargar y abrir otra pestaña. Los picos a 144 FPS no certifican 60 FPS sostenidos. Falta determinar la causa y medir una vuelta de principio a fin en el hardware objetivo.
+
+[Menú de producción](docs/APEX-Suzuka.jpg) · [T-Cam en producción](docs/APEX-TCam.jpg) · [Captura de la caída](docs/APEX-Diagnostico.jpg) · [Prueba sin 3D](https://f1-game-inibag.netlify.app/cadencia.html)
