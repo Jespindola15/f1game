@@ -5,7 +5,7 @@ import {canvas} from './art.js'
 // elevation into a local height before projecting onto the new straight.
 function buildings(scene,circuit,road){
  const garages=[1,18,44,60,61,62,63,64,145,211,255,273,274,275,276]
- const stands=[77,78,285,286,287]
+ const stands=[76,77,78,112,113,114,115,116,119,121,122,123,124,283,285,286,287,300,302,303]
  circuit.updateMatrixWorld(true)
  circuit.traverse(o=>{
   if(!o.isMesh)return
@@ -45,7 +45,7 @@ export function calendarWorld(scene,road,venue,circuit,surfaces,canopy){
     const p=road.sample(s,d)
     vertices.push(p.x,p.y+h,p.z)
     if(planar)uv.push(p.x/repeat,p.z/repeat)
-    else uv.push(i*road.ds/repeat,d===left&&h===h1?0:1)
+    else uv.push((left===right&&left>0?-1:1)*i*road.ds/repeat,d===left&&h===h1?0:1)
    }
    const k=i*2
    if(i<count)indices.push(k,k+1,k+2,k+2,k+1,k+3)
@@ -64,6 +64,25 @@ export function calendarWorld(scene,road,venue,circuit,surfaces,canopy){
   c.fillStyle='#ff6038';c.fillText(venue.name.toUpperCase(),360,70)
  }))
  ad.map.wrapS=T.RepeatWrapping
+ // Distance boards mark the approach to a bend after a fast section.
+ const boards=[150,100,50].map(distance=>[distance,mat(0xffffff,canvas(256,128,c=>{
+  c.fillStyle='#fafafa';c.fillRect(0,0,256,128)
+  c.fillStyle='#111724';c.font='900 104px Arial';c.textAlign='center';c.fillText(distance,128,101)
+ }))])
+ const panel=new T.PlaneGeometry(2.3,1.15)
+ for(let i=0;i<n;i++){
+  const p=road.pts[i]
+  if(Math.abs(p.k)<.006||Math.abs(road.pts[(i+n-1)%n].k)>=.006)continue
+  const station=i*road.ds
+  if(Array.from({length:15},(_,j)=>Math.abs(road.sample(station-25-j*10).k)).some(k=>k>.005))continue
+  for(const [distance,material] of boards){
+   const anchor=road.sample(station-distance,-Math.sign(p.k)*(w+2.8))
+   const board=new T.Mesh(panel,material)
+   board.position.set(anchor.x,anchor.y+.58,anchor.z)
+   board.rotation.y=-anchor.h
+   scene.add(board)
+  }
+ }
  const treeSpots=[]
  for(const side of [-1,1]){
   ribbon(white,side*(w-.18),side*w,.012)
@@ -93,8 +112,8 @@ export function calendarWorld(scene,road,venue,circuit,surfaces,canopy){
  const floor=new T.Mesh(new T.PlaneGeometry(8000,8000),mat(0x60803c))
  floor.rotation.x=-Math.PI/2;floor.position.y=Math.min(...road.pts.map(p=>p.y))-3;scene.add(floor)
  const stripe=mat(0xffffff,canvas(1024,128,c=>{
-  for(let x=0;x<32;x++)for(let y=0;y<4;y++){
-   c.fillStyle=(x+y)%2?'black':'white';c.fillRect(x*32,y*32,32,32)
+  for(let x=0;x<4;x++)for(let y=0;y<32;y++){
+   c.fillStyle=(x+y)%2?'black':'white';c.fillRect(x*256,y*4,256,4)
   }
  }))
  ribbon(stripe,-w,w,.016,.016,road.ds,false,0,1)

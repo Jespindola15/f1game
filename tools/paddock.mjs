@@ -37,7 +37,7 @@ const material=compact('materials',(m,index)=>{
  return m
 })
 doc.nodes.length=doc.meshes.length=doc.scenes[0].nodes.length=1
-const keep=[1,18,44,60,61,62,63,64,145,211,255,273,274,275,276,77,78,285,286,287]
+const keep=[1,18,44,60,61,62,63,64,145,211,255,273,274,275,276,76,77,78,112,113,114,115,116,119,121,122,123,124,283,285,286,287,300,302,303]
 const mesh=doc.meshes[0]
 mesh.primitives=mesh.primitives.filter(p=>keep.includes(p.material))
 if(mesh.primitives.length!==keep.length)throw Error('Cambió el modelo de Suzuka')
