@@ -1,3 +1,4 @@
+import {coverage} from './airshow.js'
 import * as T from 'three'
 import {canvas,random,label} from './art.js'
 
@@ -96,6 +97,7 @@ export function raceDay(scene,road,v,quality){
   }
  }
  const crowdZones=[]
+ const flight=quality?coverage(scene,road):null
  // The existing grandstand is on the outside of the main straight.
  for(let s=-60;s<=100;s+=20){
   audience(s,-1,23,3.2)
@@ -103,6 +105,18 @@ export function raceDay(scene,road,v,quality){
   if(v.file)banner(s,18,7.4,1)
  }
  crowdZones.push(0)
+ if(!v.file){
+  for(let s=125;s<440;s+=24){
+   audience(s,-1,23,3.2);banner(s,-18,8,-1)
+  }
+  crowdZones.push(160,320,420)
+  for(let s=640;s<road.raw-250;s+=220){
+   const side=road.sample(s).k>0?-1:1
+   const wall=road.sample(s,side).wall
+   const d=side*(wall+.45),p=road.sample(s,d)
+   if(wall<25&&wall>10&&!road.pts.some(q=>Math.hypot(q.x-p.x,q.z-p.z)<10))banner(s,d,6.6,side)
+  }
+ }
  if(v.file){
   const grid=new Map()
   const cell=(x,z)=>Math.floor(x/24)+','+Math.floor(z/24)
@@ -195,6 +209,7 @@ export function raceDay(scene,road,v,quality){
   scene.add(batch)
  }
  return (now,s)=>{
+  flight?.(now)
   clock.value=now*.001
   const station=((s%road.raw)+road.raw)%road.raw
   let distance=Infinity
