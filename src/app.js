@@ -5,7 +5,7 @@ const query=new URLSearchParams(location.search)
 const tour=[1,4,8].includes(+query.get('tour'))?+query.get('tour'):0
 const inspect=query.has('inspect')
 const measure=benchmark()
-let extras
+let extras,look=0
 import {venues,layout} from './calendar.js'
 import {loadModels} from './models.js'
 import * as T from 'three'
@@ -125,10 +125,11 @@ addEventListener('keydown', (e) => {
   keys.add(e.code)
   if (e.code === 'Escape' && playing) toggle()
   if (!playing) return
-  if(inspect&&/^Digit[1234]$/.test(e.code)){
+  if(inspect&&/^Digit[12345678]$/.test(e.code)){
+    look=Number(e.key)
     reset()
     const site=places[venue.id]
-    c.s=[0,site.posts[2]-48,site.screens.at(-1)-58,site.bridge[0]?site.bridge[0]-80:road.raw-340][Number(e.key)-1]
+    c.s=[0,site.posts[2]-48,site.screens.at(-1)-58,site.bridge[0]?site.bridge[0]-80:road.raw-340,12,venue.file?156:244,site.posts[0]-7,{silverstone:2910,spielberg:505,suzuka:5480,monza:70}[venue.id]][Number(e.key)-1]
     copy(old,c)
   }
   if (e.code === 'KeyC') change()
@@ -185,7 +186,7 @@ function place(alpha, elapsed, now) {
   root.position.set(p.x, p.y + .009, p.z)
   root.rotation.set(Math.atan(p.grade), -p.h - visual.e, Math.atan(p.bank), 'YXZ')
   car.animate(visual)
-  extras?.update(now,visual.s)
+  extras?.update(now,visual.s,c.u)
   crowdVolume=light(root.position,now,visual.s)
   if (!playing) {
     cam.position.copy(root.localToWorld(offset.set(3.55 + Math.sin(now * 0.00019) * 0.16, 1.48, -6.22)))
@@ -209,6 +210,17 @@ function place(alpha, elapsed, now) {
     cam.rotateX(-pitch + dy * 0.0017 * motion)
     cam.rotateZ(dx * 0.0011 * motion)
     cam.fov = fov + Math.min(7, c.u * 0.074) * motion
+  }
+  if(inspect&&playing&&look>=5){
+    const site=places[venue.id],jp=!venue.file
+    const side=road.sample(site.posts[0]+35).k>0?-1:1
+    const sign=look===7?side:1
+    const targetD=look===5?(jp?13:18):look===8?(jp?-20:30):sign*(road.sample(c.s,sign).wall+3)
+    const eye=road.sample(c.s-6,targetD-sign*(look===8?26:8))
+    const target=road.sample(c.s+(look===8?28:4),targetD)
+    cam.position.set(eye.x,eye.y+(look===8?8:2.8),eye.z)
+    cam.lookAt(target.x,target.y+(look===8?5.5:1.25),target.z)
+    cam.fov=51
   }
   cam.updateProjectionMatrix()
 }

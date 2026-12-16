@@ -1,3 +1,5 @@
+import {scoreboard,bindDisplay,landmarks} from './landmarks.js'
+import {finishes,consolidate} from './batch.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js'
@@ -47,6 +49,8 @@ function animatePerson(model,clips,item){
 export function detail(scene,renderer,road,v,quality){
  const ktx=new KTX2Loader().setTranscoderPath(root).setWorkerLimit(2).detectSupport(renderer)
  const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).setKTX2Loader(ktx)
+ const atlas=finishes(),display=scoreboard(v)
+ landmarks(scene,road,v)
  const groups=new Map(),cache=new Map(),waiting=new Set(),failed=new Set()
  let active=0,station=0,previous=-1,seconds=0
  const metrics={loaded:0,visible:0,errors:0,pending:0}
@@ -70,6 +74,10 @@ export function detail(scene,renderer,road,v,quality){
    const key=[...queue].sort((a,b)=>a[1]-b[1])[0][0]
    queue.delete(key);waiting.add(key);active++
    loader.loadAsync(root+key+'.glb').then(({scene:model,animations})=>{
+    if(key.startsWith('big-screen'))bindDisplay(model,display.texture)
+    if(key==='electric-gt'||key==='estate-car')model.traverse(o=>{
+     if(o.material?.name==='paint')o.material.color.set(key==='electric-gt'?0xdb1d26:0xf5f6f8)
+    })
     model.updateMatrixWorld(true)
     const bounds=new T.Box3().setFromObject(model),center=bounds.getCenter(new T.Vector3())
     const size=bounds.getSize(new T.Vector3())
@@ -86,16 +94,15 @@ export function detail(scene,renderer,road,v,quality){
   metrics.pending=active+queue.size
  }
  function staticBatch(entry,items,capacity){
-  if(!entry.batches.length)entry.model.traverse(o=>{
-   if(!o.isMesh)return
-   const batch=new T.InstancedMesh(o.geometry,o.material,capacity)
+  if(!entry.batches.length)for(const [geometry,material,transform,owned] of consolidate(entry.model,atlas)){
+   const batch=new T.InstancedMesh(geometry,material,capacity)
    batch.frustumCulled=true
    batch.receiveShadow=true
-   batch.castShadow=quality>0&&entry.size.y>1&&entry.size.y<5&&capacity<6
+   batch.castShadow=quality===2&&entry.size.y>1&&entry.size.y<5&&capacity<6
    batch.instanceMatrix.setUsage(T.DynamicDrawUsage)
    scene.add(batch)
-   entry.batches.push([batch,new T.Matrix4().multiplyMatrices(entry.base,o.matrixWorld)])
-  })
+   entry.batches.push([batch,new T.Matrix4().multiplyMatrices(entry.base,transform),owned])
+  }
   const transform=new T.Matrix4()
   for(const [b,local] of entry.batches){
    b.visible=true;b.count=items.length
@@ -119,7 +126,7 @@ export function detail(scene,renderer,road,v,quality){
   entry.actors.get(item).anchor.visible=true
  }
  function release(key,entry){
-  for(const [b] of entry.batches){scene.remove(b);b.dispose()}
+  for(const [b,,owned] of entry.batches){scene.remove(b);b.dispose();if(owned)b.geometry.dispose()}
   for(const {anchor} of entry.actors.values()){
    scene.remove(anchor);anchor.traverse(o=>o.skeleton?.dispose())
   }
@@ -130,7 +137,7 @@ export function detail(scene,renderer,road,v,quality){
    for(const t of Object.values(o.material))if(t?.isTexture)textures.add(t)
    o.material.dispose()
   })
-  for(const t of textures){t.dispose();t.image?.close?.()}
+  for(const t of textures){if(t===display.texture)continue;t.dispose();t.image?.close?.()}
   cache.delete(key)
  }
  let heli
@@ -166,11 +173,12 @@ export function detail(scene,renderer,road,v,quality){
    heli=cache.get('light-helicopter~far').model
    scene.add(heli)
   }
-  for(const [key,entry] of cache)if(seconds-entry.last>40&&cache.size>65&&entry.model!==heli)release(key,entry)
+  for(const [key,entry] of cache)if(seconds-entry.last>85&&cache.size>95&&entry.model!==heli)release(key,entry)
   pump()
  }
- function update(now,s){
+ function update(now,s,speed){
   seconds=now*.001;station=((s%road.raw)+road.raw)%road.raw
+  display.paint(station,speed,seconds)
   if(previous<0||Math.abs(station-previous)>5){previous=station;select()}
   for(const e of cache.values())for(const [item,a] of e.actors)if(a.anchor.visible)a.update(seconds,distance(item.s))
   if(heli){
