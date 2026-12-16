@@ -9,7 +9,7 @@ function buildings(scene,circuit,road){
  circuit.updateMatrixWorld(true)
  circuit.traverse(o=>{
   if(!o.isMesh)return
-  const m=o.userData.materialIndex,stand=stands.includes(m)
+  const m=o.material.userData.sourceIndex,stand=stands.includes(m)
   if(!stand&&!garages.includes(m))return
   const g=o.geometry.clone().applyMatrix4(o.matrixWorld),pos=g.attributes.position
   for(let i=0;i<pos.count;i++){

@@ -357,7 +357,7 @@ async function init() {
   progress.value = 2
   $('stage').textContent = '01 / '+venue.name.toUpperCase()+'　 ·　 CARGANDO MODELOS'
   await frame()
-  const models=await loadModels(n=>{progress.value=2+n*.92})
+  const models=await loadModels(n=>{progress.value=2+n*.92},!!venue.file)
   light = world(scene, renderer, road, quality,models,venue)
   car = createCar(scene,models)
   progress.value = 94
