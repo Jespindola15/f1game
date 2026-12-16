@@ -1,3 +1,4 @@
+import {loadModels} from './models.js'
 import * as T from 'three'
 import { vehicle, step, copy, timer, dt } from './physics.js'
 import { track, clamp, L } from './track.js'
@@ -38,9 +39,9 @@ const keys = new Set(),
   input = {},
   names = ['T-CAM', 'COCKPIT', 'HALO', 'CHASE', 'EXTERIOR']
 const views = [
-  [0, 1.34, 0.47, 68, 0.21],
-  [0, 0.865, 0.065, 78, 0.07],
-  [0, 1.15, -0.34, 79, 0.119],
+  [0, 1.245, .032, 70, .258],
+  [0, 0.854, -.31, 78, .124],
+  [0, 1.1, -0.54, 79, 0.119],
   [0, 2.28, 5.75, 60, 0.191],
   [0.89, 0.68, 4.23, 74, 0.074],
 ]
@@ -152,7 +153,7 @@ function place(alpha, elapsed, now) {
   })
   const p = road.sample(visual.s, visual.d),
     root = car.root
-  root.position.set(p.x, p.y - (p.surface === 'kerb' ? 0.046 : 0) + 0.009, p.z)
+  root.position.set(p.x, p.y + .009, p.z)
   root.rotation.set(Math.atan(p.grade), -p.h - visual.e, Math.atan(p.bank), 'YXZ')
   car.animate(visual)
   light(root.position)
@@ -227,7 +228,7 @@ function updateHUD(now) {
   map.strokeStyle = '#ffffffca'
   map.stroke(outline)
   map.beginPath()
-  map.arc(355 + car.root.position.x * 0.194, 125 + car.root.position.z * 0.194, 10, 0, 7)
+  map.arc(215 + car.root.position.z * 0.187, 108 - car.root.position.x * 0.187, 10, 0, 7)
   map.fillStyle = '#ff4026'
   map.fill()
   map.lineWidth = 3
@@ -238,7 +239,9 @@ let duration = 0,
   simMs = 0,
   ui = 0
 function animate(now) {
-  const elapsed = Math.min(0.1, (now - prevTime) * 0.001)
+  const gap=now-prevTime
+  const elapsed = Math.min(0.1, gap * 0.001)
+  if (playing && gap > 500) note('Cadencia baja · revisá F2')
   prevTime = now
   controls()
   if (playing) {
@@ -252,9 +255,9 @@ function animate(now) {
     }
     simMs += performance.now() - start
     sound.update(c, input.gas, $('volume').value / 100)
-    if (clock.best && clock.best !== Number(localStorage.getItem('apex2.best'))) {
-      localStorage.setItem('apex2.best', clock.best)
-      localStorage.setItem('apex2.splits', JSON.stringify(clock.bestSplits))
+    if (clock.best && clock.best !== Number(localStorage.getItem('apex2.2001.best'))) {
+      localStorage.setItem('apex2.2001.best', clock.best)
+      localStorage.setItem('apex2.2001.splits', JSON.stringify(clock.bestSplits))
     }
   }
   place(playing ? acc / dt : 1, elapsed, now)
@@ -270,6 +273,7 @@ function animate(now) {
     if (stats)
       $('debug').textContent = [
         (1000 / ms).toFixed(1) + ' FPS   ' + ms.toFixed(2) + ' ms',
+        document.visibilityState+' · '+(document.hasFocus()?'foco':'sin foco')+' · '+Math.round(gap)+' ms RAF',
         info.render.calls + ' draws   ' + info.render.triangles + ' tris',
         'Sim ' + (simMs / frames).toFixed(2) + ' ms/frame',
         'Heap ' +
@@ -297,13 +301,13 @@ function animate(now) {
   requestAnimationFrame(animate)
 }
 async function init() {
-  const res = await fetch('/suzuka.geojson')
+  const res = await fetch('/contact.json')
   if (!res.ok) throw Error('Suzuka ' + res.status)
   road = track(await res.json())
-  for (const p of road.pts) outline.lineTo(355 + p.x * 0.194, 125 + p.z * 0.194)
+  for (const p of road.pts) outline.lineTo(215 + p.z * 0.187, 108 - p.x * 0.187)
   outline.closePath()
-  clock.best = Number(localStorage.getItem('apex2.best')) || 0
-  clock.bestSplits = JSON.parse(localStorage.getItem('apex2.splits') || '[]')
+  clock.best = Number(localStorage.getItem('apex2.2001.best')) || 0
+  clock.bestSplits = JSON.parse(localStorage.getItem('apex2.2001.splits') || '[]')
   scene = new T.Scene()
   cam = new T.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, 4800)
   const surface = document.createElement('canvas')
@@ -330,12 +334,13 @@ async function init() {
   }
   addEventListener('resize', resize)
   resize()
-  progress.value = 30
-  $('stage').textContent = '01 / SUZUKA　 ·　 CONSTRUYENDO PISTA'
+  progress.value = 2
+  $('stage').textContent = '01 / SUZUKA　 ·　 CARGANDO MODELOS'
   await frame()
-  light = world(scene, renderer, road, quality)
-  car = createCar(scene)
-  progress.value = 76
+  const models=await loadModels(n=>{progress.value=2+n*.92})
+  light = world(scene, renderer, road, quality,models)
+  car = createCar(scene,models)
+  progress.value = 94
   $('stage').textContent = '02 / APEX　 ·　 PREPARANDO MATERIALES'
   await frame()
   place(1, 0, 0)
