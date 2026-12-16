@@ -1,3 +1,11 @@
+import {detail} from './detail.js'
+import {autopilot,benchmark} from './tour.js'
+import {places} from './locations.js'
+const query=new URLSearchParams(location.search)
+const tour=[1,4,8].includes(+query.get('tour'))?+query.get('tour'):0
+const inspect=query.has('inspect')
+const measure=benchmark()
+let extras
 import {venues,layout} from './calendar.js'
 import {loadModels} from './models.js'
 import * as T from 'three'
@@ -117,6 +125,12 @@ addEventListener('keydown', (e) => {
   keys.add(e.code)
   if (e.code === 'Escape' && playing) toggle()
   if (!playing) return
+  if(inspect&&/^Digit[1234]$/.test(e.code)){
+    reset()
+    const site=places[venue.id]
+    c.s=[0,site.posts[2]-48,site.screens.at(-1)-58,site.bridge[0]?site.bridge[0]-80:road.raw-340][Number(e.key)-1]
+    copy(old,c)
+  }
   if (e.code === 'KeyC') change()
   if (e.code === 'KeyR') reset()
   if (e.code === 'F2') {
@@ -128,7 +142,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code))
 addEventListener('blur', () => {
   keys.clear()
-  if (playing) toggle()
+  if (playing && !tour) toggle()
 })
 function controls() {
   const pad = Array.from(navigator.getGamepads?.() || []).find(Boolean)
@@ -171,6 +185,7 @@ function place(alpha, elapsed, now) {
   root.position.set(p.x, p.y + .009, p.z)
   root.rotation.set(Math.atan(p.grade), -p.h - visual.e, Math.atan(p.bank), 'YXZ')
   car.animate(visual)
+  extras?.update(now,visual.s)
   crowdVolume=light(root.position,now,visual.s)
   if (!playing) {
     cam.position.copy(root.localToWorld(offset.set(3.55 + Math.sin(now * 0.00019) * 0.16, 1.48, -6.22)))
@@ -261,16 +276,17 @@ function animate(now) {
   controls()
   if (playing) {
     const start = performance.now()
-    acc += elapsed
+    acc += elapsed*(tour||1)
     while (acc >= dt) {
       copy(old, c)
+      if(tour)autopilot(c,road,input)
       step(c, input, road)
       clock.tick(c)
       acc -= dt
     }
     simMs += performance.now() - start
     sound.update(c, input.gas, $('volume').value / 100,crowdVolume)
-    if (clock.best && clock.best !== Number(localStorage.getItem(record+'.best'))) {
+    if (!tour && !inspect && clock.best && clock.best !== Number(localStorage.getItem(record+'.best'))) {
       localStorage.setItem(record+'.best', clock.best)
       localStorage.setItem(record+'.splits', JSON.stringify(clock.bestSplits))
     }
@@ -281,6 +297,7 @@ function animate(now) {
     ui = now
   }
   renderer.render(scene, cam)
+  if(tour&&playing)measure(gap,renderer.info,c.s,road.raw,extras.metrics)
   frames++
   if (now - duration >= 700) {
     const ms = (now - duration) / frames,
@@ -290,6 +307,7 @@ function animate(now) {
         (1000 / ms).toFixed(1) + ' FPS   ' + ms.toFixed(2) + ' ms',
         document.visibilityState+' · '+(document.hasFocus()?'foco':'sin foco')+' · '+Math.round(gap)+' ms RAF',
         info.render.calls + ' draws   ' + info.render.triangles + ' tris',
+        'World '+extras.metrics.loaded+' · activos '+extras.metrics.visible+' · errores '+extras.metrics.errors+' · cola '+extras.metrics.pending,
         'Sim ' + (simMs / frames).toFixed(2) + ' ms/frame',
         'Heap ' +
           (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '—') +
@@ -348,6 +366,14 @@ async function init() {
   document.body.append(renderer.domElement)
   function resize() {
     cam.aspect = innerWidth / innerHeight
+    if(tour){
+     cam.aspect=16/9
+     cam.updateProjectionMatrix()
+     renderer.setPixelRatio(1)
+     renderer.setSize(1920,1080,false)
+     surface.style.cssText='width:100%;height:100%;object-fit:contain'
+     return
+    }
     cam.updateProjectionMatrix()
     renderer.setPixelRatio(Math.min(devicePixelRatio, [0.75, 1, 1.5][quality]))
     renderer.setSize(innerWidth, innerHeight)
@@ -360,6 +386,7 @@ async function init() {
   const models=await loadModels(n=>{progress.value=2+n*.92},!!venue.file)
   light = world(scene, renderer, road, quality,models,venue)
   car = createCar(scene,models)
+  extras=detail(scene,renderer,road,venue,quality)
   progress.value = 94
   $('stage').textContent = '02 / APEX　 ·　 PREPARANDO MATERIALES'
   await frame()
@@ -371,6 +398,12 @@ async function init() {
   await frame()
   $('loading').hidden = true
   $('menu').hidden = false
+  if(tour){
+    playing=true
+    $('menu').hidden=true
+    $('hud').hidden=false
+    sound=audio()
+  }
   duration = prevTime = performance.now()
   requestAnimationFrame(animate)
 }

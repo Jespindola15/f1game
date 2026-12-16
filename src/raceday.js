@@ -1,4 +1,4 @@
-import {coverage} from './airshow.js'
+import {places} from './locations.js'
 import * as T from 'three'
 import {canvas,random,label} from './art.js'
 
@@ -97,7 +97,7 @@ export function raceDay(scene,road,v,quality){
   }
  }
  const crowdZones=[]
- const flight=quality?coverage(scene,road):null
+
  // The existing grandstand is on the outside of the main straight.
  for(let s=-60;s<=100;s+=20){
   audience(s,-1,23,3.2)
@@ -118,33 +118,12 @@ export function raceDay(scene,road,v,quality){
   }
  }
  if(v.file){
-  const grid=new Map()
-  const cell=(x,z)=>Math.floor(x/24)+','+Math.floor(z/24)
-  for(const p of road.pts){
-   const k=cell(p.x,p.z)
-   if(!grid.has(k))grid.set(k,[])
-   grid.get(k).push(p)
-  }
-  function clear(s,d,r){
-   const p=road.sample(s,d)
-   for(let x=-24;x<=24;x+=24)for(let z=-24;z<=24;z+=24)
-    for(const q of grid.get(cell(p.x+x,p.z+z))||[])
-     if(Math.hypot(q.x-p.x,q.z-p.z)<r)return false
-   return true
-  }
-  for(let s=310;s<road.raw-220;s+=340){
-   const side=road.sample(s+55).k>0?-1:1
-   if(![-40,-20,0,20,40].every(delta=>Math.abs(road.sample(s+delta).k)<.009&&clear(s+delta,side*30,23)))continue
+  for(const s of places[v.id].stands){
+   const side=road.sample(s+36).k>0?-1:1
    crowdZones.push(s)
-   for(let i=-2;i<=2;i++){
-    const t=s+i*20
-    box(t,side*26,1.25,12,3,20.1,coal)
-    box(t,side*31,4.5,.32,10,20.2,steel)
-    box(t,side*26,9.4,14,.4,20.2,white)
-    box(t,side*19,9.24,.4,.62,20.2,primary)
-    box(t,side*20,4.7,.14,9.4,.14,steel)
-    audience(t,side,21,3.2)
-    banner(t,side*30,12.2,side)
+   for(let i=-1;i<=1;i++){
+    audience(s+20*i,side,21,3.2)
+    banner(s+20*i,side*30,12.2,side)
    }
   }
   // Main straight starting grid, boxes and pit-side equipment.
@@ -153,12 +132,6 @@ export function raceDay(scene,road,v,quality){
    box(s,d,.027,2.65,.018,.13,white)
    for(const side of [-1,1])box(s-.65,d+side*1.28,.026,.095,.016,1.3,white)
    box(s+.3,d,.027,1.2,.018,.07,'#ffd332')
-  }
-  for(let s=-84;s<104;s+=8){
-   box(s,19,1.3,3,2.6,6,coal)
-   box(s,19,2.75,3.7,.34,6.5,primary)
-   box(s,17.45,1.9,.1,.83,5.9,'#537389')
-   box(s,18,3.5,.08,2,.08,steel)
   }
   for(let s=58;s<road.raw-180;s+=720){
    let t=s
@@ -179,17 +152,6 @@ export function raceDay(scene,road,v,quality){
    const side=rng()>.5?1:-1
    if(Math.abs(road.sample(s).k)>.022)continue
    for(let i=-1;i<=1;i++)banner(s+6*i,side*16.6,6+rng(),side)
-   if(s<150||s>road.raw-150)continue
-   box(s,side*18,1,3,2,4.2,white)
-   box(s,side*18,2.9,3,1.8,4.2,'#344959')
-   box(s,side*18,3.95,3.8,.37,5,'#fd5224')
-   for(let i=0;i<2;i++){
-    const t=s-1+i*1.6
-    box(t,side*16.3,1.56,.44,.84,.56,'#ff520b')
-    box(t,side*16.3,1.69,.47,.12,.59,white)
-    box(t,side*16.3,2.17,.32,.38,.34,white)
-    box(t,side*16.1,2.15,.06,.14,.3,coal)
-   }
   }
   for(let s=180;s<road.raw-100;s+=180){
    const side=s%360?1:-1
@@ -209,7 +171,7 @@ export function raceDay(scene,road,v,quality){
   scene.add(batch)
  }
  return (now,s)=>{
-  flight?.(now)
+
   clock.value=now*.001
   const station=((s%road.raw)+road.raw)%road.raw
   let distance=Infinity
