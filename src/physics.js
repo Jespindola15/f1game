@@ -183,7 +183,7 @@ export function step(c, input, road) {
   }
   if (assist && Math.abs(c.e) > 1.36 && c.u < 9) c.e *= 0.96
 }
-export function timer() {
+export function timer(length=L) {
   let origin = 0,
     lap = 0
   return {
@@ -199,11 +199,11 @@ export function timer() {
       if (!this.time && c.u < 0.1) return
       this.time += dt
       const distance = c.s - origin
-      if (distance >= (this.splits.length === 0 ? 1850 : 4100) && this.splits.length < 2) {
+      if (distance >= (this.splits.length === 0 ? (length===L?1850:length/3) : (length===L?4100:2*length/3)) && this.splits.length < 2) {
         this.splits.push(this.time)
         this.delta = this.time - (this.bestSplits[this.splits.length - 1] ?? this.time)
       }
-      if (distance >= L) {
+      if (distance >= length) {
         this.last = this.time
         this.lastSplits = [...this.splits, this.last]
         this.delta = this.best ? this.last - this.best : 0
@@ -213,7 +213,7 @@ export function timer() {
         }
         this.time = 0
         this.splits = []
-        origin += L
+        origin += length
         this.invalid = false
         lap++
       }

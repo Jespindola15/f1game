@@ -1,6 +1,7 @@
+import {calendarWorld} from "./calendarWorld.js"
 import * as T from 'three'
 import {vec} from './art.js'
-export function world(scene,renderer,road,quality,{circuit,sky,maps}){
+export function world(scene,renderer,road,quality,{circuit,sky,maps},venue){
  sky.mapping=T.EquirectangularReflectionMapping
  scene.environment=scene.background=sky
  scene.backgroundBlurriness=.035
@@ -18,6 +19,8 @@ export function world(scene,renderer,road,quality,{circuit,sky,maps}){
   surfaces[key]=new T.MeshStandardMaterial({map:maps[key],normalMap:maps[key+'-n'],roughness:key==='grass'?.98:.83,side:T.DoubleSide})
   surfaces[key].normalScale.setScalar(key==='grass'?.48:.29)
  }
+ if(venue?.file)calendarWorld(scene,road,venue,circuit,surfaces,canopy)
+ else {
  circuit.updateMatrixWorld(true)
  circuit.traverse(o=>{
   if(!o.isMesh)return
@@ -49,6 +52,7 @@ export function world(scene,renderer,road,quality,{circuit,sky,maps}){
   }
  })
  scene.add(circuit)
+ }
  const offset=vec(39,67,-32)
  return position=>{sun.target.position.copy(position);sun.position.copy(position).add(offset)}
 }

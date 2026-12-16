@@ -2,9 +2,10 @@ import { step, vehicle, timer, dt } from '../src/physics.js'
 import { track } from '../src/track.js'
 import fs from 'node:fs'
 export const road = track(JSON.parse(fs.readFileSync('public/contact.json')))
-export function lap() {
+export function lap(path=road) {
+  const road = path
   const c = vehicle(),
-    clock = timer()
+    clock = timer(road.raw)
   let max = 0,
     top = 0,
     impacts = 0

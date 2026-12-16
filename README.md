@@ -36,3 +36,9 @@ RB22, Suzuka y cielo HDR provienen del repositorio. Los archivos originales cons
 ## Diagnóstico
 
 F2 muestra el intervalo de animación, foco, coste de simulación y carga de la escena. Compará con /cadencia.html en la misma ventana, primero sin WebGL y después con el lienzo activado. El intervalo de animación incluye esperas del navegador y no mide tiempo de GPU.
+
+## Circuitos de prueba
+
+El selector del menú permite cambiar de pista. Los enlaces directos son /?track=monza, /?track=spielberg y /?track=silverstone. Cada pista guarda su récord por separado.
+
+Los tres trazados proceden de [F1 Circuits](https://github.com/bacinger/f1-circuits) de Tomislav Bacinger bajo licencia MIT (public/LICENSE-circuit.txt). El juego proyecta las coordenadas, suaviza y ajusta cada línea a la longitud indicada. Las elevaciones, anchuras, sectores por tercios, barreras y decorado son aproximaciones para probar el manejo. Boxes y tribunas se adaptan de Suzuka. Las ubicaciones de salida corresponden al inicio de los datos, que puede diferir de la parrilla actual.

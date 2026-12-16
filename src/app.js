@@ -1,3 +1,4 @@
+import {venues,layout} from './calendar.js'
 import {loadModels} from './models.js'
 import * as T from 'three'
 import { vehicle, step, copy, timer, dt } from './physics.js'
@@ -8,6 +9,20 @@ import { audio } from './audio.js'
 import { vec } from './art.js'
 const $ = (id) => document.getElementById(id),
   progress = document.querySelector('progress')
+const venue=venues.find(v=>v.id===new URLSearchParams(location.search).get('track'))||venues[0]
+const record='apex2.'+(venue.file?venue.id:'2001')
+for(const v of venues)$('venue').add(new Option(v.name,v.id,false,v===venue))
+$('venue').onchange=()=>location.assign('?track='+$('venue').value)
+document.title='APEX — '+venue.name
+const heading=document.querySelector('h1')
+heading.textContent=venue.name.toUpperCase()
+if(venue.name.length>7)heading.classList.add('long')
+if(venue.file){
+ document.querySelector('#home small').textContent=venue.flag+'  '+venue.country.toUpperCase()+'  /  CONTRARRELOJ'
+ document.querySelector('.car').textContent='RB22  ●  SECO  /  '+(venue.length/1000).toFixed(3).replace('.',',')+' KM'
+ document.querySelector('footer').textContent=venue.title.toUpperCase()+'  /  PRUEBA'
+}
+let mapX,mapZ,mapScale
 const frame = () => new Promise((r) => requestAnimationFrame(r))
 const prefs = ['quality', 'assist', 'volume', 'motion', 'sensitivity']
 for (const key of prefs) {
@@ -33,7 +48,7 @@ let road,
 let c = vehicle(),
   old = vehicle(),
   visual = vehicle(),
-  clock = timer()
+  clock = timer(venue.length)
 const keys = new Set(),
   padButtons = [],
   input = {},
@@ -61,7 +76,7 @@ function change() {
 function reset() {
   const best = clock.best,
     bestSplits = clock.bestSplits
-  clock = timer()
+  clock = timer(venue.length)
   Object.assign(clock, { best, bestSplits })
   c = vehicle()
   copy(old, c)
@@ -228,7 +243,7 @@ function updateHUD(now) {
   map.strokeStyle = '#ffffffca'
   map.stroke(outline)
   map.beginPath()
-  map.arc(215 + car.root.position.z * 0.187, 108 - car.root.position.x * 0.187, 10, 0, 7)
+  map.arc(215 + (car.root.position.z-mapZ) * mapScale, 108 - (car.root.position.x-mapX) * mapScale, 10, 0, 7)
   map.fillStyle = '#ff4026'
   map.fill()
   map.lineWidth = 3
@@ -255,9 +270,9 @@ function animate(now) {
     }
     simMs += performance.now() - start
     sound.update(c, input.gas, $('volume').value / 100)
-    if (clock.best && clock.best !== Number(localStorage.getItem('apex2.2001.best'))) {
-      localStorage.setItem('apex2.2001.best', clock.best)
-      localStorage.setItem('apex2.2001.splits', JSON.stringify(clock.bestSplits))
+    if (clock.best && clock.best !== Number(localStorage.getItem(record+'.best'))) {
+      localStorage.setItem(record+'.best', clock.best)
+      localStorage.setItem(record+'.splits', JSON.stringify(clock.bestSplits))
     }
   }
   place(playing ? acc / dt : 1, elapsed, now)
@@ -301,13 +316,18 @@ function animate(now) {
   requestAnimationFrame(animate)
 }
 async function init() {
-  const res = await fetch('/contact.json')
-  if (!res.ok) throw Error('Suzuka ' + res.status)
-  road = track(await res.json())
-  for (const p of road.pts) outline.lineTo(215 + p.z * 0.187, 108 - p.x * 0.187)
+  const res = await fetch(venue.file?'/layouts/'+venue.file+'.geojson':'/contact.json')
+  if (!res.ok) throw Error(venue.name + res.status)
+  const data=await res.json()
+  road = track(venue.file?layout(venue,data):data)
+  const xs=road.pts.map(p=>p.x),zs=road.pts.map(p=>p.z)
+  mapX=(Math.max(...xs)+Math.min(...xs))/2
+  mapZ=(Math.max(...zs)+Math.min(...zs))/2
+  mapScale=Math.min(400/(Math.max(...zs)-Math.min(...zs)),185/(Math.max(...xs)-Math.min(...xs)))
+  for (const p of road.pts) outline.lineTo(215 + (p.z-mapZ) * mapScale, 108 - (p.x-mapX) * mapScale)
   outline.closePath()
-  clock.best = Number(localStorage.getItem('apex2.2001.best')) || 0
-  clock.bestSplits = JSON.parse(localStorage.getItem('apex2.2001.splits') || '[]')
+  clock.best = Number(localStorage.getItem(record+'.best')) || 0
+  clock.bestSplits = JSON.parse(localStorage.getItem(record+'.splits') || '[]')
   scene = new T.Scene()
   cam = new T.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, 4800)
   const surface = document.createElement('canvas')
@@ -335,10 +355,10 @@ async function init() {
   addEventListener('resize', resize)
   resize()
   progress.value = 2
-  $('stage').textContent = '01 / SUZUKA　 ·　 CARGANDO MODELOS'
+  $('stage').textContent = '01 / '+venue.name.toUpperCase()+'　 ·　 CARGANDO MODELOS'
   await frame()
-  const models=await loadModels(n=>{progress.value=2+n*.92})
-  light = world(scene, renderer, road, quality,models)
+  const models=await loadModels(n=>{progress.value=2+n*.92},!!venue.file)
+  light = world(scene, renderer, road, quality,models,venue)
   car = createCar(scene,models)
   progress.value = 94
   $('stage').textContent = '02 / APEX　 ·　 PREPARANDO MATERIALES'

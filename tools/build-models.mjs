@@ -51,3 +51,4 @@ for (const [file,name,limit] of [['assets/rb22.glb','rb22',2048],['assets/suzuka
  console.log(name,offset)
 }
 fs.copyFileSync('assets/sky.hdr','public/models/sky.hdr')
+await import('./paddock.mjs')
