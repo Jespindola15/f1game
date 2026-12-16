@@ -9,6 +9,7 @@ export async function loadModels(report){
    const gltf=await loader.loadAsync('/models/'+name+'.glb',e=>{
     if(e.total){sizes.set(name,weights[name]*e.loaded/e.total);report(Math.floor([...sizes.values()].reduce((a,b)=>a+b,0)))}
    })
+   if(name==="suzuka")gltf.scene.traverse(o=>{if(o.isMesh)o.userData.materialIndex=gltf.parser.associations.get(o.material)?.materials})
    return gltf.scene
  }
  const maps={}
