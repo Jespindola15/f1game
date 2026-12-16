@@ -39,7 +39,7 @@ const keys = new Set(),
   input = {},
   names = ['T-CAM', 'COCKPIT', 'HALO', 'CHASE', 'EXTERIOR']
 const views = [
-  [0, 1.245, -.06, 70, .216],
+  [0, 1.245, .032, 70, .258],
   [0, 0.854, -.31, 78, .124],
   [0, 1.1, -0.54, 79, 0.119],
   [0, 2.28, 5.75, 60, 0.191],
@@ -335,7 +335,7 @@ async function init() {
   addEventListener('resize', resize)
   resize()
   progress.value = 2
-  $('stage').textContent = '01 / SUZUKA　 ·　 CONSTRUYENDO PISTA'
+  $('stage').textContent = '01 / SUZUKA　 ·　 CARGANDO MODELOS'
   await frame()
   const models=await loadModels(n=>{progress.value=2+n*.92})
   light = world(scene, renderer, road, quality,models)

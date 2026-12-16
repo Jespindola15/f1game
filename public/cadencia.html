@@ -9,15 +9,26 @@ a,b{color:#ff775c}output{display:block;font-size:30px;font-weight:bold}small{col
 </style>
 <b>APEX　 //　 DIAGNÓSTICO</b>
 <h1>Frecuencia del navegador</h1>
-<p>Esta página mide el intervalo entre llamadas de animación con la pestaña visible. No carga el juego, Three.js, WebGL, audio ni la simulación.</p>
-<output>Midiendo…</output>
+<p>Esta página mide el intervalo entre llamadas de animación con la pestaña visible. Arranca sin WebGL. Activá el lienzo para medir también la presentación de cuadros sin geometría, juego ni simulación.</p>
+<button>Activar WebGL 2</button><canvas hidden width="960" height="540" style="width:100%"></canvas><output>Midiendo…</output>
 <small></small>
 <p>Compará el valor con F2 en la misma ventana. Si ambos quedan cerca de un cuadro por segundo, revisá si la ventana está minimizada, oculta o si el navegador limita la actividad.</p>
 <a href="/">Volver a Suzuka</a>
 <script>
 const output=document.querySelector('output'), info=document.querySelector('small')
 let last=0,intervals=[]
+let gl
+const button=document.querySelector('button'),canvas=document.querySelector('canvas')
+button.onclick=()=>{
+ if(gl){location.reload();return}
+ gl=canvas.getContext('webgl2',{powerPreference:'high-performance'})
+ if(!gl){button.textContent='WebGL 2 no disponible';return}
+ canvas.hidden=false
+ button.textContent='Reiniciar sin WebGL'
+ intervals=[];last=0
+}
 function sample(t){
+ if(gl){gl.clearColor(.08,.14,.25+.12*Math.sin(t*.003),1);gl.clear(gl.COLOR_BUFFER_BIT)}
  if(last && t>last)intervals.push(t-last)
  last=t
  if(intervals.length>120)intervals.shift()

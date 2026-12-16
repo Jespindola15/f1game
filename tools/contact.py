@@ -15,7 +15,7 @@ def section(keys,radius):
   return lines[(abs(lines[:,:,1])<3.3).all(1)]
  return run
 asphalt=section([250,244],20)
-wall=section([2,7,9,208],85)
+wall=section([2,7,9,208,215,220],85)
 kerb=section([11,234],19)
 sand=section([238],67)
 def ext(c,side,default):
