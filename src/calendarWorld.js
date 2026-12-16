@@ -10,7 +10,7 @@ function buildings(scene,circuit,road){
  circuit.traverse(o=>{
   if(!o.isMesh)return
   const m=o.material.userData.sourceIndex,stand=stands.includes(m)
-  if(!stand&&!garages.includes(m))return
+  if(!stand)return
   const g=o.geometry.clone().applyMatrix4(o.matrixWorld),pos=g.attributes.position
   for(let i=0;i<pos.count;i++){
    const x=pos.getX(i),z=pos.getZ(i)
@@ -140,7 +140,11 @@ export function calendarWorld(scene,road,venue,circuit,surfaces,canopy){
   ribbon(kerb,side*w,side*(w+1.25),.035,.015)
   ribbon(surfaces.grass,side*(w+1.25),side*16,-.015,-.015,4.3,true)
   ribbon(shade,side*12,side*16,-.006,-.006,25.6)
-  ribbon(fencing,side*16,side*16,1.2,4.4,6.4)
+  if(side<0)ribbon(fencing,-16,-16,1.2,4.4,6.4)
+  else{
+   ribbon(fencing,16,16,1.2,4.4,6.4,false,61,n-122)
+   ribbon(surfaces.asphalt,16,24,.006,.006,5.7,true,-60,120)
+  }
   ribbon(steel,side*16,side*16,0,1.15)
   ribbon(ad,side*15.96,side*15.96,.06,1.16,12,false,-55,110)
   ribbon(surfaces.grass,side*16,side*34,-.04,-1.3,4.3,true)
