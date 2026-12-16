@@ -129,7 +129,7 @@ addEventListener('keydown', (e) => {
     look=Number(e.key)
     reset()
     const site=places[venue.id]
-    c.s=[0,site.posts[2]-48,site.screens.at(-1)-58,site.bridge[0]?site.bridge[0]-80:road.raw-340,12,venue.file?156:244,site.posts[0]-7,{silverstone:2910,spielberg:505,suzuka:5480,monza:70}[venue.id]][Number(e.key)-1]
+    c.s=[0,site.posts[2]-48,site.screens.at(-1)-58,site.bridge[0]?site.bridge[0]-80:road.raw-340,12,venue.file?156:244,site.posts[0]-7,{silverstone:2998,spielberg:526,suzuka:5480,monza:70}[venue.id]][Number(e.key)-1]
     copy(old,c)
   }
   if (e.code === 'KeyC') change()
@@ -216,9 +216,9 @@ function place(alpha, elapsed, now) {
     const side=road.sample(site.posts[0]+35).k>0?-1:1
     const sign=look===7?side:1
     const targetD=look===5?(jp?13:18):look===8?(jp?-20:30):sign*(road.sample(c.s,sign).wall+3)
-    const eye=road.sample(c.s-6,targetD-sign*(look===8?26:8))
-    const target=road.sample(c.s+(look===8?28:4),targetD)
-    cam.position.set(eye.x,eye.y+(look===8?8:2.8),eye.z)
+    const eye=road.sample(c.s-(look===5?2:6),targetD-sign*(look===8?26:look===5?1.6:look===6?-4.2:look===7?1.2:8))
+    const target=road.sample(c.s+(look===8?35:4),targetD)
+    cam.position.set(eye.x,eye.y+(look===8?8:look===6?4.2:2.1),eye.z)
     cam.lookAt(target.x,target.y+(look===8?5.5:1.25),target.z)
     cam.fov=51
   }

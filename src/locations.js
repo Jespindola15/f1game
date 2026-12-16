@@ -20,8 +20,8 @@ export function plan(v,road){
  for(const [i,id] of ['pit-jack','wheel-gun','race-tyre-stack','tyre-trolley','tool_cart','metal_tool_chest','hand_truck','industrial_storage_cart','portable_welding_cart','korean_fire_extinguisher_01','ladder_sectioned_01','worn_metal_rack','metal_toolbox','metal_jerrycan','portable_generator','cardboard_box_01','industrial_pastic_container','plastic_crate_01','plastic_crate_02','wooden_crate_01','wooden_crate_02','plastic_container'].entries())
   add(id,13+i*3,box+1.8,0,0,70)
  for(const s of [8,33,59]){
-  add('pit-gantry',s,box+3,0,-Math.PI/2)
-  add('pit-wall',s+3,box+1.2,0,-Math.PI/2)
+  add('pit-gantry',s,box+4,0,-Math.PI/2)
+  add('pit-wall',s-3,box+2.9,0,-Math.PI/2)
  }
  const desk=box+1.9
  add('metal_office_desk',-5,desk,0,-Math.PI/2,75,'',.78)
@@ -32,7 +32,7 @@ export function plan(v,road){
  if(!jp){
   for(let i=-8;i<=8;i++)add('pit-garage',i*12,31,0,-Math.PI/2,350)
   for(let i=0;i<5;i++)add('team-truck',-74+27*i,46,0,0,240)
-  add('winners-podium-stage',99,22,0,-Math.PI/2,215)
+  add('winners-podium-stage',99,20,0,-Math.PI/2,215)
   for(const s of [-65,64,135,213])add('floodlight-mast',s,20,0,-Math.PI/2,480)
   add('security_camera_01',39,23,6);add('security_camera_02',87,23,6)
   for(const s of site.bridge)add('track-footbridge',s,0,0,0,380)
@@ -56,9 +56,14 @@ export function plan(v,road){
   add(i%2?'tow-truck':'mobile-crane',s+14,D(s+14,5),0,0,245)
   add('tv-camera-tower',s-17,D(s-17,3),0,-side*1.25,280)
   add('camera-tripod',s-8,D(s-8,1.3))
-  add('digital-camera',s-8,D(s-8,1.3),1.51)
+  add('digital-camera',s-8,D(s-8,1.3),1.3)
   person('casual-walker',s-8,D(s-8,1.95),'observe')
-  if(!jp)for(let j=-3;j<=3;j++)add(i%2?'foam-barrier':'tyre-barrier',s+4*j,side*15.32,0,-side*Math.PI/2,130)
+  if(!jp)for(let j=-3;j<=3;j++){
+   const t=s+3.94*j
+   const stretch=Math.max(.7,1-road.sample(t).k*side*15.32)
+   add(i%2?'foam-barrier':'tyre-barrier',t,side*15.32,0,-side*Math.PI/2,130)
+   out.at(-1).stretch=stretch
+  }
  }
  for(const [i,s] of site.screens.entries()){
   const side=i%2?1:-1
@@ -77,7 +82,7 @@ export function plan(v,road){
  if(v.id==='silverstone'){
   add('aircraft-hangar',1640,68,0,-Math.PI/2,610)
   add('control-tower',1850,47,0,-Math.PI/2,650)
-  for(let i=0;i<12;i++)add('pit-garage',2940+i*12,35,0,-Math.PI/2,390)
+  for(let i=0;i<12;i++)add('pit-garage',3020+i*12,35,0,-Math.PI/2,390)
  }
  if(v.id==='monza')add('warehouse',2880,55,0,-Math.PI/2,365)
  const patches=['grass_medium_01','grass_medium_02','grass_bermuda_01','shrub_01','shrub_02','shrub_03','shrub_04','nettle_plant','weed_plant_02','periwinkle_plant','flower_gazania','flower_ursinia','flower_heliophila','flower_stinkkruid','pine_sapling_small','rock_07','rock_09','rock_moss_set_01','sand_rocks_small_01']
@@ -85,6 +90,7 @@ export function plan(v,road){
   const side=i%2?1:-1
   for(let j=0;j<7;j++){
    const t=s+12*j
+   if(site.stands.some(a=>Math.abs(a-t)<46)||site.screens.some(a=>Math.abs(a-t)<22)||site.posts.some(a=>Math.abs(a-t)<32))continue
    add(site.trees[(i+j%2)%3],t,edge(t,side,9+j%2*4),-.45,j*2.4,225)
   }
   for(let k=0;k<3;k++){

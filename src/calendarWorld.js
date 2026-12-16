@@ -1,3 +1,4 @@
+import {places} from './locations.js'
 import * as T from 'three'
 import {canvas,random} from './art.js'
 
@@ -143,13 +144,19 @@ export function calendarWorld(scene,road,venue,circuit,surfaces,canopy){
   if(side<0)ribbon(fencing,-16,-16,1.2,4.4,6.4)
   else{
    ribbon(fencing,16,16,1.2,4.4,6.4,false,61,n-122)
-   ribbon(surfaces.asphalt,16,24,.006,.006,5.7,true,-60,120)
+   ribbon(surfaces.asphalt,16,25,.006,.006,5.7,true,-60,120)
+   ribbon(surfaces.asphalt,16,24,.006,.006,5.7,true,60,48)
+   if(venue.id==='silverstone')ribbon(surfaces.asphalt,16,29,.006,.006,5.7,true,1488,108)
   }
   ribbon(steel,side*16,side*16,0,1.15)
   ribbon(ad,side*15.96,side*15.96,.06,1.16,12,false,-55,110)
   ribbon(surfaces.grass,side*16,side*34,-.04,-1.3,4.3,true)
   ribbon(dark,side*16,side*16,1.15,1.23)
   for(let i=65;i<n-79;i+=2){
+   const s=i*road.ds,zones=places[venue.id]
+   if(zones.stands.some(t=>Math.abs(t-s)<50)||zones.screens.some(t=>Math.abs(t-s)<30)||
+      zones.posts.some(t=>Math.abs(t-s)<32)||zones.bridge.some(t=>Math.abs(t-s)<15))continue
+   if(side>0&&(s<223||venue.id==='spielberg'&&s<725||venue.id==='silverstone'&&((s>2910&&s<3240)||(s>1550&&s<1900))))continue
    const rand=Math.abs(Math.sin(i*43.42+side)*100)%1
    if(rand>venue.trees+.19)continue
    const p=road.sample(i*road.ds,side*(20+rand*9))

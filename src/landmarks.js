@@ -35,7 +35,7 @@ export function landmarks(scene,road,v){
  // Folded roof spanning the pit bays between Club and Abbey, on the second straight.
  if(v.id==='silverstone'){
   const vertices=[],index=[]
-  const knots=[[2934,10.6],[2960,14],[2984,11],[3020,15.6],[3040,12],[3078,22]]
+  const knots=[[3014,10.6],[3040,14],[3064,11],[3100,15.6],[3120,12],[3158,22]]
   for(const [s,y] of knots){
    for(const [d,h] of [[23,y],[38,y+.48],[45,10.5],[45,10.1],[38,y-.24],[23,y-.82]]){
     const p=road.sample(s,d)
@@ -61,8 +61,20 @@ export function landmarks(scene,road,v){
   bull.closePath()
   const geo=new T.ExtrudeGeometry(bull,{depth:1.1,bevelSize:.18,bevelThickness:.14,bevelSegments:2})
   const statue=new T.Mesh(geo,new T.MeshStandardMaterial({color:0x655449,metalness:.71,roughness:.5}))
-  const p=road.sample(600,64)
-  statue.position.set(p.x,p.y+8,p.z);statue.rotation.y=-p.h-1.4;statue.scale.setScalar(3.7)
+  const p=road.sample(600,54)
+  const bank=[],triangles=[]
+  for(let i=0;i<=44;i++)for(let j=0;j<=18;j++){
+   const station=490+i*5,d=16+5*j,pt=road.sample(station,d)
+   const lift=Math.sin(j*Math.PI/18)**1.1
+   const ridge=6*Math.sin(i*Math.PI/44)*lift
+   bank.push(pt.x,pt.y-.3+ridge-(j>11?(j-11)**2*1.7:0),pt.z)
+   const k=i*19+j
+   if(i&&j)triangles.push(k-20,k-19,k,k-20,k,k-1)
+  }
+  const slope=new T.BufferGeometry()
+  slope.setAttribute('position',new T.Float32BufferAttribute(bank,3));slope.setIndex(triangles);slope.computeVertexNormals()
+  scene.add(new T.Mesh(slope,new T.MeshLambertMaterial({color:0x70a342,side:T.DoubleSide})))
+  statue.position.set(p.x,p.y+12,p.z);statue.rotation.y=-p.h-.56;statue.scale.setScalar(3.7)
   scene.add(statue)
   const arch=new T.Shape()
   arch.absarc(0,0,13.1,0,Math.PI*2)

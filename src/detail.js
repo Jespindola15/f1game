@@ -74,6 +74,12 @@ export function detail(scene,renderer,road,v,quality){
    const key=[...queue].sort((a,b)=>a[1]-b[1])[0][0]
    queue.delete(key);waiting.add(key);active++
    loader.loadAsync(root+key+'.glb').then(({scene:model,animations})=>{
+    if(key.startsWith('pit-garage')||key==='pit-crew'||key==='pit-wall')model.traverse(o=>{
+     if(!o.isMesh||!o.material.map)return
+     o.material.emissiveMap=o.material.map
+     o.material.emissive.setRGB(.48,.48,.48)
+     o.material.envMapIntensity=1.3
+    })
     if(key.startsWith('big-screen'))bindDisplay(model,display.texture)
     if(key==='electric-gt'||key==='estate-car')model.traverse(o=>{
      if(o.material?.name==='paint')o.material.color.set(key==='electric-gt'?0xdb1d26:0xf5f6f8)
@@ -108,7 +114,7 @@ export function detail(scene,renderer,road,v,quality){
    b.visible=true;b.count=items.length
    items.forEach((item,i)=>{
     const scale=item.height?Math.min(3,item.height/Math.max(.01,entry.size.y)):1
-    transform.compose(item.position,item.quat,vector.setScalar(scale)).multiply(local)
+    transform.compose(item.position,item.quat,vector.set(scale*(item.stretch||1),scale,scale)).multiply(local)
     b.setMatrixAt(i,transform)
    })
    b.instanceMatrix.needsUpdate=true;b.computeBoundingSphere()
