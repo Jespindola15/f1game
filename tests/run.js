@@ -1,7 +1,7 @@
 import { step, vehicle, timer, dt } from '../src/physics.js'
 import { track } from '../src/track.js'
 import fs from 'node:fs'
-export const road = track(JSON.parse(fs.readFileSync('public/suzuka.geojson')))
+export const road = track(JSON.parse(fs.readFileSync('public/contact.json')))
 export function lap() {
   const c = vehicle(),
     clock = timer()

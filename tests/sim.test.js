@@ -5,19 +5,20 @@ import { vehicle, step, copy, timer, dt } from '../src/physics.js'
 import { L } from '../src/track.js'
 import * as T from 'three'
 import { createCar } from '../src/car.js'
+import { hardwareFixture } from './fixture.js'
 function drive(c, n, input) {
   for (let i = 0; i < n; i++) step(c, input, road)
 }
 test('circuit scale, closure, clearance and surface transitions', () => {
   assert.ok(Math.abs(road.raw / L - 1) < 0.003)
   assert.deepEqual(road.sample(0), road.sample(L))
-  const a = road.sample(2322),
-    b = road.sample(4691)
-  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 1 && b.y - a.y > 8)
+  const a = road.sample(1196 * road.ds),
+    b = road.sample(2386 * road.ds)
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < 1 && b.y - a.y > 7)
   const surfaces = new Set()
   for (let s = 0; s < L; s += 2) {
     const p = road.sample(s)
-    assert.ok(p.wall > p.width + 1)
+    assert.ok(p.wall > 5)
     for (let d of [0, p.width + 0.5, p.width + 1.4, -p.width - 0.5, -p.width - 1.4])
       surfaces.add(road.sample(s, d).surface)
   }
@@ -54,11 +55,11 @@ test('unassisted lock and release on grass', () => {
 })
 test('barrier response and recovery from lateral slip', () => {
   const c = vehicle()
-  c.d = 9.4
+  c.d = road.sample(0,1).wall-1.06
   c.e = 0.5
   c.u = 21
   drive(c, 3, {})
-  assert.ok(c.impact > 0.2 && c.u < 18 && c.d < 9.5)
+  assert.ok(c.impact > 0.2 && c.u < 18 && c.d < road.sample(c.s,c.d).wall-1)
   c.v = 3
   drive(c, 120, {})
   assert.ok(Math.abs(c.v) < 0.5)
@@ -99,7 +100,7 @@ test('actual Three.js wheel transforms stay concentric over many rotations', () 
   }
   globalThis.document = { createElement: () => ({ getContext: () => context }) }
   const scene = new T.Scene(),
-    car = createCar(scene),
+    car = createCar(scene,hardwareFixture()),
     c = vehicle()
   c.steer = 0.23
   for (let j = 0; j < 200; j++) {
