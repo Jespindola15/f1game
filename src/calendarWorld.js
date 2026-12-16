@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {canvas} from './art.js'
+import {canvas,random} from './art.js'
 
 // Reuse the original pit garages and grandstand. Convert their baked Suzuka
 // elevation into a local height before projecting onto the new straight.
@@ -29,7 +29,23 @@ export function calendarWorld(scene,road,venue,circuit,surfaces,canopy){
  buildings(scene,circuit,road)
  const n=road.pts.length
  const mat=(color,map=null)=>new T.MeshLambertMaterial({color,map,side:T.DoubleSide})
- const white=mat(0xf7f6ec),steel=mat(0x87909b),dark=mat(0x202638)
+ const white=mat(0xf7f6ec),dark=mat(0x202638)
+ const steel=mat(0xffffff,canvas(512,128,c=>{
+  const noise=random(42)
+  for(let y=0;y<128;y++){
+   const tone=137+46*Math.sin(y*Math.PI/16)+19*Math.sin(y*Math.PI/8)-35*(y/128)**4
+   c.fillStyle='rgb('+tone+','+(tone+6)+','+(tone+11)+')';c.fillRect(0,y,512,1)
+  }
+  for(let i=0;i<3000;i++){
+   c.fillStyle='rgba(26,24,21,.09)';c.fillRect(noise()*512,noise()*128,noise()*8,1)
+  }
+  c.fillStyle='#444952';c.fillRect(0,0,2,128)
+  for(const x of [6,20,260,504])for(let y=10;y<128;y+=32){
+   c.fillStyle='#383b40';c.fillRect(x,y,4,5)
+   c.fillStyle='#d8dadc';c.fillRect(x,y,4,2)
+  }
+ }))
+ steel.map.wrapS=T.RepeatWrapping;steel.map.anisotropy=4
  const colors={monza:['#00864b','#fff','#df2333'],spielberg:['#db1d31','#fff'],silverstone:['#15171e','#fff']}
  const pattern=colors[venue.id]
  const kerb=mat(0xffffff,canvas(256,32,c=>pattern.forEach((color,i)=>{
@@ -83,21 +99,59 @@ export function calendarWorld(scene,road,venue,circuit,surfaces,canopy){
    scene.add(board)
   }
  }
+ const rng=random(400)
+ const fencing=mat(0xffffff,canvas(256,128,c=>{
+  c.strokeStyle='#4c535b';c.lineWidth=.85
+  for(let i=-128;i<384;i+=9){
+   c.beginPath();c.moveTo(i,0);c.lineTo(i+128,128);c.moveTo(i,0);c.lineTo(i-128,128);c.stroke()
+  }
+  c.fillStyle='#50545a';c.fillRect(0,0,4,128)
+  for(const y of [0,48,124])c.fillRect(0,y,256,2)
+ }))
+ fencing.map.wrapS=T.RepeatWrapping;fencing.transparent=true;fencing.depthWrite=false
+ const groove=mat(0xffffff,canvas(1024,256,c=>{
+  for(let i=0;i<3800;i++){
+   const y=rng()*256,x=rng()*1024
+   const alpha=.025+.13*Math.exp(-(((y-77)/24)**2))+.13*Math.exp(-(((y-179)/24)**2))
+   c.fillStyle='rgba(20,17,18,'+alpha*Math.sin(y*Math.PI/256)+')'
+   c.fillRect(x,y,rng()*220,1)
+  }
+ }))
+ groove.map.wrapS=T.RepeatWrapping;groove.transparent=true;groove.depthWrite=false;groove.opacity=.48
+ ribbon(groove,-2.1,2.1,.006,.006,32)
+ const shade=mat(0xffffff,canvas(1024,128,c=>{
+  const shadow=c.createLinearGradient(0,0,0,128)
+  shadow.addColorStop(0,'rgba(10,18,22,.72)');shadow.addColorStop(1,'rgba(10,18,22,0)')
+  c.fillStyle=shadow;c.fillRect(0,0,1024,128)
+  c.fillStyle='rgba(8,15,19,.22)'
+  for(let x=0;x<=1024;x+=256){
+   c.beginPath();c.moveTo(x,0);c.lineTo(x+60,105);c.lineTo(x+68,105);c.lineTo(x+8,0);c.fill()
+  }
+ }))
+ shade.transparent=true;shade.depthWrite=false;shade.map.wrapS=T.RepeatWrapping
  const treeSpots=[]
+ // Test the whole route, including the return leg of tight switchbacks.
+ function plant(p,h){
+  const radius=w+.46*h+1
+  if(!road.pts.some(q=>(p.x-q.x)**2+(p.z-q.z)**2<radius*radius))treeSpots.push([p,h])
+ }
  for(const side of [-1,1]){
   ribbon(white,side*(w-.18),side*w,.012)
   ribbon(kerb,side*w,side*(w+1.25),.035,.015)
   ribbon(surfaces.grass,side*(w+1.25),side*16,-.015,-.015,4.3,true)
+  ribbon(shade,side*12,side*16,-.006,-.006,25.6)
+  ribbon(fencing,side*16,side*16,1.2,4.4,6.4)
   ribbon(steel,side*16,side*16,0,1.15)
   ribbon(ad,side*15.96,side*15.96,.06,1.16,12,false,-55,110)
   ribbon(surfaces.grass,side*16,side*34,-.04,-1.3,4.3,true)
   ribbon(dark,side*16,side*16,1.15,1.23)
-  for(let i=160;i<n-120;i+=3){
+  for(let i=65;i<n-79;i+=2){
    const rand=Math.abs(Math.sin(i*43.42+side)*100)%1
-   if(rand>venue.trees)continue
+   if(rand>venue.trees+.19)continue
    const p=road.sample(i*road.ds,side*(20+rand*9))
    if(Math.abs(p.k)>.035)continue
-   treeSpots.push([p,7+rand*9])
+   plant(p,8+rng()*10)
+   if(venue.id==="monza"||rng()<venue.trees)plant(road.sample(i*road.ds+2,side*(32+rng()*6)),14+rng()*10)
   }
  }
  const trees=new T.InstancedMesh(new T.PlaneGeometry(1,1),canopy,treeSpots.length*2)

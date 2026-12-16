@@ -1,3 +1,5 @@
+import {ferris} from './ferris.js'
+import {raceDay} from './raceday.js'
 import {calendarWorld} from "./calendarWorld.js"
 import * as T from 'three'
 import {vec} from './art.js'
@@ -53,6 +55,8 @@ export function world(scene,renderer,road,quality,{circuit,sky,maps},venue){
  })
  scene.add(circuit)
  }
+ const spin=venue.file?null:ferris(scene,circuit)
+ const ambience=raceDay(scene,road,venue,quality)
  const offset=vec(39,67,-32)
- return position=>{sun.target.position.copy(position);sun.position.copy(position).add(offset)}
+ return (position,now,s)=>{spin?.(now);sun.target.position.copy(position);sun.position.copy(position).add(offset);return ambience(now,s)}
 }
