@@ -33,7 +33,7 @@ for (const key of prefs) {
   }
 }
 const quality = $('quality').selectedIndex
-let road,
+let crowdVolume=0,road,
   scene,
   renderer,
   cam,
@@ -171,7 +171,7 @@ function place(alpha, elapsed, now) {
   root.position.set(p.x, p.y + .009, p.z)
   root.rotation.set(Math.atan(p.grade), -p.h - visual.e, Math.atan(p.bank), 'YXZ')
   car.animate(visual)
-  light(root.position)
+  crowdVolume=light(root.position,now,visual.s)
   if (!playing) {
     cam.position.copy(root.localToWorld(offset.set(3.55 + Math.sin(now * 0.00019) * 0.16, 1.48, -6.22)))
     cam.lookAt(root.localToWorld(offset.set(0.83, 0.48, 0.32)))
@@ -269,7 +269,7 @@ function animate(now) {
       acc -= dt
     }
     simMs += performance.now() - start
-    sound.update(c, input.gas, $('volume').value / 100)
+    sound.update(c, input.gas, $('volume').value / 100,crowdVolume)
     if (clock.best && clock.best !== Number(localStorage.getItem(record+'.best'))) {
       localStorage.setItem(record+'.best', clock.best)
       localStorage.setItem(record+'.splits', JSON.stringify(clock.bestSplits))

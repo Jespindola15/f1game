@@ -32,11 +32,13 @@ export function audio() {
     wind = voice(),
     rubber = voice(),
     road = voice(),
+    fans = voice(),
+    cheers = voice(),
     hit = voice()
   return {
     start: () => ctx.resume(),
     stop: () => ctx.suspend(),
-    update(c, gas, volume) {
+    update(c, gas, volume, crowd=0) {
       const hz = c.rpm / 60,
         loud = (0.26 + gas * 0.72) * (c.shift ? 0.32 : 1) * (c.rpm > 14800 ? 0.48 : 1)
       master.gain.setTargetAtTime(volume * 0.52, ctx.currentTime, 0.08)
@@ -53,6 +55,9 @@ export function audio() {
         Math.min(c.u / 22, 1) * (gravel ? 0.52 : kerb ? 0.28 + 0.2 * Math.sin(c.s * 4) : 0.014),
         gravel ? 870 : 134,
       )
+      const wave = 0.7 + 0.2*Math.sin(ctx.currentTime*2.1)+0.1*Math.sin(ctx.currentTime*5.7)
+      fans(0,crowd*.079*wave,510+120*wave)
+      cheers(0,crowd*.036*wave,1200+400*wave)
       hit(0, c.impact + (c.shift ? 0.18 : 0), 115)
     },
   }
