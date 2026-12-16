@@ -80,6 +80,15 @@ export function detail(scene,renderer,road,v,quality){
      o.material.emissive.setRGB(.48,.48,.48)
      o.material.envMapIntensity=1.3
     })
+    // Even one transmissive window forces an extra full scene pass in Three.
+    // Reserve physical refraction for the high profile.
+    if(quality<2)model.traverse(o=>{
+     const m=o.material
+     if(!m?.transmission)return
+     m.transmission=0
+     m.transparent=true;m.opacity=.59;m.depthWrite=false
+     if(/glass/i.test(m.name))m.color.set(0x263943)
+    })
     if(key.startsWith('big-screen'))bindDisplay(model,display.texture)
     if(key==='electric-gt'||key==='estate-car')model.traverse(o=>{
      if(o.material?.name==='paint')o.material.color.set(key==='electric-gt'?0xdb1d26:0xf5f6f8)
