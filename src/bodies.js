@@ -51,7 +51,7 @@ export function shellMaterial(asset, { instanced = false, uniforms = null, level
 export { linear }
 // Casco del piloto: calota, visera y franja del equipo.
 export function helmetGeometry() {
-  const g = new T.SphereGeometry(0.135, 40, 28); g.scale(0.94, 1.04, 1.14); const p = g.attributes.position
+  const g = new T.SphereGeometry(0.126, 40, 28); g.scale(0.94, 1.04, 1.14); const p = g.attributes.position
   for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i); if (y < -0.04) { p.setX(i, p.getX(i) * (1 - (-0.04 - y) * 1.6)); if (z < 0) p.setZ(i, z * 1.06) } }
   g.computeVertexNormals(); return g
 }

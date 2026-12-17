@@ -4,7 +4,7 @@ import {compounds} from './physics.js'
 import {CAMBER} from './car.js'
 import {MOVER} from './gfx/layers.js'
 import {reflective} from './gfx/probe.js'
-import {LIVERY,liveryText} from './livery.js'
+import {LIVERY_RB as LIVERY,liveryText} from './livery.js'
 import {shellMaterial,helmetGeometry,helmetMaterial} from './bodies.js'
 const MAX=21,WHEELS=['fl','fr','rl','rr']
 // Rivales instanciados: carrocería y ruedas derivadas del mismo auto, con la librea
@@ -55,7 +55,7 @@ export async function createRivals(scene,assets,quality,level=2){
     const d=cam.position.distanceTo(root.position),l=d<(quality?38:16)?0:1
     if(d>1400)continue
     const crew=e.team%teams.length,kind=shapes[1]&&teams[crew].body!=='rb22'?1:0,S=shapes[kind];let v=S.near.findIndex(q=>d<q);if(v<0)v=S.shells.length-1;const shell=S.shells[v],j0=ns[kind][v]++,i=n[l]++
-    shell.setMatrixAt(j0,root.matrix);const tone=tones[b.compound]||tones.medium;const [ca,cb]=colors[e.team%colors.length];ca.toArray(shell.userData.a.array,j0*3);cb.toArray(shell.userData.b.array,j0*3);shell.userData.crew.array[j0]=crew;if(d<90){ca.toArray(heads.userData.a.array,nh*3);cb.toArray(heads.userData.b.array,nh*3);heads.setMatrixAt(nh++,M.copy(root.matrix).multiply(part.matrix.makeTranslation(0,.80,-.25)))}const q=b.damage;shell.userData.harm.array.set([q.wl,q.wr,q.rear,Math.max(q.left,q.right)],j0*4)
+    shell.setMatrixAt(j0,root.matrix);const tone=tones[b.compound]||tones.medium;const [ca,cb]=colors[e.team%colors.length];ca.toArray(shell.userData.a.array,j0*3);cb.toArray(shell.userData.b.array,j0*3);shell.userData.crew.array[j0]=crew;if(d<90){ca.toArray(heads.userData.a.array,nh*3);cb.toArray(heads.userData.b.array,nh*3);heads.setMatrixAt(nh++,M.copy(root.matrix).multiply(part.matrix.makeTranslation(0,.775,-.25)))}const q=b.damage;shell.userData.harm.array.set([q.wl,q.wr,q.rear,Math.max(q.left,q.right)],j0*4)
     blob.setMatrixAt(k,M.copy(root.matrix).multiply(part.matrix.makeTranslation(0,.02,0)))
     hubs.forEach(([x,y,z],j)=>{part.position.set(x,y,z);const q=b.wheels[j],r=a.wheels[j];const fast=Math.abs(q.omega)>105,off=b.damage['w'+j]>=1;part.rotation.set(fast?0:-(r.spin+(q.spin-r.spin)*alpha),-q.angle,j<2?(j%2?CAMBER:-CAMBER):0,'YZX');part.scale.setScalar(off?0:1);part.updateMatrix();M.multiplyMatrices(root.matrix,part.matrix);if(fast){tone.toArray(spun[j].geometry.attributes.ring.array,nb[j]*3);spun[j].setMatrixAt(nb[j]++,M);M.makeScale(0,0,0)}{const w=rims[j][Math.min(l,rims[j].length-1)];tone.toArray(w.geometry.attributes.ring.array,i*3);w.setMatrixAt(i,M)}})
     k++

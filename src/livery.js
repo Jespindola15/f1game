@@ -2,7 +2,7 @@ import * as T from 'three'
 import { teams } from './teams.js'
 // Libreas ficticias. Todo se calcula en ejes del auto (x derecha, y arriba, -z adelante), así la misma
 // pintura sirve para cualquier carrocería, para el auto del jugador y para los rivales instanciados.
-export const LIVERY = `
+const GLSL = `
 uniform sampler2D liveryText;
 float lv_band(float v,float c,float w){float e=fwidth(v)+.0015;return smoothstep(w+e,w-e,abs(v-c));}
 float lv_over(float v,float c){float e=fwidth(v)+.0015;return smoothstep(c-e,c+e,v);}
@@ -31,6 +31,9 @@ vec3 livery(vec3 p,vec3 n,float team,vec3 A,vec3 B){
   float la=dot(c,vec3(.3,.6,.1));return mix(c,la>.28?vec3(.015):vec3(.95),w.a);
 }
 `
+export const LIVERY = GLSL
+// En el RB22 el nombre va más arriba: ahí la tapa del motor es una sola superficie.
+export const LIVERY_RB = GLSL.replace('(y-.555)/.125', '(y-.70)/.105').replace('(flip*(z-.48))/1.15', '(flip*(z-.55))/.82')
 let text = null
 export function liveryText() {
   if (text) return text

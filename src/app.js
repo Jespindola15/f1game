@@ -23,6 +23,7 @@ import { linkRace } from './net/sync.js'
 import { audio } from './audio.js'
 import { vec } from './art.js'
 import { $, fmt, createMenu, createHud, showResults, showQuali, seasonView, lobbyView } from './ui.js'
+import { loadDetails } from './gfx/ground.js'
 import { createGuide } from './gfx/guide.js'
 import { createClimate } from './gfx/climate.js'
 import { MOVER } from './gfx/layers.js'
@@ -391,6 +392,7 @@ async function init() {
   renderer = new T.WebGLRenderer({ canvas: surface, context })
   renderer.shadowMap.enabled = gfx.values.shadow > 0; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.NoToneMapping; renderer.setSize(innerWidth, innerHeight)
   document.body.append(renderer.domElement); await frame()
+  const fine = loadDetails(gfx.values.materials, renderer.capabilities.getMaxAnisotropy())
   const models = await loadModels((n) => report(2 + n * 0.66), !!venue.file, sky, true)
   scenery = world(scene, renderer, road, gfx.values, models, venue); car = createCar(scene, models); effects = createEffects(scene, quality, MOODS[sky].basic)
   await occlude(car.root); finishCar(car.root, gfx.values.materials)
@@ -398,7 +400,7 @@ async function init() {
   climate = createClimate({ scene, dome: scenery.dome, sunlight: scenery.sunlight, kind: sky, quality, env: scenery.env2, hemi: scenery.hemi })
   report(72, 'Armando el paddock y las tribunas'); await frame()
   const assets = createAssets(renderer)
-  shelf = assets; repaint()
+  shelf = assets; repaint(); await fine
   ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, distance: gfx.values.distance, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality, gfx.values.materials), createGhost(scene, assets)])
   menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, gfx, onGraphics: (values) => { scale = 1; pipe.apply(values); resize() }, onPanel: (p) => { if (p === 'identity') repaint(); if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
   wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)

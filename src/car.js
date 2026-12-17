@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {LOOSE} from './collision.js'
 import {vec,mesh,group,canvas} from './art.js'
-import {LIVERY,liveryText,linear} from './livery.js'
+import {LIVERY_RB as LIVERY,liveryText,linear} from './livery.js'
 import {BODIES,bodyOf,shellMaterial,helmetGeometry,helmetMaterial} from './bodies.js'
 function baked(o){
  const g=o.geometry.clone().applyMatrix4(o.matrixWorld)
@@ -166,7 +166,7 @@ export function createCar(scene,{rb,parts}){
  // ---------- Carrocería elegida ----------
  let dashboard=null,alt=null,want='rb22',inside=true
  const shown=()=>alt&&alt.name===want&&!inside?alt:null
- const helmet=mesh(chassis,helmetGeometry(),helmetMaterial(),0,.80,-.25);helmet.visible=false
+ const helmet=mesh(chassis,helmetGeometry(),helmetMaterial(),0,.775,-.25);helmet.visible=false
  for(const k of ['tintA','tintB'])helmet.geometry.setAttribute(k,new T.BufferAttribute(new Float32Array(helmet.geometry.attributes.position.count*3),3))
  function arrange(){const a=shown();rb.visible=!a;if(alt)alt.group.visible=!!a;helmet.visible=!inside;if(dashboard)dashboard.visible=!a}
  // Al mirar desde adentro se usa siempre el habitáculo del RB22, pintado con los colores del equipo.

@@ -37,10 +37,14 @@ export function calendarWorld(scene,road,venue,surfaces,theme,level=2){
   steel=new T.MeshStandardMaterial({map:face,normalMap:fold,metalness:.55,roughness:.46,side:T.DoubleSide})
  }
  const pattern=theme.kerb
- const kerb=mat(0xffffff,canvas(256,32,c=>pattern.forEach((color,i)=>{
-  c.fillStyle=color;c.fillRect(i*256/pattern.length,0,Math.ceil(256/pattern.length),32)
- })))
- kerb.map.wrapS=T.RepeatWrapping;kerb.map.anisotropy=8
+ // Piano: pintura nítida, dientes transversales, goma y descascarado.
+ const kerb=mat(0xffffff,canvas(level>0?2048:512,level>0?256:64,(c,e)=>{const n=random(61),W=level>0?2048:512,H=level>0?256:64,k=W/2048
+  pattern.forEach((color,i)=>{c.fillStyle=color;c.fillRect(Math.round(i*W/pattern.length),0,Math.ceil(W/pattern.length),H)})
+  for(let x=0;x<W;x+=34*k){const g=c.createLinearGradient(x,0,x+34*k,0);g.addColorStop(0,'rgba(0,0,0,.17)');g.addColorStop(.22,'rgba(0,0,0,0)');g.addColorStop(.8,'rgba(255,255,255,.07)');g.addColorStop(1,'rgba(0,0,0,.10)');c.fillStyle=g;c.fillRect(x,0,34*k,H)}
+  for(let i=0;i<1500;i++){const y=n()*H;c.fillStyle='rgba(24,22,22,'+(.02+.10*(1-y/H)*n())+')';c.fillRect(n()*W,y,(30+n()*260)*k,1+n()*2*k)}
+  for(let i=0;i<420;i++){c.fillStyle='rgba(58,56,54,'+(.18+.4*n())+')';c.beginPath();c.ellipse(n()*W,n()*H,(1+n()*7)*k,(1+n()*3)*k,n()*3,0,7);c.fill()}
+ }))
+ kerb.map.wrapS=T.RepeatWrapping;kerb.map.anisotropy=16
  const gloss=level>0?slick(std(kerb,{roughness:.58})):kerb,line=level>0?slick(std(white,{roughness:.62,color:0xe9e8e0})):white
  if(level>1){const s=steel;s.onBeforeCompile=q=>reflective(q);s.customProgramCacheKey=()=>'chapa'}
  // Each strip samples the same station and lateral coordinates as physics.

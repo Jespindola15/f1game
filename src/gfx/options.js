@@ -1,7 +1,7 @@
 // Opciones gráficas. Los perfiles son puntos de partida; cada ajuste se puede cambiar por separado.
 export const PROFILES = {
   Rendimiento: { reflect: 0, faces: 1, mirrors: 0, rear: 30, road: 0, shadow: 512, range: 45, ao: 0, aa: 'fxaa', materials: 0, vegetation: 0, distance: 0, scale: 0.75, bloom: false, blur: 0, exposure: 1 },
-  Equilibrado: { reflect: 128, faces: 1, mirrors: 15, rear: 30, road: 0.33, shadow: 1024, range: 70, ao: 1, aa: 'fxaa', materials: 1, vegetation: 1, distance: 1, scale: 0.9, bloom: true, blur: 0, exposure: 1 },
+  Equilibrado: { reflect: 128, faces: 1, mirrors: 15, rear: 30, road: 0.33, shadow: 1024, range: 70, ao: 1, aa: 'msaa4', materials: 1, vegetation: 1, distance: 1, scale: 1, bloom: true, blur: 0, exposure: 1 },
   Alto: { reflect: 256, faces: 1, mirrors: 30, rear: 60, road: 0.5, shadow: 2048, range: 100, ao: 2, aa: 'msaa4', materials: 2, vegetation: 2, distance: 1, scale: 1, bloom: true, blur: 0.35, exposure: 1 },
   Ultra: { reflect: 512, faces: 2, mirrors: 60, rear: 60, road: 0.75, shadow: 4096, range: 150, ao: 3, aa: 'msaa4', materials: 3, vegetation: 2, distance: 2, scale: 1, bloom: true, blur: 0.5, exposure: 1 },
 }
