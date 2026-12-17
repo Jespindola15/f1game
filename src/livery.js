@@ -34,6 +34,10 @@ vec3 livery(vec3 p,vec3 n,float team,vec3 A,vec3 B){
 export const LIVERY = GLSL
 // En el RB22 el nombre va más arriba: ahí la tapa del motor es una sola superficie.
 export const LIVERY_RB = GLSL.replace('(y-.555)/.125', '(y-.70)/.105').replace('(flip*(z-.48))/1.15', '(flip*(z-.55))/.82')
+// En el Fórmula 2022 el lateral es un solo panel inclinado: el nombre entra más grande.
+export const LIVERY_WIDE = GLSL.replace('(y-.555)/.125', '(y-.60)/.19').replace('(flip*(z-.48))/1.15', '(flip*(z-.52))/1.2').replace('step(.45,abs(n.x))', 'step(.18,abs(n.x))')
+  // Nombre en las placas del alerón delantero.
+  .replace('float la=', 'if(z<-2.4&&x>.7)w=max(w,lv_word(vec2((flip*(z+2.74))/.40+.5,(y-.27)/.05+.5),team,0.)*step(.5,abs(n.x)));float la=')
 let text = null
 export function liveryText() {
   if (text) return text

@@ -1,15 +1,16 @@
 import * as T from 'three'
 import { reflective } from './gfx/probe.js'
-import { LIVERY, liveryText, linear } from './livery.js'
+import { LIVERY, LIVERY_WIDE, liveryText, linear } from './livery.js'
 import { teams } from './teams.js'
 // Carrocerías alternativas. Comparten ejes, ruedas, física y daños con el RB22: cambia sólo la cáscara.
-export const BODIES = { rb22: { name: 'RB22' }, vista: { name: 'Concepto 2022', model: 'car_vista' }, base: { name: 'Fórmula clásica', model: 'car_base' } }
+export const BODIES = { rb22: { name: 'RB22' }, theo: { name: 'Fórmula 2022', model: 'car_theo' }, amr23: { name: 'AMR23', model: 'car_amr23', own: 4 } }
+// own: escudería que lleva la pintura original del modelo; las demás lo pintan con sus colores.
 export const bodyOf = (choice, team) => (BODIES[choice] ? choice : teams[team % teams.length].body)
 const TWILL = `vec3 bd_twill(vec3 p,vec3 n,out float fade){vec3 a=abs(n);vec2 q=a.z>a.x&&a.z>a.y?p.xy:a.x>a.y?p.yz:p.xz;q=mat2(.7071,-.7071,.7071,.7071)*q*240.;vec2 w=fwidth(q);fade=clamp(1.25-max(w.x,w.y)*1.6,0.,1.);vec2 i=floor(q),f=fract(q)-.5;float over=step(2.,mod(i.x+i.y,4.));return vec3(mix(vec2(f.x*1.5,f.y*.35),vec2(f.x*.35,f.y*1.5),over),over);}
 float bd_h(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}float bd_n(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(bd_h(i),bd_h(i+vec3(1,0,0)),f.x),mix(bd_h(i+vec3(0,1,0)),bd_h(i+vec3(1,1,0)),f.x),f.y),mix(mix(bd_h(i+vec3(0,0,1)),bd_h(i+vec3(1,0,1)),f.x),mix(bd_h(i+vec3(0,1,1)),bd_h(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `
 // Pintura con laca y carbono trenzado en un solo material. instanced: los datos llegan por instancia.
-export function shellMaterial(asset, { instanced = false, uniforms = null, level = 2, cut = false } = {}) {
+export function shellMaterial(asset, { instanced = false, uniforms = null, level = 2, cut = false, own = -1 } = {}) {
   const m = new T.MeshPhysicalMaterial({ map: asset.material.map, roughness: 0.34, metalness: 0.1, clearcoat: level ? 1 : 0, clearcoatRoughness: 0.04, side: T.DoubleSide })
   m.name = 'carroceria'; if (m.map) m.map.anisotropy = 16
   m.onBeforeCompile = (s) => {
@@ -23,12 +24,13 @@ export function shellMaterial(asset, { instanced = false, uniforms = null, level
         float tail_=smoothstep(1.75,2.35,position.z)*smoothstep(.5,.75,position.y)*vHarm.z;transformed.y-=tail_*(.1+.2*position.x);
         float flank_=smoothstep(.28,.5,abs(position.x))*(1.-smoothstep(1.5,2.2,abs(position.z)))*(position.x<0.?vScar.z:vScar.w);
         transformed.x-=sign(position.x)*flank_*(sin(position.z*7.3+1.)*sin(position.y*11.+position.z*3.)*.5+.5)*.07;`)
-    s.fragmentShader = 'varying vec3 vAt,vNo,vA,vB;varying vec4 vHarm,vScar;varying float vAo,vCrew;float bdPaint,bdFade,bdRough;vec3 bdTwill;\n' + LIVERY + TWILL + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vAt,vNo,vA,vB;varying vec4 vHarm,vScar;varying float vAo,vCrew;float bdPaint,bdFade,bdRough;vec3 bdTwill;\n' + (own < 0 ? LIVERY_WIDE : LIVERY) + TWILL + s.fragmentShader
       .replace('#include <map_fragment>', `#include <map_fragment>
         ${cut ? 'if(vAt.z<-2.2&&vAt.y<.5&&abs(vAt.x)>.13&&(vAt.x<0.?vHarm.x:vHarm.y)>=.6)discard;if(vAt.z>1.98&&vAt.y>.5&&vHarm.z>=.62)discard;' : ''}
-        bdPaint=smoothstep(.30,.62,diffuseColor.r)*smoothstep(.135,.15,vAt.y);bdTwill=bd_twill(vAt,vNo,bdFade);
+        ${own < 0 ? 'bdPaint=smoothstep(.30,.62,diffuseColor.r)*smoothstep(.135,.15,vAt.y);' : `bdPaint=smoothstep(.45,.78,diffuseColor.a);diffuseColor.a=1.;vec3 bdSkin=diffuseColor.rgb;float bdOwn=step(abs(vCrew-${own}.),.5);if(bdOwn<.5){diffuseColor.rgb=vec3(.02);bdPaint*=step(vAt.z,1.95);}`}bdTwill=bd_twill(vAt,vNo,bdFade);
         vec3 coal=min(diffuseColor.rgb,vec3(.05))*.5+.012;coal=mix(coal,coal*(.7+.65*bdTwill.z)+.004*bdTwill.z,bdFade);
         diffuseColor.rgb=mix(coal,livery(vAt,normalize(vNo),vCrew,vA,vB),bdPaint);
+        ${own < 0 ? '' : 'if(bdOwn>.5)diffuseColor.rgb=mix(mix(coal,bdSkin,smoothstep(.02,.07,max(bdSkin.r,max(bdSkin.g,bdSkin.b)))),bdSkin,bdPaint);'}
         float hurt=max(max(smoothstep(1.2,2.6,-vAt.z)*(vAt.x<0.?vScar.x:vScar.y),smoothstep(1.2,2.2,vAt.z)*vHarm.z),smoothstep(.2,.55,abs(vAt.x))*(vAt.x<0.?vScar.z:vScar.w));hurt=clamp(hurt*1.15,0.,1.);
         float scrape=hurt>.02?bd_n(vec3(vAt.x*16.,vAt.z*3.2,vAt.y*95.))*.66+bd_n(vAt*vec3(70.,70.,40.))*.34:0.,chip=smoothstep(1.02-hurt*.72,1.07-hurt*.72,scrape)*step(.02,hurt);
         diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.02),chip);bdRough=max(chip,0.);`)
@@ -45,7 +47,7 @@ export function shellMaterial(asset, { instanced = false, uniforms = null, level
         #endif`)
       .replace(/}\s*$/, 'gl_FragColor.a=0.;}')
   }
-  m.customProgramCacheKey = () => 'carroceria' + instanced + level + cut
+  m.customProgramCacheKey = () => 'carroceria' + instanced + level + cut + own
   return m
 }
 export { linear }

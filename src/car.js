@@ -177,7 +177,7 @@ export function createCar(scene,{rb,parts}){
   arrange();if(name==='rb22'||alt?.name===name)return
   const asset=await assets.model(BODIES[name].model);if(!asset||want!==name)return
   if(alt){alt.group.removeFromParent()}
-  const g=asset.lods[0],p=g.attributes.position,I=g.index,R=new Uint8Array(p.count),sets=[[],[],[],[]],material=shellMaterial(asset,{uniforms:{...kit,wreck,scars}})
+  const g=asset.lods[0],p=g.attributes.position,I=g.index,R=new Uint8Array(p.count),sets=[[],[],[],[]],material=shellMaterial(asset,{own:BODIES[name].own,uniforms:{...kit,wreck,scars}})
   for(let i=0;i<p.count;i++){const z=p.getZ(i),y=p.getY(i),x=p.getX(i);R[i]=z<-2.2&&y<.5&&Math.abs(x)>.13?(x<0?1:2):z>1.98&&y>.5?3:0}
   for(let i=0;i<I.count;i+=3){const a=I.getX(i),b=I.getX(i+1),c=I.getX(i+2);sets[R[a]===R[b]||R[a]===R[c]?R[a]:R[b]].push(a,b,c)}
   const box=group(chassis,'Carroceria'),pieces={1:[],2:[],3:[]}
