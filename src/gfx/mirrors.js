@@ -29,7 +29,7 @@ export function createMirrors(renderer, scene, root) {
       fragmentShader: `uniform sampler2D view;uniform float on;uniform vec3 sky;varying vec2 at;varying vec3 nor,eye;
       void main(){float f=pow(1.-abs(dot(normalize(nor),normalize(eye))),4.);vec3 c=on>.5?texture2D(view,at).rgb*vec3(.86,.89,.92):sky*(.4+.6*at.y);gl_FragColor=vec4(min(c*(1.-.35*f)+sky*f*.25,vec3(12.)),0.);}`,
     })
-    const cam = new T.PerspectiveCamera(16, s.x / s.y, 0.5, 4200); cam.layers.set(0); cam.layers.enable(AUX); cam.layers.enable(MOVER); cams.push({ cam, side, c })
+    const cam = new T.PerspectiveCamera(16, s.x / s.y, 0.5, 800); cam.layers.set(0); cam.layers.enable(AUX); cam.layers.enable(MOVER); cams.push({ cam, side, c })
   }
   cams.sort((a, b) => a.side - b.side)
   return {

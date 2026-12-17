@@ -62,7 +62,7 @@ export function createProbe(renderer, scene) {
     if (!size) { U.probeA.value = U.probeB.value = null; return }
     for (let i = 0; i < 3; i++) {
       const rt = new T.WebGLCubeRenderTarget(size, { type: T.HalfFloatType, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter })
-      const rig = new T.CubeCamera(0.25, 4200, rt); rig.coordinateSystem = renderer.coordinateSystem; rig.updateCoordinateSystem()
+      const rig = new T.CubeCamera(0.25, 1300, rt); rig.coordinateSystem = renderer.coordinateSystem; rig.updateCoordinateSystem()
       for (const c of rig.children) { c.layers.set(0); c.layers.enable(AUX); c.layers.enable(MOVER) }
       cubes.push(rt); rigs.push(rig)
     }
