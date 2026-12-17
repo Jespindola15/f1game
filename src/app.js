@@ -16,6 +16,7 @@ import { createDebris, createWreckage } from './debris.js'
 import { createAssets } from './world/assets.js'
 import { dressWorld } from './world/dress.js'
 import { createSession, teams } from './session.js'
+import { driver, racingLine } from './ai.js'
 import { createTransport } from './net/transport.js'
 import { createRoom, browseRooms } from './net/room.js'
 import { linkRace } from './net/sync.js'
@@ -229,7 +230,7 @@ function simulate(elapsed) {
   const t = performance.now()
   acc += elapsed
   if (room && S.phase === 'grid') S.t = Math.max(S.t, (transport.now() - startAt) / 1000)
-  while (acc >= dt) { S.tick(input); acc -= dt; if (S.player.car.hit > 1.4) effects.hit(car.root, S.player.car, S.player.car.hit) }
+  while (acc >= dt) { if (pilot) Object.assign(input, pilot(S.player.car, S.entries.map((e) => e.car), road, dt)); S.tick(input); acc -= dt; if (S.player.car.hit > 1.4) effects.hit(car.root, S.player.car, S.player.car.hit) }
   simMs += performance.now() - t
   link?.update(); events(); telemetry(); sound.update(S.player.car, input.gas, menu.num('volume') / 100, crowd)
 }
@@ -259,6 +260,8 @@ function animate(now) {
     $('debug').textContent = [`${(1000 / ms).toFixed(1)} FPS   ${ms.toFixed(2)} ms   escala ${Math.round(scale * 100)} %`, ((r) => `P95 ${r.p95.toFixed(1)}   P99 ${r.p99.toFixed(1)}   1 % bajo ${r.low.toFixed(0)} FPS`)(rhythm()), `${info.calls} draws   ${(info.triangles / 1e6).toFixed(2)} M tris (todos los pases)`, `Sim ${(simMs / frames).toFixed(2)} ms/cuadro   ${renderer.info.memory.textures} tex   ${pipe.memory().toFixed(0)} MB en buffers`, ...Object.entries(report).map(([k, p]) => `${k.padEnd(13)} CPU ${p.cpu.toFixed(2)}  GPU ${p.gpu == null ? 'sin dato' : p.gpu.toFixed(2)}  ${p.calls.toFixed(0)} draws`), `${f.models} modelos   ${f.visible}/${f.instances} objetos`, `${dressing.people.near} personas 3D   ${dressing.people.count} en total`, `${(c.u * 3.6).toFixed(1)} km/h   ${(c.steer * 57.296).toFixed(1)}°   s ${c.s.toFixed(0)}   d ${c.d.toFixed(2)}`, `daño ${c.damage.front.toFixed(2)} ${c.damage.rear.toFixed(2)}   rebufo ${c.tow.toFixed(2)}`, ...c.wheels.map((w, i) => `${['DI', 'DD', 'TI', 'TD'][i]} ${Math.round(w.load)} N   ${(w.alpha * 57.296).toFixed(1)}°   ${w.slip.toFixed(2)}   ${w.surface}`)].join('\n') }
   since = now; frames = simMs = 0
 }
+let pilot = null
+const autopilot = (on = true) => { pilot = on ? driver(racingLine(road), { skill: 0.9, seed: 3 }) : null }
 // Medición reproducible: conduce la IA por el circuito y separa CPU y GPU de cada pase.
 async function bench(seconds = 8, values = null) {
   if (values) { Object.assign(gfx.values, values); pipe.apply(gfx.values); resize() }
@@ -310,7 +313,7 @@ async function init() {
   if (saved?.players?.some((p) => p.id === transport.id) && (openLobby(), await connect())) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
   else if (invite) { openLobby(); lobbyActions.onJoin(invite.toUpperCase()) }
   // Acceso de prueba para las capturas automáticas.
-  if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, car, road, pipe, rhythm, bench, gfx, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); pipe.post.cut(); pipe.render(0.016, S.player.car, true) },
+  if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, car, road, pipe, rhythm, bench, autopilot, gfx, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); pipe.post.cut(); pipe.render(0.016, S.player.car, true) },
     settle: () => pipe.settle(S.player.car),
     shoot: (v) => { const r = car.root; place(1, 0.05, 5000); cam.clearViewOffset(); cam.fov = v[6]; cam.updateProjectionMatrix(); cam.position.copy(r.localToWorld(vec(v[0], v[1], v[2]))); cam.lookAt(r.localToWorld(vec(v[3], v[4], v[5]))); cam.updateMatrixWorld(); dressing.update(cam, 5000, 0.05, crowd, S.player.car); dressing.field.update(cam, true); pipe.post.cut(); pipe.render(0.016, S.player.car, true) } }
   if (!query.has('still')) requestAnimationFrame(animate)
