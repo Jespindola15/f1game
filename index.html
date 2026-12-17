@@ -3,81 +3,158 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>APEX — Suzuka</title>
+    <title>APEX</title>
     <link rel="stylesheet" href="/src/style.css" />
     <link rel="icon" href="data:," />
   </head>
   <body>
     <div id="loading">
-      <div>
-        <strong>APEX<span> //</span></strong>
-        <p id="stage">APEX　 /　 PREPARANDO CIRCUITO</p>
-        <progress max="100" value="10"></progress>
+      <div class="load">
+        <strong class="logo">APEX</strong>
+        <svg id="loadmap" viewBox="0 0 430 215" aria-hidden="true"><path /><path /></svg>
+        <p id="stage">Preparando el circuito</p>
+        <progress max="100" value="4"></progress>
       </div>
     </div>
+
     <main id="menu" hidden>
-      <header>
-        <b>APEX<span> //</span></b
-        ><em>TIME TRIAL　 /　 01</em>
-      </header>
-      <section id="home">
-        <small><i></i> JAPÓN　 /　 CONTRARRELOJ</small>
-        <h1>SUZUKA</h1>
-        <p class="car">RB22　 <span>●</span>　SECO　 /　 2001 · 5,862 KM</p>
-        <label class="venue">Circuito<select id="venue"></select></label>
-        <button id="play">Salir a pista <b>↗</b></button
-        ><button id="config">Configuración <b>＋</b></button>
-        <button id="help">Controles <b>＋</b></button>
+      <nav id="rail">
+        <strong class="logo">APEX</strong>
+        <div id="home">
+          <button id="play" class="go">Salir a pista</button>
+          <button data-panel="race">Carrera</button>
+          <button data-panel="rooms">Salas</button>
+          <button data-panel="garage">Garaje</button>
+          <button data-panel="settings" id="config">Ajustes</button>
+          <button data-panel="keys" id="help">Controles</button>
+        </div>
+        <div id="paused" hidden>
+          <button id="resume" class="go">Continuar</button>
+          <button id="restart">Reiniciar</button>
+          <button data-panel="settings">Ajustes</button>
+          <button data-panel="keys">Controles</button>
+          <button id="quit">Abandonar</button>
+        </div>
+        <p id="pilot"></p>
+      </nav>
+
+      <section id="race" class="sheet" hidden>
+        <h2>Carrera</h2>
+        <p>Largada con semáforo, rivales con inteligencia artificial y choques reales.</p>
+        <label>Vueltas<input id="laps" type="number" min="1" max="20" value="3" /></label>
+        <label>Rivales<input id="rivals" type="number" min="1" max="15" value="9" /></label>
+        <label>Nivel<select id="level"><option>Amateur</option><option selected>Profesional</option><option>Élite</option></select></label>
+        <label>Posición de salida<select id="gridpos"><option value="0">Primero</option><option value="mid" selected>Mitad de parrilla</option><option value="last">Último</option></select></label>
+        <label>Daños en el auto<input id="damage" type="checkbox" checked /></label>
+        <button id="startrace" class="go">Ir a la parrilla</button>
       </section>
-      <section id="settings" hidden>
-        <h2>Configuración</h2>
-        <label
-          >Gráficos<select id="quality">
-            <option>Rendimiento</option>
-            <option selected>Equilibrado</option>
-            <option>Calidad</option>
-          </select></label
-        >
-        <label>Asistencias <input id="assist" type="checkbox" checked /></label>
-        <label>Movimiento de cámara <input id="motion" type="range" value="65" /></label>
-        <label
-          >Sensibilidad <input id="sensitivity" type="range" min="50" max="140" value="100"
-        /></label>
-        <label>Volumen <input id="volume" type="range" value="52" /></label>
-        <button id="apply">Aplicar y volver <b>↵</b></button>
+
+      <section id="rooms" class="sheet" hidden>
+        <div id="browse">
+          <h2>Salas</h2>
+          <p>Por ahora las salas conectan ventanas de este mismo navegador. Abrí APEX en otra ventana, ponelas lado a lado y entrá con el código.</p>
+          <label>Nombre de la sala<input id="roomname" maxlength="18" value="Sala de APEX" /></label>
+          <button id="createroom" class="go">Crear sala</button>
+          <form id="joinform"><input id="roomcode" maxlength="5" placeholder="Código" aria-label="Código de la sala" autocomplete="off" /><button>Entrar</button></form>
+          <h3>Salas abiertas</h3>
+          <ul id="roomlist"></ul>
+          <p id="roomerror" role="alert"></p>
+        </div>
+        <div id="lobby" hidden>
+          <h2 id="lobbyname"></h2>
+          <p>Código para entrar <button id="copycode" class="code" title="Copiar código"></button></p>
+          <ul id="players"></ul>
+          <div id="roomconfig">
+            <label>Circuito<select data-cfg="track" id="roomtrack"></select></label>
+            <label>Vueltas<input data-cfg="laps" type="number" min="1" max="20" /></label>
+            <label>Rivales IA<input data-cfg="rivals" type="number" min="0" max="11" /></label>
+            <label>Nivel<select data-cfg="level"><option>Amateur</option><option>Profesional</option><option>Élite</option></select></label>
+            <label>Daños<input data-cfg="damage" type="checkbox" /></label>
+          </div>
+          <div id="chat"><ol></ol><form><input maxlength="120" placeholder="Mensaje" aria-label="Mensaje" /><button>Enviar</button></form></div>
+          <button id="ready" class="go"></button>
+          <button id="leaveroom">Salir de la sala</button>
+        </div>
       </section>
-      <section id="keys" hidden>
+
+      <section id="garage" class="sheet" hidden>
+        <h2>Garaje</h2>
+        <label>Tu nombre<input id="name" maxlength="18" value="Vos" /></label>
+        <fieldset id="compound"><legend>Neumáticos</legend></fieldset>
+        <p id="compoundinfo"></p>
+        <label>Equipo en salas<select id="team"></select></label>
+      </section>
+
+      <section id="settings" class="sheet" hidden>
+        <h2>Ajustes</h2>
+        <label>Gráficos<select id="quality"><option>Rendimiento</option><option selected>Equilibrado</option><option>Calidad</option></select></label>
+        <label>Asistencias de manejo<input id="assist" type="checkbox" checked /></label>
+        <label>Auto fantasma<input id="ghost" type="checkbox" checked /></label>
+        <label>Sensibilidad<input id="sensitivity" type="range" min="50" max="140" value="100" /></label>
+        <label>Movimiento de cámara<input id="motion" type="range" value="65" /></label>
+        <label>Volumen<input id="volume" type="range" value="52" /></label>
+        <label>Tamaño de la información en pista<input id="hudsize" type="range" min="75" max="130" value="100" /></label>
+        <button id="apply" class="go">Guardar ajustes</button>
+      </section>
+
+      <section id="keys" class="sheet" hidden>
         <h2>Controles</h2>
-        <p>W / S　·　RT / LT　　 Acelerar / Frenar</p>
-        <p>A / D　·　Stick izquierdo　　 Dirección</p>
-        <p>C　·　Y　　 Cambiar cámara</p>
-        <p>E　·　RB　　 Mantener DRS en recta</p>
-        <p>Shift　·　A　　 Desplegar ERS</p>
-        <p>R　·　X　　 Reiniciar vuelta</p>
-        <p>Esc　·　Start　　 Pausa</p>
-        <p>F2　　 Diagnóstico</p>
-        <button id="back">Volver <b>↵</b></button>
+        <table>
+          <thead><tr><th>Acción</th><th>Teclado</th><th>Mando</th></tr></thead>
+          <tbody>
+            <tr><td>Acelerar</td><td><kbd>W</kbd> <kbd>↑</kbd></td><td>RT</td></tr>
+            <tr><td>Frenar y marcha atrás</td><td><kbd>S</kbd> <kbd>↓</kbd></td><td>LT</td></tr>
+            <tr><td>Dirección</td><td><kbd>A</kbd> <kbd>D</kbd></td><td>Stick izquierdo</td></tr>
+            <tr><td>DRS en recta</td><td><kbd>E</kbd></td><td>RB</td></tr>
+            <tr><td>Energía ERS</td><td><kbd>Shift</kbd></td><td>A</td></tr>
+            <tr><td>Cambiar cámara</td><td><kbd>C</kbd></td><td>Y</td></tr>
+            <tr><td>Mirar atrás</td><td><kbd>B</kbd></td><td>LB</td></tr>
+            <tr><td>Reiniciar o volver a la pista</td><td><kbd>R</kbd></td><td>X</td></tr>
+            <tr><td>Pausa</td><td><kbd>Esc</kbd></td><td>Start</td></tr>
+            <tr><td>Diagnóstico</td><td><kbd>F2</kbd></td><td></td></tr>
+          </tbody>
+        </table>
       </section>
-      <footer>SUZUKA INTERNATIONAL RACING COURSE <em>34°50′ N　 136°32′ E</em></footer>
+
+      <div id="where">
+        <div><h1 id="trackname"></h1><p id="trackinfo"></p></div>
+        <div id="venues" role="group" aria-label="Circuito"></div>
+      </div>
     </main>
+
     <div id="hud" hidden>
-      <div class="panel timing">
-        <small id="lap">VUELTA 01</small><strong id="time">0:00.000</strong>
-        <div id="sectors"></div>
-        <div id="best"></div>
-        <div id="delta"></div>
+      <ol id="tower" hidden></ol>
+      <div id="timing">
+        <div class="row"><span id="lap"></span><span id="position"></span></div>
+        <strong id="time">0:00.000</strong>
+        <div id="delta"><i></i><b></b></div>
+        <div id="sectors"><i></i><i></i><i></i></div>
+        <div class="row small"><span id="best"></span><span id="lastlap"></span></div>
       </div>
       <canvas width="430" height="215" id="map"></canvas>
-      <div id="notice"></div>
-      <div id="tyres"></div>
-      <div class="panel dash">
-        <div class="bar"><i id="rpm"></i></div>
+      <div id="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
+      <div id="notice" role="status"></div>
+      <div id="sideL" class="side"></div>
+      <div id="sideR" class="side"></div>
+      <div id="tyres">
+        <svg viewBox="0 0 60 104" aria-hidden="true"><path id="dnose" d="M14 4h32l3 7H11z" /><path id="dleft" d="M27 14 22 48l-6 10v22l10 6V14z" /><path id="dright" d="M33 14l5 34 6 10v22l-10 6V14z" /><path id="dtail" d="M14 92h32v8H14z" /></svg>
+        <span></span><span></span><span></span><span></span>
+      </div>
+      <div id="dash">
+        <div id="leds"></div>
         <div id="speed"></div>
-        <div id="power"></div>
-        <div class="bar"><i id="gas"></i></div>
-        <div class="bar"><i id="brake"></i></div>
+        <div class="gauges"><label>ERS<span class="bar"><i id="ers"></i></span></label><b id="drs">DRS</b></div>
+        <div class="pedals"><span class="bar"><i id="brake"></i></span><span class="bar"><i id="gas"></i></span></div>
       </div>
       <pre id="debug" hidden></pre>
+    </div>
+
+    <div id="results" hidden>
+      <div class="sheet">
+        <h2 id="resulttitle"></h2>
+        <table><thead><tr><th>Pos.</th><th>Piloto</th><th>Tiempo</th><th>Mejor vuelta</th></tr></thead><tbody></tbody></table>
+        <div class="actions"><button id="again" class="go">Correr otra vez</button><button id="tomenu">Volver al menú</button></div>
+      </div>
     </div>
     <script type="module" src="/src/app.js"></script>
   </body>

@@ -1,4 +1,3 @@
-import {coverage} from './airshow.js'
 import * as T from 'three'
 import {canvas,random,label} from './art.js'
 
@@ -30,28 +29,6 @@ function flag(id){
   }
  })
 }
-function spectators(rng,colors){
- return canvas(1024,256,c=>{
-  const face=['#dea37c','#bc8257','#774834','#f3c4a4']
-  const dot=(x,y,r,color)=>{c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,7);c.fill()}
-  for(let row=0;row<7;row++){
-   const y=35+row*32
-   c.fillStyle='#23262d';c.fillRect(0,y+6,1024,36)
-   for(let i=0;i<46;i++){
-    const x=i*22+6+rng()*8,h=y+rng()*10
-    if(rng()<.04)continue
-    const skin=face[Math.floor(rng()*4)],shirt=colors[Math.floor(rng()*colors.length)]
-    for(const side of [-1,1]){
-     const hand=h+(rng()<.22?-19:20)
-     c.lineWidth=4;c.strokeStyle=skin;c.beginPath();c.moveTo(x+side*7,h+11);c.lineTo(x+side*13,hand);c.stroke()
-    }
-    dot(x,h+11,10,shirt);c.fillRect(x-9,h+10,18,17)
-    dot(x,h,6,skin);dot(x,h-4,6,rng()<.6?shirt:'#37251e')
-    if(rng()<.55){c.fillStyle='#141923';c.fillRect(x-5,h-1,10,2)}
-   }
-  }
- })
-}
 function cloth(map,clock){
  const mat=new T.MeshBasicMaterial({map,side:T.DoubleSide})
  mat.onBeforeCompile=shader=>{
@@ -69,8 +46,7 @@ export function raceDay(scene,road,v,quality){
  const [primary,accent,title,country]=theme
  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),fabric=new T.PlaneGeometry(1,1,12,4)
  const solid=new T.MeshLambertMaterial(),basic=map=>new T.MeshBasicMaterial({map,side:T.DoubleSide})
- const national=cloth(flag(v.id),clock),fans=basic(spectators(rng,[primary,primary,accent,'#fff','#ed302a','#151d2b','#ece9db','#2074b3']))
- fans.alphaTest=.45
+ const national=cloth(flag(v.id),clock)
  const sign=basic(label('APEX   //   '+title,primary,'white',1536,144))
  const board=basic(label(country+'    /    APEX  02','#142038','#fafafa'))
  const bands=basic(label('APEX  //     '+title+'     •     APEX  //',primary,'white',1536,96))
@@ -90,24 +66,16 @@ export function raceDay(scene,road,v,quality){
   box(s,d,y/2,.075,y,.075,steel)
   put(fabric,national,s,d+side*1.42,y-.9,2.85,1.76,1,white,side>0?0:Math.PI)
  }
- function audience(s,side,d,base){
-  for(let j=0;j<3;j++){
-   const angle=side>0?-Math.PI/2:Math.PI/2
-   put(plane,fans,s,side*(d+j*3),base+j*1.55,19.9,3.55,1,white,angle,-.67)
-  }
- }
  const crowdZones=[]
- const flight=quality?coverage(scene,road):null
  // The existing grandstand is on the outside of the main straight.
  for(let s=-60;s<=100;s+=20){
-  audience(s,-1,23,3.2)
   banner(s,-18,8.3+rng()*2,-1)
   if(v.file)banner(s,18,7.4,1)
  }
  crowdZones.push(0)
  if(!v.file){
   for(let s=125;s<440;s+=24){
-   audience(s,-1,23,3.2);banner(s,-18,8,-1)
+   banner(s,-18,8,-1)
   }
   crowdZones.push(160,320,420)
   for(let s=640;s<road.raw-250;s+=220){
@@ -136,16 +104,6 @@ export function raceDay(scene,road,v,quality){
    const side=road.sample(s+55).k>0?-1:1
    if(![-40,-20,0,20,40].every(delta=>Math.abs(road.sample(s+delta).k)<.009&&clear(s+delta,side*30,23)))continue
    crowdZones.push(s)
-   for(let i=-2;i<=2;i++){
-    const t=s+i*20
-    box(t,side*26,1.25,12,3,20.1,coal)
-    box(t,side*31,4.5,.32,10,20.2,steel)
-    box(t,side*26,9.4,14,.4,20.2,white)
-    box(t,side*19,9.24,.4,.62,20.2,primary)
-    box(t,side*20,4.7,.14,9.4,.14,steel)
-    audience(t,side,21,3.2)
-    banner(t,side*30,12.2,side)
-   }
   }
   // Main straight starting grid, boxes and pit-side equipment.
   for(let i=0;i<20;i++){
@@ -153,12 +111,6 @@ export function raceDay(scene,road,v,quality){
    box(s,d,.027,2.65,.018,.13,white)
    for(const side of [-1,1])box(s-.65,d+side*1.28,.026,.095,.016,1.3,white)
    box(s+.3,d,.027,1.2,.018,.07,'#ffd332')
-  }
-  for(let s=-84;s<104;s+=8){
-   box(s,19,1.3,3,2.6,6,coal)
-   box(s,19,2.75,3.7,.34,6.5,primary)
-   box(s,17.45,1.9,.1,.83,5.9,'#537389')
-   box(s,18,3.5,.08,2,.08,steel)
   }
   for(let s=58;s<road.raw-180;s+=720){
    let t=s
@@ -179,17 +131,6 @@ export function raceDay(scene,road,v,quality){
    const side=rng()>.5?1:-1
    if(Math.abs(road.sample(s).k)>.022)continue
    for(let i=-1;i<=1;i++)banner(s+6*i,side*16.6,6+rng(),side)
-   if(s<150||s>road.raw-150)continue
-   box(s,side*18,1,3,2,4.2,white)
-   box(s,side*18,2.9,3,1.8,4.2,'#344959')
-   box(s,side*18,3.95,3.8,.37,5,'#fd5224')
-   for(let i=0;i<2;i++){
-    const t=s-1+i*1.6
-    box(t,side*16.3,1.56,.44,.84,.56,'#ff520b')
-    box(t,side*16.3,1.69,.47,.12,.59,white)
-    box(t,side*16.3,2.17,.32,.38,.34,white)
-    box(t,side*16.1,2.15,.06,.14,.3,coal)
-   }
   }
   for(let s=180;s<road.raw-100;s+=180){
    const side=s%360?1:-1
@@ -209,7 +150,6 @@ export function raceDay(scene,road,v,quality){
   scene.add(batch)
  }
  return (now,s)=>{
-  flight?.(now)
   clock.value=now*.001
   const station=((s%road.raw)+road.raw)%road.raw
   let distance=Infinity

@@ -1,0 +1,23 @@
+<!-- Hornea impostores de público y árboles a partir de los modelos finales. -->
+<body style="margin:0"><script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script><script type="module">
+import * as T from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+const r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true,premultipliedAlpha:false});document.body.append(r.domElement)
+const k=new KTX2Loader().setTranscoderPath('./three/examples/jsm/libs/basis/').detectSupport(r),L=new GLTFLoader().setKTX2Loader(k).setMeshoptDecoder(MeshoptDecoder)
+const s=new T.Scene();s.add(new T.HemisphereLight(0xf2f7ff,0x8a8876,2.1));const d=new T.DirectionalLight(0xfff4e2,1.9);d.position.set(2,4,3);s.add(d)
+const load=async n=>{const g=await L.loadAsync('./out/'+n+'.glb'),l=g.scene.getObjectByName('lod1');if(l)l.visible=false;return g}
+function cell(x,y,w,h,H,cam){r.setScissorTest(true);r.setViewport(x,H-y-h,w,h);r.setScissor(x,H-y-h,w,h);r.render(s,cam)}
+window.people=async(names,poses)=>{const cw=128,ch=256,W=names.length*cw,H=poses.length*ch;r.setPixelRatio(1);r.setSize(W,H);r.setClearColor(0,0)
+ const clips=(await L.loadAsync('./out/people_clips.glb')).animations,info=[]
+ for(let i=0;i<names.length;i++){const g=await load('p_'+names[i]);s.add(g.scene);g.scene.traverse(o=>{if(o.isMesh)o.frustumCulled=false});const m=new T.AnimationMixer(g.scene)
+  for(let j=0;j<poses.length;j++){const [c,t]=poses[j];m.stopAllAction();const clip=clips.find(a=>a.name===c);if(!clip)throw Error('clip '+c);const a=m.clipAction(clip);a.play();m.setTime(t);s.updateMatrixWorld(true)
+   if(!i&&!j){const b=new T.Box3().setFromObject(g.scene.getObjectByName('lod0'),true);info.push(b)}
+   const cam=new T.OrthographicCamera(-.58,.58,2.26,-.06,.1,20);cam.position.set(0,.9,8);cam.lookAt(0,0,0);cam.position.y=.9;cam.rotation.x=-.1;cell(i*cw,j*ch,cw,ch,H,cam)}
+  s.remove(g.scene)}return JSON.stringify(info)}
+window.trees=async(names,cols)=>{const c=512,W=cols*c,H=Math.ceil(names.length/cols)*c;r.setPixelRatio(1);r.setSize(W,H);r.setClearColor(0,0);const out={}
+ for(let i=0;i<names.length;i++){const g=await load(names[i]);s.add(g.scene);const b=new T.Box3().setFromObject(g.scene),z=b.getSize(new T.Vector3()),S=Math.max(z.y,z.x,z.z)*1.02,m=b.getCenter(new T.Vector3())
+  const cam=new T.OrthographicCamera(-S/2,S/2,S,0,.1,200);cam.position.set(m.x,0,100);cam.lookAt(m.x,0,0);cell(i%cols*c,Math.floor(i/cols)*c,c,c,H,cam);out[names[i]]={i,size:+S.toFixed(2),h:+z.y.toFixed(2)};s.remove(g.scene)}
+ return JSON.stringify(out)}
+window.peaks=async()=>{const g=await load('p_male_adult_01'),cl=(await L.loadAsync('./out/people_clips.glb')).animations,m=new T.AnimationMixer(g.scene),o={};const H=['Bip01_L_Hand','Bip01_R_Hand'].map(n=>g.scene.getObjectByName(n)),v=new T.Vector3()
+ for(const c of cl){m.stopAllAction();m.clipAction(c).play();const r=[];for(let t=0;t<c.duration;t+=.25){m.setTime(t);g.scene.updateMatrixWorld(true);r.push(H.map(h=>+v.setFromMatrixPosition(h.matrixWorld).y.toFixed(2)))}o[c.name]=[+c.duration.toFixed(1),c.tracks.length,r.map(x=>x.join('/')).slice(0,60).join(' ')]}return JSON.stringify(o,null,1)}
+window.ready=1
+</script>

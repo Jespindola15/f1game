@@ -1,32 +1,7 @@
 import * as T from 'three'
 import {canvas,random} from './art.js'
 
-// Reuse the original pit garages and grandstand. Convert their baked Suzuka
-// elevation into a local height before projecting onto the new straight.
-function buildings(scene,circuit,road){
- const garages=[1,18,44,60,61,62,63,64,145,211,255,273,274,275,276]
- const stands=[76,77,78,112,113,114,115,116,119,121,122,123,124,283,285,286,287,300,302,303]
- circuit.updateMatrixWorld(true)
- circuit.traverse(o=>{
-  if(!o.isMesh)return
-  const m=o.material.userData.sourceIndex,stand=stands.includes(m)
-  if(!stand&&!garages.includes(m))return
-  const g=o.geometry.clone().applyMatrix4(o.matrixWorld),pos=g.attributes.position
-  for(let i=0;i<pos.count;i++){
-   const x=pos.getX(i),z=pos.getZ(i)
-   const p=road.sample((z-460)*(stand?.34:.85),501.127-x)
-   pos.setXYZ(i,p.x,p.y+pos.getY(i)+2.69+(z-400)*.033,p.z)
-  }
-  g.computeVertexNormals();g.computeBoundingSphere()
-  const part=new T.Mesh(g,o.material)
-  part.material.side=T.DoubleSide
-  part.receiveShadow=true
-  scene.add(part)
- })
-}
-
-export function calendarWorld(scene,road,venue,circuit,surfaces,canopy){
- buildings(scene,circuit,road)
+export function calendarWorld(scene,road,venue,surfaces){
  const n=road.pts.length
  const mat=(color,map=null)=>new T.MeshLambertMaterial({color,map,side:T.DoubleSide})
  const white=mat(0xf7f6ec),dark=mat(0x202638)
@@ -45,6 +20,7 @@ export function calendarWorld(scene,road,venue,circuit,surfaces,canopy){
    c.fillStyle='#d8dadc';c.fillRect(x,y,4,2)
   }
  }))
+ steel.emissive.set(0xffffff);steel.emissiveMap=steel.map;steel.emissiveIntensity=.34
  steel.map.wrapS=T.RepeatWrapping;steel.map.anisotropy=4
  const colors={monza:['#00864b','#fff','#df2333'],spielberg:['#db1d31','#fff'],silverstone:['#15171e','#fff']}
  const pattern=colors[venue.id]
@@ -129,12 +105,6 @@ export function calendarWorld(scene,road,venue,circuit,surfaces,canopy){
   }
  }))
  shade.transparent=true;shade.depthWrite=false;shade.map.wrapS=T.RepeatWrapping
- const treeSpots=[]
- // Test the whole route, including the return leg of tight switchbacks.
- function plant(p,h){
-  const radius=w+.46*h+1
-  if(!road.pts.some(q=>(p.x-q.x)**2+(p.z-q.z)**2<radius*radius))treeSpots.push([p,h])
- }
  for(const side of [-1,1]){
   ribbon(white,side*(w-.18),side*w,.012)
   ribbon(kerb,side*w,side*(w+1.25),.035,.015)
@@ -145,26 +115,7 @@ export function calendarWorld(scene,road,venue,circuit,surfaces,canopy){
   ribbon(ad,side*15.96,side*15.96,.06,1.16,12,false,-55,110)
   ribbon(surfaces.grass,side*16,side*34,-.04,-1.3,4.3,true)
   ribbon(dark,side*16,side*16,1.15,1.23)
-  for(let i=65;i<n-79;i+=2){
-   const rand=Math.abs(Math.sin(i*43.42+side)*100)%1
-   if(rand>venue.trees+.19)continue
-   const p=road.sample(i*road.ds,side*(20+rand*9))
-   if(Math.abs(p.k)>.035)continue
-   plant(p,8+rng()*10)
-   if(venue.id==="monza"||rng()<venue.trees)plant(road.sample(i*road.ds+2,side*(32+rng()*6)),14+rng()*10)
-  }
  }
- const trees=new T.InstancedMesh(new T.PlaneGeometry(1,1),canopy,treeSpots.length*2)
- const tmp=new T.Object3D()
- treeSpots.forEach(([p,h],i)=>{
-  tmp.position.set(p.x,p.y+h/2-1.5,p.z);tmp.scale.set(h,h,1)
-  for(let j=0;j<2;j++){
-   tmp.rotation.y=-p.h+j*Math.PI/2+.6;tmp.updateMatrix();trees.setMatrixAt(2*i+j,tmp.matrix)
-  }
- })
- scene.add(trees)
- const floor=new T.Mesh(new T.PlaneGeometry(8000,8000),mat(0x60803c))
- floor.rotation.x=-Math.PI/2;floor.position.y=Math.min(...road.pts.map(p=>p.y))-3;scene.add(floor)
  const stripe=mat(0xffffff,canvas(1024,128,c=>{
   for(let x=0;x<4;x++)for(let y=0;y<32;y++){
    c.fillStyle=(x+y)%2?'black':'white';c.fillRect(x*256,y*4,256,4)

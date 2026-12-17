@@ -1,380 +1,263 @@
-import {venues,layout} from './calendar.js'
-import {loadModels} from './models.js'
 import * as T from 'three'
-import { vehicle, step, copy, timer, dt } from './physics.js'
-import { track, clamp, L } from './track.js'
+import { venues, layout } from './calendar.js'
+import { loadModels } from './models.js'
+import { step, dt } from './physics.js'
+import { track, clamp } from './track.js'
 import { world } from './world.js'
 import { createCar } from './car.js'
+import { createRivals, createGhost } from './rivals.js'
+import { createEffects } from './effects.js'
+import { createAssets } from './world/assets.js'
+import { dressWorld } from './world/dress.js'
+import { createSession, teams } from './session.js'
+import { createTransport } from './net/transport.js'
+import { createRoom, browseRooms } from './net/room.js'
+import { linkRace } from './net/sync.js'
 import { audio } from './audio.js'
 import { vec } from './art.js'
-const $ = (id) => document.getElementById(id),
-  progress = document.querySelector('progress')
-const venue=venues.find(v=>v.id===new URLSearchParams(location.search).get('track'))||venues[0]
-const record='apex2.'+(venue.file?venue.id:'2001')
-for(const v of venues)$('venue').add(new Option(v.name,v.id,false,v===venue))
-$('venue').onchange=()=>location.assign('?track='+$('venue').value)
-document.title='APEX — '+venue.name
-const heading=document.querySelector('h1')
-heading.textContent=venue.name.toUpperCase()
-if(venue.name.length>7)heading.classList.add('long')
-if(venue.file){
- document.querySelector('#home small').textContent=venue.flag+'  '+venue.country.toUpperCase()+'  /  CONTRARRELOJ'
- document.querySelector('.car').textContent='RB22  ●  SECO  /  '+(venue.length/1000).toFixed(3).replace('.',',')+' KM'
- document.querySelector('footer').textContent=venue.title.toUpperCase()+'  /  PRUEBA'
-}
-let mapX,mapZ,mapScale
-const frame = () => new Promise((r) => requestAnimationFrame(r))
-const prefs = ['quality', 'assist', 'volume', 'motion', 'sensitivity']
-for (const key of prefs) {
-  const v = localStorage.getItem('apex2.' + key)
-  if (v != null) {
-    if (key === 'assist') $(key).checked = v === 'true'
-    else $(key).value = v
-  }
-}
-const quality = $('quality').selectedIndex
-let crowdVolume=0,road,
-  scene,
-  renderer,
-  cam,
-  car,
-  light,
-  sound,
-  camIndex = 0,
-  playing = false,
-  acc = 0,
-  prevTime = 0,
-  stats = false
-let c = vehicle(),
-  old = vehicle(),
-  visual = vehicle(),
-  clock = timer(venue.length)
-const keys = new Set(),
-  padButtons = [],
-  input = {},
-  names = ['T-CAM', 'COCKPIT', 'HALO', 'CHASE', 'EXTERIOR']
+import { $, fmt, createMenu, createHud, showResults, lobbyView, outlinePath } from './ui.js'
+
+const query = new URLSearchParams(location.search), venue = venues.find((v) => v.id === query.get('track')) || venues[0]
+const record = 'apex2.' + (venue.file ? venue.id : '2001'), names = Object.fromEntries(venues.map((v) => [v.id, v.name]))
+const frame = () => new Promise((r) => requestAnimationFrame(r)), quality = ['Rendimiento', 'Equilibrado', 'Calidad'].indexOf(localStorage.getItem('apex2.quality') || 'Equilibrado')
+const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
+document.title = 'APEX: ' + venue.name
+
+let road, scene, renderer, cam, car, scenery, dressing, rivals, ghost, effects, sound, menu, hud, S, lap = null
+let playing = false, acc = 0, prev = 0, stats = false, camIndex = 0, crowd = 0, ready = false, shown = false
+const keys = new Set(), pads = [], input = {}, visual = {}, offset = vec(), target = vec()
 const views = [
-  [0, 1.245, .032, 70, .258],
-  [0, 0.854, -.31, 78, .124],
-  [0, 1.1, -0.54, 79, 0.119],
-  [0, 2.28, 5.75, 60, 0.191],
-  [0.89, 0.68, 4.23, 74, 0.074],
+  ['T-CAM', 0, 1.245, 0.032, 70, 0.258], ['COCKPIT', 0, 0.854, -0.31, 78, 0.124], ['HALO', 0, 1.1, -0.54, 79, 0.119],
+  ['CHASE', 0, 2.28, 5.75, 60, 0.191], ['EXTERIOR', 0.89, 0.68, 4.23, 74, 0.074],
 ]
-const offset = vec()
-let noticeUntil = 0,
-  dx = 0,
-  dy = 0,
-  shake = 0
-function note(message) {
-  $('notice').textContent = message
-  noticeUntil = performance.now() + 1650
+const isReady = () => ready && $('loading').hidden
+
+// ---------- Salas ----------
+const saved = (() => { try { return JSON.parse(sessionStorage.getItem('apex.room')) } catch { return null } })()
+const transport = createTransport(sessionStorage.getItem('apex.id') || undefined)
+sessionStorage.setItem('apex.id', transport.id)
+let room = null, link = null, browser = null, lobby
+const keep = () => room && sessionStorage.setItem('apex.room', JSON.stringify(room.state))
+const identity = () => ({ name: menu.value('name'), team: menu.num('team'), compound: menu.compound })
+function attach(r) {
+  room = r; browser?.stop(); browser = null; lobby.error(); keep()
+  r.on((type, data) => {
+    if (type === 'state') { keep(); lobby.show(r) }
+    if (type === 'chat') lobby.show(r)
+    if (type === 'phase' && data === 'loading') prepare()
+    if (type === 'phase' && data === 'lobby') { finishRace(); openLobby() }
+    if (type === 'go') begin(data)
+    if (type === 'refused' || type === 'kicked') { leave(); lobby.error(data || 'Saliste de la sala') }
+    if (type === 'left' && playing) hud.note(data.name + ' salió de la sala')
+    if (type === 'finish') { const e = S.entries.find((x) => x.id === data.from); if (e) { e.finish = data.time; e.done = S.laps } }
+  })
+  lobby.show(r)
 }
-function change() {
-  camIndex = (camIndex + 1) % views.length
-  note(names[camIndex])
+function prepare() {
+  keep()
+  if (room.state.config.track !== venue.id) return location.assign('?track=' + room.state.config.track)
+  if (ready) room.patch({ loaded: true })
 }
-function reset() {
-  const best = clock.best,
-    bestSplits = clock.bestSplits
-  clock = timer(venue.length)
-  Object.assign(clock, { best, bestSplits })
-  c = vehicle()
-  copy(old, c)
-  acc = 0
-  note('Vuelta reiniciada')
+function begin({ at, seed }) {
+  const { config, players } = room.state, me = players.findIndex((p) => p.id === room.me().id)
+  setSession({ mode: 'race', laps: config.laps, rivals: config.rivals, level: config.level, damage: config.damage, humans: players, me, simulateAI: room.isHost(), seed, start: Math.ceil(config.rivals / 2), compound: menu.compound })
+  // Todos empiezan la cuenta en el mismo instante del reloj compartido.
+  S.t = (transport.now() - at) / 1000
+  link = linkRace(room, S, transport); drive()
 }
-function toggle() {
-  playing = !playing
-  keys.clear()
-  acc = 0
-  prevTime = performance.now()
-  $('menu').hidden = playing
-  $('hud').hidden = !playing
-  if (playing) {
-    sound ??= audio()
-    sound.start()
-    note(names[camIndex])
-  } else {
-    sound?.stop()
-    $('play').innerHTML = 'Continuar <b>↗</b>'
-    panel('home')
-  }
+function leave() { room?.leave(); room = null; sessionStorage.removeItem('apex.room'); lobby.show(null); browse() }
+function browse() { if (!room && !browser) browser = browseRooms(transport, (l) => lobby.rooms(l, names)); browser?.ask() }
+function openLobby() { if (menu.open !== 'rooms') menu.panel('rooms') }
+const lobbyActions = {
+  onCreate: (name) => attach(createRoom(transport, { host: true, config: { name, track: venue.id, laps: menu.num('laps'), rivals: Math.min(11, menu.num('rivals')), level: menu.value('level'), damage: menu.value('damage') }, player: identity() })),
+  onJoin: (code) => { if (String(code).trim().length !== 5) return lobby.error('El código tiene 5 letras o números.'); attach(createRoom(transport, { code, player: identity() })); const r = room; setTimeout(() => { if (room === r && !r.state.players.length) { leave(); lobby.error('No encontramos esa sala. Revisá el código y que la otra ventana siga abierta.') } }, 3500) },
+  onReady: () => (room.isHost() ? room.start() : room.patch({ ready: !room.me().ready })),
+  onLeave: () => leave(), onConfig: (c) => room.configure(c, venues.map((v) => v.id)), onChat: (t) => room.say(t),
 }
-function panel(id) {
-  for (const k of ['home', 'keys', 'settings']) $(k).hidden = k !== id
+
+// ---------- Sesión ----------
+function setSession(options) {
+  S = createSession(road, options)
+  const k = S.player.clock
+  k.best = Number(localStorage.getItem(record + '.best')) || 0; k.bestSplits = read(record + '.splits') || []
+  car.setCompound(S.player.car.compound); lap = []; shown = false; acc = 0; link?.stop(); link = null
+  $('results').hidden = true; ghost?.hide(); hud.lights(0, S.mode === 'race')
 }
-$('play').onclick = toggle
-$('help').onclick = () => panel('keys')
-$('config').onclick = () => panel('settings')
-$('back').onclick = () => panel('home')
-$('apply').onclick = () => {
-  for (const k of prefs) localStorage.setItem('apex2.' + k, k === 'assist' ? $(k).checked : $(k).value)
-  if (quality !== $('quality').selectedIndex) location.reload()
-  panel('home')
+const trial = () => setSession({ mode: 'trial', compound: menu.compound, damage: menu.value('damage') })
+function race() {
+  const n = clamp(menu.num('rivals') || 9, 1, 15), pos = menu.value('gridpos')
+  setSession({ mode: 'race', laps: clamp(menu.num('laps') || 3, 1, 20), rivals: n, level: menu.value('level'), damage: menu.value('damage'), compound: menu.compound, start: pos === 'mid' ? Math.ceil(n / 2) : pos === 'last' ? n : 0, seed: 1 + Math.floor(Math.random() * 1e6) })
+  drive()
 }
+function drive() {
+  playing = true; keys.clear(); acc = 0; prev = performance.now()
+  $('menu').hidden = true; $('hud').hidden = false
+  sound ??= audio(); sound.start(); hud.note(views[camIndex][0])
+}
+function pause() {
+  if (!playing) return
+  playing = false; sound?.stop(); $('menu').hidden = false; $('hud').hidden = true; menu.paused(true); $('resume').focus()
+}
+function resume() { if (S.mode === 'race' || S.player.clock.time || S.player.car.u) menu.paused(false); drive() }
+function finishRace() { playing = false; sound?.stop(); $('hud').hidden = true; $('menu').hidden = false; $('results').hidden = true; menu.paused(false); link?.stop(); link = null; trial() }
+function restart() { menu.paused(false); if (room) return drive(); if (S.mode === 'race') return race(); S.reset(); lap = []; drive(); hud.note('Vuelta reiniciada') }
+function again() { if (room) { if (room.isHost()) room.lobby(); else { finishRace(); openLobby() } } else race() }
+function quit() { if (room) leave(); finishRace() }
+function recover() { if (S.mode === 'race') { S.recover(); hud.note('De vuelta en pista: 5 s de penalización') } else { S.reset(); lap = []; hud.note('Vuelta reiniciada') } }
+
+// ---------- Entrada ----------
+const typing = (e) => /INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)
 addEventListener('keydown', (e) => {
-  if (e.repeat || !car || !$('loading').hidden) return
-  keys.add(e.code)
-  if (e.code === 'Escape' && playing) toggle()
+  if (e.repeat || !isReady() || typing(e)) return
+  keys.add(e.code); if (playing) sound?.start()
+  if (e.code === 'Escape') { if (playing) pause(); else if (!$('paused').hidden) resume() }
   if (!playing) return
   if (e.code === 'KeyC') change()
-  if (e.code === 'KeyR') reset()
-  if (e.code === 'F2') {
-    e.preventDefault()
-    stats = !stats
-    $('debug').hidden = !stats
-  }
+  if (e.code === 'KeyR') recover()
+  if (/^Arrow|Space/.test(e.code)) e.preventDefault()
+  if (e.code === 'F2') { e.preventDefault(); stats = !stats; $('debug').hidden = !stats }
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
-addEventListener('blur', () => {
-  keys.clear()
-  if (playing) toggle()
-})
+addEventListener('blur', () => { keys.clear(); if (playing && !room) pause() })
+addEventListener('pagehide', () => { keep(); transport.close() })
+function change() { camIndex = (camIndex + 1) % views.length; hud.note(views[camIndex][0]) }
+let armed = false
 function controls() {
-  const pad = Array.from(navigator.getGamepads?.() || []).find(Boolean)
-  const button = (i) => pad?.buttons[i]?.value || 0
-  const edge = (i) => {
-    const state = button(i) > 0.5,
-      down = state && !padButtons[i]
-    padButtons[i] = state
-    return down
-  }
-  if (edge(9) && car) toggle()
-  if (!playing) return
+  const pad = Array.from(navigator.getGamepads?.() || []).find(Boolean), button = (i) => pad?.buttons[i]?.value || 0
+  const edge = (i) => { const on = button(i) > 0.5, hit = on && !pads[i]; pads[i] = on; return hit }
+  if (edge(9) && ready) playing ? pause() : !$('paused').hidden && resume()
+  if (!playing) return menu.pad(pad)
   if (edge(3)) change()
-  if (edge(2)) reset()
-  const axis = pad?.axes[0] || 0
-  const key = (...codes) => Number(codes.some((k) => keys.has(k)))
-  input.turn = clamp(
-    ((key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') ||
-      Math.sign(axis) * Math.max(0, (Math.abs(axis) - 0.085) / 0.915) ** 1.45) *
-      $('sensitivity').value) /
-      100,
-    -1,
-    1,
-  )
-  input.gas = key('KeyW', 'ArrowUp') || button(7)
-  input.brake = key('KeyS', 'ArrowDown', 'Space') || button(6)
-  input.ers = key('ShiftLeft', 'ShiftRight') || button(0)
-  input.drs = key('KeyE') || button(5)
-  input.assist = $('assist').checked
+  if (edge(2)) recover()
+  const axis = pad?.axes[0] || 0, key = (...c) => Number(c.some((k) => keys.has(k)))
+  input.turn = clamp(((key('KeyD', 'ArrowRight') - key('KeyA', 'ArrowLeft') || Math.sign(axis) * Math.max(0, (Math.abs(axis) - 0.085) / 0.915) ** 1.45) * menu.num('sensitivity')) / 100, -1, 1)
+  input.gas = key('KeyW', 'ArrowUp') || button(7); input.brake = key('KeyS', 'ArrowDown', 'Space') || button(6)
+  input.ers = key('ShiftLeft', 'ShiftRight') || button(0); input.drs = key('KeyE') || button(5); input.assist = menu.value('assist'); input.back = key('KeyB') || button(4)
+  // Marcha atrás: soltar el freno una vez detenido y volver a pisarlo.
+  if (!input.brake) armed = S.player.car.u < 0.8
+  input.reverse = armed && input.brake > 0.2
 }
+
+// ---------- Cuadro ----------
+let dx = 0, dy = 0, shake = 0, orbit = 0
+const spots = { garage: [2.5, 0.75, -3.1, 0.75, 0.35, -1.7, 32], null: [4.3, 1.35, -6.4, 0.2, 0.42, 0.2, 35] }
+const focus = { p: vec(4.3, 1.35, -6.4), t: vec(0.2, 0.42, 0.2), f: 35 }
 function place(alpha, elapsed, now) {
-  const mix = (a, b, f) => a[f] + (b[f] - a[f]) * alpha
-  copy(visual, c)
-  for (const k of ['s', 'd', 'e', 'steer', 'ax', 'ay']) visual[k] = mix(old, c, k)
-  visual.wheels.forEach((w, i) => {
-    for (const k of ['spin', 'angle', 'travel']) w[k] = mix(old.wheels[i], c.wheels[i], k)
-  })
-  const p = road.sample(visual.s, visual.d),
-    root = car.root
-  root.position.set(p.x, p.y + .009, p.z)
-  root.rotation.set(Math.atan(p.grade), -p.h - visual.e, Math.atan(p.bank), 'YXZ')
-  car.animate(visual)
-  crowdVolume=light(root.position,now,visual.s)
+  const e = S.player, c = e.car, o = e.old, mix = (f) => o[f] + (c[f] - o[f]) * alpha
+  Object.assign(visual, c); for (const k of ['s', 'd', 'e', 'steer', 'ax', 'ay']) visual[k] = mix(k)
+  visual.wheels = c.wheels.map((w, i) => { const q = o.wheels[i], m = (k) => q[k] + (w[k] - q[k]) * alpha; return { ...w, spin: m('spin'), angle: m('angle'), travel: m('travel') } })
+  const p = road.sample(visual.s, visual.d), root = car.root
+  root.position.set(p.x, p.y + 0.009, p.z); root.rotation.set(Math.atan(p.grade), -p.h - visual.e, Math.atan(p.bank), 'YXZ')
+  car.animate(visual); crowd = scenery.tick(root.position, now, visual.s)
   if (!playing) {
-    cam.position.copy(root.localToWorld(offset.set(3.55 + Math.sin(now * 0.00019) * 0.16, 1.48, -6.22)))
-    cam.lookAt(root.localToWorld(offset.set(0.83, 0.48, 0.32)))
-    cam.fov = 37
+    const [x, y, z, a, b, g, f] = spots[menu?.open] || spots.null, k = elapsed ? 1 - Math.exp(-4 * elapsed) : 1
+    // El panel blanco ocupa la izquierda: la escena se corre para dejar el auto a la vista.
+    const left = $('menu').hidden || innerWidth < 760 ? 0 : 300 + (menu?.open ? 460 : 0)
+    cam.setViewOffset(innerWidth, innerHeight, -left / 2, 0, innerWidth, innerHeight)
+    focus.p.lerp(offset.set(x, y, z), k); focus.t.lerp(offset.set(a, b, g), k); focus.f += (f - focus.f) * k; orbit = Math.sin(now * 0.00017) * 0.1
+    cam.position.copy(root.localToWorld(offset.copy(focus.p).applyAxisAngle(T.Object3D.DEFAULT_UP, orbit))); cam.lookAt(root.localToWorld(target.copy(focus.t))); cam.fov = focus.f
   } else {
-    const [x, y, z, fov, pitch] = views[camIndex],
-      motion = +$('motion').value / 100
-    dx += (c.ay - dx) * (1 - Math.exp(-7 * elapsed))
-    dy += (c.ax - dy) * (1 - Math.exp(-9 * elapsed))
-    shake +=
-      (c.wheels.reduce((sum, w) => sum + w.travel, 0) * 0.25 - shake) * (1 - Math.exp(-18 * elapsed))
-    offset.set(
-      x - dx * 0.0018 * motion,
-      y + motion * (shake + c.impact * 0.016 * Math.sin(now * 0.077)),
-      z + dy * 0.0035 * motion,
-    )
-    cam.position.copy(root.localToWorld(offset))
-    cam.quaternion.copy(root.quaternion)
-    cam.rotateY(-c.r * 0.083 * motion)
-    cam.rotateX(-pitch + dy * 0.0017 * motion)
-    cam.rotateZ(dx * 0.0011 * motion)
-    cam.fov = fov + Math.min(7, c.u * 0.074) * motion
+    cam.clearViewOffset()
+    const [, x, y, z, fov, pitch] = views[camIndex], motion = menu.num('motion') / 100
+    dx += (c.ay - dx) * (1 - Math.exp(-7 * elapsed)); dy += (c.ax - dy) * (1 - Math.exp(-9 * elapsed))
+    shake += (c.wheels.reduce((sum, w) => sum + w.travel, 0) * 0.25 - shake) * (1 - Math.exp(-18 * elapsed))
+    const jolt = c.impact * motion
+    offset.set(x - dx * 0.0018 * motion + jolt * 0.03 * Math.sin(now * 0.11), y + motion * (shake + c.impact * 0.02 * Math.sin(now * 0.077)), (input.back ? -z * 0.6 - 1 : z) + dy * 0.0035 * motion)
+    cam.position.copy(root.localToWorld(offset)); cam.quaternion.copy(root.quaternion)
+    if (input.back) cam.rotateY(Math.PI)
+    cam.rotateY(-c.r * 0.083 * motion); cam.rotateX(-pitch + dy * 0.0017 * motion); cam.rotateZ(dx * 0.0011 * motion + jolt * 0.02 * Math.sin(now * 0.09))
+    cam.fov = fov + Math.min(7, Math.abs(c.u) * 0.074) * motion
   }
   cam.updateProjectionMatrix()
 }
-const fmt = (t) => Math.floor(t / 60) + ':' + (t % 60).toFixed(3).padStart(6, '0')
-const map = $('map').getContext('2d'),
-  outline = new Path2D()
-function updateHUD(now) {
-  if (now > noticeUntil) $('notice').textContent = ''
-  $('speed').innerHTML = '<b>' + c.gear + '</b>' + Math.round(c.u * 3.6) + ' <small>KM/H</small>'
-  $('power').textContent =
-    'ERS ' +
-    Math.round(c.ers) +
-    '% ' +
-    (c.boost ? '⚡' : '') +
-    '  DRS ' +
-    (c.drs ? 'ON' : '—') +
-    '  ' +
-    Math.round(c.rpm)
-  $('rpm').style.width = c.rpm / 150 + '%'
-  $('gas').style.width = input.gas * 100 + '%'
-  $('brake').style.width = input.brake * 100 + '%'
-  $('lap').textContent = 'VUELTA  ' + String(clock.lap).padStart(2, '0')
-  $('time').textContent = fmt(clock.time)
-  $('best').textContent = 'MEJOR  ' + (clock.best ? fmt(clock.best) : '—')
-  const splits = clock.time < 8 && clock.last ? clock.lastSplits : clock.splits
-  $('sectors').textContent = [0, 1, 2]
-    .map((i) => (splits[i] ? (splits[i] - (splits[i - 1] || 0)).toFixed(2) : 'S' + (i + 1)))
-    .join('  ')
-  $('delta').textContent =
-    'Δ  ' +
-    (clock.best ? (clock.delta >= 0 ? '+' : '') + clock.delta.toFixed(3) : '—') +
-    (clock.last ? '   ANT ' + fmt(clock.last) : '')
-  $('tyres').textContent = c.wheels
-    .map(
-      (w, i) =>
-        ['DI', 'DD', 'TI', 'TD'][i] +
-        ' ' +
-        Math.round(w.temp) +
-        '°  ' +
-        (100 * w.wear).toFixed(1) +
-        '%' +
-        (i === 1 ? '\n' : '   '),
-    )
-    .join('')
-  map.clearRect(0, 0, 430, 215)
-  map.lineWidth = 6
-  map.strokeStyle = '#ffffffca'
-  map.stroke(outline)
-  map.beginPath()
-  map.arc(215 + (car.root.position.z-mapZ) * mapScale, 108 - (car.root.position.x-mapX) * mapScale, 10, 0, 7)
-  map.fillStyle = '#ff4026'
-  map.fill()
-  map.lineWidth = 3
-  map.stroke()
+function events() {
+  for (const e of S.events.splice(0)) {
+    if (e.type === 'light') hud.lights(e.n, true)
+    if (e.type === 'go') { hud.lights(0, false); hud.note('¡Largada!', 1500, true) }
+    if (e.type === 'contact') hud.note('Contacto con ' + e.with)
+    if (e.type === 'flag') hud.note('Bandera a cuadros para ' + e.name, 3000, true)
+    if (e.type === 'finish') { if (room) room.finish({ time: S.player.finish }); hud.note('Terminaste ' + S.player.pos + '.º', 4000, true); setTimeout(() => { if (S.player.finish) { showResults(S, room); shown = true } }, 2600) }
+    if (e.type === 'lap' && e.entry.player) {
+      const k = e.entry.clock
+      if (k.last && k.best === k.last) { localStorage.setItem(record + '.best', k.best); localStorage.setItem(record + '.splits', JSON.stringify(k.bestSplits)); if (lap.length > 60) try { localStorage.setItem(record + '.ghost', JSON.stringify(lap)); ghostLap = lap } catch {} hud.note('Mejor vuelta: ' + fmt(k.best), 3500, true) }
+      else hud.note(fmt(k.last), 2500)
+      lap = []
+    }
+  }
 }
-let duration = 0,
-  frames = 0,
-  simMs = 0,
-  ui = 0
+let ghostLap = read(record + '.ghost')
+// Guarda la vuelta a 10 Hz y compara en vivo contra la mejor a igual distancia.
+function telemetry() {
+  const k = S.player.clock, c = S.player.car
+  if (S.mode !== 'trial') return
+  const at = ((c.s % road.raw) + road.raw) % road.raw, i = Math.floor(k.time * 10)
+  while (lap.length <= i && lap.length < 4000) lap.push([+at.toFixed(1), +c.d.toFixed(2), +c.e.toFixed(3)])
+  if (menu.value('ghost')) ghost?.show(ghostLap, k.time, road); else ghost?.hide()
+  k.live = null
+  if (ghostLap && k.time > 1 && k.best) { let a = 0, b = ghostLap.length - 1; while (b - a > 1) { const m = (a + b) >> 1; ghostLap[m][0] < at ? (a = m) : (b = m) } const p = ghostLap[a], q = ghostLap[b], f = q[0] > p[0] ? (at - p[0]) / (q[0] - p[0]) : 0; k.live = k.time - (a + clamp(f, 0, 1)) / 10 }
+}
+let since = 0, frames = 0, simMs = 0, ui = 0, slow = 0, board = 0, scale = 1
 function animate(now) {
-  const gap=now-prevTime
-  const elapsed = Math.min(0.1, gap * 0.001)
-  if (playing && gap > 500) note('Cadencia baja · revisá F2')
-  prevTime = now
-  controls()
+  requestAnimationFrame(animate)
+  const gap = now - prev, elapsed = Math.min(0.1, gap * 0.001); prev = now
+  controls(); room?.update(); if (browser && menu.open === 'rooms' && now - ui > 1500) { ui = now; browser.ask() }
   if (playing) {
-    const start = performance.now()
+    const t = performance.now()
     acc += elapsed
-    while (acc >= dt) {
-      copy(old, c)
-      step(c, input, road)
-      clock.tick(c)
-      acc -= dt
-    }
-    simMs += performance.now() - start
-    sound.update(c, input.gas, $('volume').value / 100,crowdVolume)
-    if (clock.best && clock.best !== Number(localStorage.getItem(record+'.best'))) {
-      localStorage.setItem(record+'.best', clock.best)
-      localStorage.setItem(record+'.splits', JSON.stringify(clock.bestSplits))
-    }
+    while (acc >= dt) { S.tick(input); acc -= dt; if (S.player.car.hit > 1.4) effects.hit(car.root, S.player.car, S.player.car.hit) }
+    simMs += performance.now() - t
+    link?.update(); events(); telemetry(); sound.update(S.player.car, input.gas, menu.num('volume') / 100, crowd)
   }
   place(playing ? acc / dt : 1, elapsed, now)
-  if (playing && now - ui > 33) {
-    updateHUD(now)
-    ui = now
-  }
-  renderer.render(scene, cam)
-  frames++
-  if (now - duration >= 700) {
-    const ms = (now - duration) / frames,
-      info = renderer.info
-    if (stats)
-      $('debug').textContent = [
-        (1000 / ms).toFixed(1) + ' FPS   ' + ms.toFixed(2) + ' ms',
-        document.visibilityState+' · '+(document.hasFocus()?'foco':'sin foco')+' · '+Math.round(gap)+' ms RAF',
-        info.render.calls + ' draws   ' + info.render.triangles + ' tris',
-        'Sim ' + (simMs / frames).toFixed(2) + ' ms/frame',
-        'Heap ' +
-          (performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) + ' MB' : '—') +
-          '   ' +
-          info.memory.textures +
-          ' tex',
-        (c.u * 3.6).toFixed(1) + ' km/h   δ ' + (c.steer * 57.296).toFixed(2) + '°',
-        's ' + c.s.toFixed(1) + ' m   d ' + c.d.toFixed(2) + ' m',
-        '    CARGA    DERIVA   SLIP',
-        ...c.wheels.map(
-          (w, i) =>
-            ['DI', 'DD', 'TI', 'TD'][i] +
-            ' ' +
-            Math.round(w.load) +
-            ' N   ' +
-            (w.alpha * 57.296).toFixed(1) +
-            '°    ' +
-            w.slip.toFixed(2),
-        ),
-      ].join('\n')
-    duration = now
-    frames = simMs = 0
-  }
-  requestAnimationFrame(animate)
+  if (playing) effects.wheels(car.root, S.player.car, car.axle)
+  effects.update(elapsed, renderer.domElement.height); rivals?.update(S.entries, road, cam, playing ? acc / dt : 1)
+  dressing.update(cam, now, elapsed, crowd, S.player.car)
+  if (playing && now - ui > 33) { hud.update(S, input, now, road); ui = now }
+  if (now - board > 500) { board = now; const rows = hud.tower(S), k = S.player.clock; if (!rows) dressing.board([['', 'Vuelta ' + k.lap, fmt(k.time)], ['', 'Última', k.last ? fmt(k.last) : 'Sin tiempo'], ['', 'Mejor', k.best ? fmt(k.best) : 'Sin tiempo']], venue.name); else dressing.board(rows.map((r) => [r[0], r[1], r[2], r[3]]), `Vuelta ${Math.min(S.laps, S.order[0].done + 1)} de ${S.laps}`); if (shown) showResults(S, room) }
+  renderer.render(scene, cam); frames++
+  if (now - since < 700) return
+  const ms = (now - since) / frames, info = renderer.info
+  // Resolución dinámica: baja de a poco si no llega a 60 y la recupera cuando sobra.
+  if (playing && document.hasFocus()) { slow = ms > 18.5 ? slow + 1 : ms < 16.9 ? slow - 0.5 : slow; if (slow > 3 && scale > 0.65) { scale -= 0.1; slow = 0; resize() } else if (slow < -14 && scale < 1) { scale = Math.min(1, scale + 0.1); slow = 0; resize() } slow = clamp(slow, -15, 4) }
+  if (stats) { const c = S.player.car, f = dressing.field.stats
+    $('debug').textContent = [`${(1000 / ms).toFixed(1)} FPS   ${ms.toFixed(2)} ms   escala ${Math.round(scale * 100)} %`, `${info.render.calls} draws   ${info.render.triangles} tris`, `Sim ${(simMs / frames).toFixed(2)} ms/cuadro   ${info.memory.textures} tex`, `${f.models} modelos   ${f.visible}/${f.instances} objetos`, `${dressing.people.near} personas 3D   ${dressing.people.count} en total`, `${(c.u * 3.6).toFixed(1)} km/h   ${(c.steer * 57.296).toFixed(1)}°   s ${c.s.toFixed(0)}   d ${c.d.toFixed(2)}`, `daño ${c.damage.front.toFixed(2)} ${c.damage.rear.toFixed(2)}   rebufo ${c.tow.toFixed(2)}`, ...c.wheels.map((w, i) => `${['DI', 'DD', 'TI', 'TD'][i]} ${Math.round(w.load)} N   ${(w.alpha * 57.296).toFixed(1)}°   ${w.slip.toFixed(2)}   ${w.surface}`)].join('\n') }
+  since = now; frames = simMs = 0
 }
+function resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setPixelRatio(Math.min(devicePixelRatio, [0.75, 1, 1.5][quality]) * scale); renderer.setSize(innerWidth, innerHeight) }
+
 async function init() {
-  const res = await fetch(venue.file?'/layouts/'+venue.file+'.geojson':'/contact.json')
-  if (!res.ok) throw Error(venue.name + res.status)
-  const data=await res.json()
-  road = track(venue.file?layout(venue,data):data)
-  const xs=road.pts.map(p=>p.x),zs=road.pts.map(p=>p.z)
-  mapX=(Math.max(...xs)+Math.min(...xs))/2
-  mapZ=(Math.max(...zs)+Math.min(...zs))/2
-  mapScale=Math.min(400/(Math.max(...zs)-Math.min(...zs)),185/(Math.max(...xs)-Math.min(...xs)))
-  for (const p of road.pts) outline.lineTo(215 + (p.z-mapZ) * mapScale, 108 - (p.x-mapX) * mapScale)
-  outline.closePath()
-  clock.best = Number(localStorage.getItem(record+'.best')) || 0
-  clock.bestSplits = JSON.parse(localStorage.getItem(record+'.splits') || '[]')
-  scene = new T.Scene()
-  cam = new T.PerspectiveCamera(68, innerWidth / innerHeight, 0.08, 4800)
-  const surface = document.createElement('canvas')
-  const context = surface.getContext('webgl2', {
-    antialias: quality > 0,
-    powerPreference: 'high-performance',
-    alpha: true,
-  })
-  if (!context)
-    throw Error(
-      'WebGL 2 no disponible. Activá la aceleración gráfica de Chrome y reiniciá el navegador.',
-    )
+  const get = async (v) => { const r = await fetch(v.file ? '/layouts/' + v.file + '.geojson' : '/contact.json'); if (!r.ok) throw Error('No se pudo leer el trazado de ' + v.name); const data = await r.json(); return track(v.file ? layout(v, data) : data) }
+  const roads = await Promise.all(venues.map(get)), outlines = Object.fromEntries(venues.map((v, i) => [v.id, outlinePath(roads[i].pts).d]))
+  road = roads[venues.indexOf(venue)]
+  const paths = $('loadmap').querySelectorAll('path'); paths.forEach((p) => p.setAttribute('d', outlines[venue.id]))
+  const length = paths[1].getTotalLength(); paths[1].style.strokeDasharray = length
+  const report = (n, s) => { document.querySelector('progress').value = n; paths[1].style.strokeDashoffset = length * (1 - n / 100); if (s) $('stage').textContent = s }
+  report(2, 'Cargando ' + venue.name)
+  scene = new T.Scene(); cam = new T.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 4800)
+  const surface = document.createElement('canvas'), context = surface.getContext('webgl2', { antialias: quality > 0, powerPreference: 'high-performance', alpha: true })
+  if (!context) throw Error('WebGL 2 no está disponible. Activá la aceleración gráfica de Chrome y reiniciá el navegador.')
   renderer = new T.WebGLRenderer({ canvas: surface, context })
-  renderer.shadowMap.enabled = quality > 0
-  renderer.shadowMap.type = T.PCFShadowMap
-  renderer.toneMapping = T.ACESFilmicToneMapping
-  renderer.toneMappingExposure = 0.95
-  document.body.append(renderer.domElement)
-  function resize() {
-    cam.aspect = innerWidth / innerHeight
-    cam.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(devicePixelRatio, [0.75, 1, 1.5][quality]))
-    renderer.setSize(innerWidth, innerHeight)
-  }
-  addEventListener('resize', resize)
-  resize()
-  progress.value = 2
-  $('stage').textContent = '01 / '+venue.name.toUpperCase()+'　 ·　 CARGANDO MODELOS'
-  await frame()
-  const models=await loadModels(n=>{progress.value=2+n*.92},!!venue.file)
-  light = world(scene, renderer, road, quality,models,venue)
-  car = createCar(scene,models)
-  progress.value = 94
-  $('stage').textContent = '02 / APEX　 ·　 PREPARANDO MATERIALES'
-  await frame()
+  renderer.shadowMap.enabled = quality > 0; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.98
+  document.body.append(renderer.domElement); addEventListener('resize', resize); resize(); await frame()
+  const models = await loadModels((n) => report(2 + n * 0.66), !!venue.file)
+  scenery = world(scene, renderer, road, quality, models, venue); car = createCar(scene, models); effects = createEffects(scene, quality)
+  report(72, 'Armando el paddock y las tribunas'); await frame()
+  const assets = createAssets(renderer)
+  ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality), createGhost(scene, assets)])
+  menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, onQuality: () => location.reload(), onPanel: (p) => { if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
+  hud = createHud(road); lobby = lobbyView(lobbyActions); trial()
   place(1, 0, 0)
-  if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, cam)
-  else renderer.compile(scene, cam)
-  renderer.render(scene, cam)
-  progress.value = 100
-  await frame()
-  $('loading').hidden = true
-  $('menu').hidden = false
-  duration = prevTime = performance.now()
-  requestAnimationFrame(animate)
+  // Primer sector: se esperan los modelos visibles; el resto llega mientras se maneja.
+  const t0 = performance.now(); let most = 1
+  do { dressing.update(cam, performance.now(), 0.016, 0, S.player.car); most = Math.max(most, assets.pending); report(74 + 20 * (1 - assets.pending / most)); await new Promise((r) => setTimeout(r, 60)) } while ((assets.pending || performance.now() - t0 < 400) && performance.now() - t0 < 15000)
+  dressing.field.update(cam, true); report(96, 'Compilando materiales'); await frame()
+  if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, cam); else renderer.compile(scene, cam)
+  renderer.render(scene, cam); report(100); await frame()
+  ready = true; $('loading').hidden = true; $('menu').hidden = false; since = prev = performance.now()
+  // Vuelve a la sala si el cambio de circuito recargó la página.
+  if (saved?.players?.some((p) => p.id === transport.id)) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
+  // Acceso de prueba para las capturas automáticas.
+  if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, road, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); effects.update(0.016, renderer.domElement.height); renderer.render(scene, cam) } }
+  if (!query.has('still')) requestAnimationFrame(animate)
 }
-init().catch((e) => {
-  $('stage').textContent = 'Error de inicio · ' + e.message
-  console.error(e)
-})
+init().catch((e) => { $('stage').textContent = 'No se pudo iniciar. ' + e.message; console.error(e) })

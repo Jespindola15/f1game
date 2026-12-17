@@ -1,6 +1,7 @@
 import {ferris} from './ferris.js'
 import {raceDay} from './raceday.js'
 import {calendarWorld} from "./calendarWorld.js"
+import {terrain} from './world/terrain.js'
 import * as T from 'three'
 import {vec} from './art.js'
 export function world(scene,renderer,road,quality,{circuit,sky,maps},venue){
@@ -21,16 +22,17 @@ export function world(scene,renderer,road,quality,{circuit,sky,maps},venue){
   surfaces[key]=new T.MeshStandardMaterial({map:maps[key],normalMap:maps[key+'-n'],roughness:key==='grass'?.98:.83,side:T.DoubleSide})
   surfaces[key].normalScale.setScalar(key==='grass'?.48:.29)
  }
- if(venue?.file)calendarWorld(scene,road,venue,circuit,surfaces,canopy)
+ if(venue?.file)calendarWorld(scene,road,venue,surfaces)
  else {
  circuit.updateMatrixWorld(true)
  circuit.traverse(o=>{
   if(!o.isMesh)return
   const m=o.material,name=m.name
+  m.userData.apexName=name
   o.receiveShadow=true
   o.castShadow=quality>0&&/WALL|GRDR|START|GARA|BRDG|TOWER|POLE|ZHUAN/i.test(name)
   if(/^TREE|^SHRUB/.test(name)){
-   o.material=canopy
+   o.material=canopy;canopy.userData.apexName='TREE'
    if(name==='TREE_SHADOW')o.visible=false
    return
   }
@@ -43,7 +45,7 @@ export function world(scene,renderer,road,quality,{circuit,sky,maps},venue){
     const size=type==='grass'?4.3:5.7
     uv.setXY(i,pt.x/size,pt.z/size)
    }
-   o.material=surfaces[type]
+   o.material=surfaces[type].clone();o.material.userData={apexName:name}
   }else if(/groove|skidmark/i.test(name)){
    m.alphaTest=0;m.transparent=true;m.depthWrite=false;m.polygonOffset=true;m.polygonOffsetFactor=-1
    m.opacity=name==='groove'?.32:.6
@@ -58,5 +60,7 @@ export function world(scene,renderer,road,quality,{circuit,sky,maps},venue){
  const spin=venue.file?null:ferris(scene,circuit)
  const ambience=raceDay(scene,road,venue,quality)
  const offset=vec(39,67,-32)
- return (position,now,s)=>{spin?.(now);sun.target.position.copy(position);sun.position.copy(position).add(offset);return ambience(now,s)}
+ const land=venue?.file?terrain(scene,road,venue,surfaces.grass):null
+ const tick=(position,now,s)=>{spin?.(now);sun.target.position.copy(position);sun.position.copy(position).add(offset);return ambience(now,s)}
+ return {tick,land,sun,surfaces}
 }

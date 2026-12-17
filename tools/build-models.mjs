@@ -42,7 +42,8 @@ for (const [file,name,limit] of [['assets/rb22.glb','rb22',2048],['assets/suzuka
  if(name==='rb22'){
    const mesh=doc.meshes[0]
    if(mesh.primitives.length!==27)throw Error('Revisar índices del RB22')
-   mesh.primitives=mesh.primitives.filter((p,i)=>i<20&&![11,12,13,18,19].includes(p.material))
+   // Se conservan discos, tapas y flancos originales (materiales 11 a 13): son las ruedas del jugador.
+   mesh.primitives=mesh.primitives.filter((p,i)=>i<20&&![18,19].includes(p.material))
  }
  const str=JSON.stringify(doc),json=Buffer.from(str+' '.repeat((4-Buffer.byteLength(str)%4)%4))
  const header=Buffer.from(src.subarray(0,20)),body=Buffer.from(src.subarray(end,end+8))
@@ -51,4 +52,3 @@ for (const [file,name,limit] of [['assets/rb22.glb','rb22',2048],['assets/suzuka
  console.log(name,offset)
 }
 fs.copyFileSync('assets/sky.hdr','public/models/sky.hdr')
-await import('./paddock.mjs')
