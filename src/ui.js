@@ -6,6 +6,7 @@ import '@fontsource/barlow-condensed/700.css'
 import '@fontsource/barlow-condensed/700-italic.css'
 import { compounds } from './physics.js'
 import { fullLaps, label } from './rules.js'
+import { repairs, estimate } from './pitstop.js'
 import { standings, teamStandings, finished } from './season.js'
 import { teams } from './session.js'
 import { outlinePath } from './outline.js'
@@ -17,7 +18,7 @@ const text = (el, s) => { if (el.textContent !== s) el.textContent = s }
 const node = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 
 // ---------- Menú ----------
-const prefs = ['aids', 'pitassist', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team']
+const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team']
 export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, onResume, onRestart, onQuit, gfx, onGraphics, onAgain, onMenu }) {
   const value = (k) => ($(k).type === 'checkbox' ? $(k).checked : $(k).value)
   teams.forEach((t, i) => $('team').add(new Option(t.name, i)))
@@ -114,12 +115,12 @@ export function createHud(track) {
     const f = sky.forecast?.(); text($('skynext'), f ? (f.rain ? `Lluvia en ${minutes(f.in)}` : `Para en ${minutes(f.in)}`) : `Pista ${Math.round(sky.track)}°`); $('water').style.width = sky.wet * 100 + '%'
   }
   function box(S, e) {
-    const race = S.mode === 'race', p = e.pit; $('box').hidden = !race; if (!race) return
+    const p = e.pit; $('box').hidden = S.mode === 'quali' || (S.mode === 'trial' && !e.boxIn && !p); if ($('box').hidden) return
     $('box').classList.toggle('on', !!e.boxIn || !!p); const pend = e.pens.filter((q) => !q.done)
-    text($('boxstate'), p?.stopped && !p.done ? (p.t < p.hold ? `Penalización ${Math.max(0, p.hold - p.t).toFixed(1)} s` : `Cambio ${Math.max(0, p.t - p.hold).toFixed(1)} s`) : p ? (p.done ? 'Salida de boxes' : 'En boxes') : e.boxIn ? 'Entrás en esta vuelta' : 'Boxes'); text($('boxkey'), p ? '' : e.boxIn ? 'P cancela' : 'P para entrar')
+    text($('boxstate'), p?.stopped && !p.done ? (p.t < p.hold ? `Penalización ${Math.max(0, p.hold - p.t).toFixed(1)} s` : `Parada ${Math.max(0, p.t - p.hold).toFixed(1)} de ${p.need.toFixed(1)} s`) : p ? (p.done ? 'Salida de boxes' : 'En boxes') : e.boxIn ? 'Entrás en esta vuelta' : 'Boxes'); text($('boxkey'), p ? '' : e.boxIn ? 'P cancela' : 'P entra, T goma')
     for (const [k, el] of Object.entries(chips)) { el.classList.toggle('on', e.next === k); el.classList.toggle('none', !e.sets.some((q) => q.kind === k && !q.used)) }
-    const c = e.car, wing = Math.max(c.damage.wl, c.damage.wr) > 0.12, need = S.must && e.used.size < 2 && ![...e.used].some((k) => k === 'inter' || k === 'wet')
-    text($('boxinfo'), [...pend.map((q) => `${label(q)}: ${q.why}`), wing ? 'Cambia el alerón delantero' : '', need ? 'Falta usar otro compuesto' : '', S.race.strikes ? `Límites de pista: ${S.race.strikes}` : ''].filter(Boolean).slice(0, 3).join('\n'))
+    const c = e.car, fixes = p ? [] : repairs(c.damage), need = S.must && e.used.size < 2 && ![...e.used].some((k) => k === 'inter' || k === 'wet')
+    text($('boxinfo'), [...pend.map((q) => `${label(q)}: ${q.why}`), ...(p?.jobs ? p.jobs.map((j) => `${j.done ? 'Listo' : 'Reparando'}: ${j.name.toLowerCase()}, ${j.sec.toFixed(1)} s`) : fixes.length ? [`Reparar todo: ${estimate(c.damage).toFixed(0)} s`, fixes.map((j) => j.name.toLowerCase()).join(', ')] : []), need ? 'Falta usar otro compuesto' : '', S.race.strikes ? `Límites de pista: ${S.race.strikes}` : ''].filter(Boolean).slice(0, 6).join('\n'))
   }
   return {
     note(s, ms = 1700, flag = false) { text($('notice'), s); $('notice').classList.toggle('flag', flag); until = performance.now() + ms },

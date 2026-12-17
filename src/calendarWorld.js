@@ -95,6 +95,7 @@ export function calendarWorld(scene,road,venue,surfaces,theme,level=2){
   const station=i*road.ds
   if(Array.from({length:15},(_,j)=>Math.abs(road.sample(station-25-j*10).k)).some(k=>k>.005))continue
   for(const [distance,material] of boards){
+   if(road.pit&&road.pit.side===-Math.sign(p.k)&&road.pit.at(station-distance))continue // ahí pasa la calle de boxes
    const anchor=road.sample(station-distance,-Math.sign(p.k)*Math.min(w+2.8,road.sample(station-distance,-Math.sign(p.k)).wall-.6))
    const board=new T.Mesh(panel,material)
    board.position.set(anchor.x,anchor.y+.58,anchor.z)
@@ -143,7 +144,10 @@ export function calendarWorld(scene,road,venue,surfaces,theme,level=2){
  if(theme.biome==='dry'&&!street)verge.color.set('#dccb90')
  const paint=over(new T.MeshLambertMaterial({color:theme.paint||theme.colors[0],side:T.DoubleSide}))
  for(const side of [-1,1]){
-  const pit=road.pit,clearOf=pit&&side===pit.side?[[Math.round(pit.b/road.ds),Math.round((road.raw-pit.b+pit.a)/road.ds)]]:[[0,n]]
+  // La defensa pasa del borde exterior al muro de boxes en la entrada y en la salida. El tramo que
+  // une los dos cruzaría la calle, así que se dibuja cada lado por separado y ese tramo se omite.
+  const pit=road.pit,own=pit&&side===pit.side,sep=i=>!!pit.at(i*road.ds)?.sep,spans=test=>{const out=[];for(let i=0;i<n;i++)if(test(i)){const l=out.at(-1);l&&l[0]+l[1]===i?l[1]++:out.push([i,1])}return out}
+  const clearOf=own?spans(i=>!sep(i)&&!sep(i+1)):[[0,n]],solid=own?spans(i=>sep(i)===sep(i+1)):[[0,n]]
   const W=s=>side*road.sample(s,side).wall,inset=k=>s=>side*(road.sample(s,side).wall-k),E=s=>{const p=road.sample(s,side);return side*(p.wall+p.reach)},K=side*(w+1.25)
   ribbon(line,side*(w-.18),side*w,.012)
   ribbon(gloss,side*w,K,.035,.015,6,false,runs(side,p=>p.surface==='kerb',w+.6))
@@ -152,15 +156,15 @@ export function calendarWorld(scene,road,venue,surfaces,theme,level=2){
    ribbon(gravel,side*(w+2.9),inset(.3),.0,.02,gsize,true,runs(side,p=>p.surface==='gravel'))
    const R=runs(side,p=>p.surface==='runoff');ribbon(paved,K,inset(.15),.0,.0,5.7,true,R);if(venue.verge==='runoff')ribbon(paint,side*(w+1.3),s=>side*Math.min(w+2.9,road.sample(s,side).wall-.3),.012,.012,6,false,R)
   }
-  ribbon(shade,inset(street?1.6:4),W,-.004,-.004,25.6)
-  ribbon(fencing,W,W,1.2,4.4,6.4)
+  ribbon(shade,inset(street?1.6:4),W,-.004,-.004,25.6,false,solid)
+  ribbon(fencing,W,W,1.2,4.4,6.4,false,solid)
   {const r=ribbon(steel,W,W,0,1.15,6,false,clearOf);if(r)r.castShadow=true}
-  ribbon(ad,inset(.04),inset(.04),.06,pit&&side===pit.side?.98:1.16,12,false,[[-55,110]])
+  ribbon(ad,inset(.04),inset(.04),.06,pit&&side===pit.side?.98:1.16,12,false,own?spans(i=>{const k=i>n/2?i-n:i;return k>=-55&&k<55&&sep(i)&&sep(i+1)}):[[-55,110]])
   ribbon(outer,W,E,-.04,street?-.34:-1.3,osize,true)
   ribbon(outer,E,E,street?-.34:-1.3,-9,osize)
   ribbon(dark,W,W,1.15,1.23,6,false,clearOf)
   // Detrás de la calle de boxes, fuera del edificio, sigue la baranda.
-  if(pit&&side===pit.side){const O=s=>side*pit.out,b0=pit.boxes.at(-1).s-14,b1=pit.boxes[0].s+14;for(const [a,b] of [[pit.a,b0],[b1,pit.b]])if(b-a>6){const q=[[Math.round((a+road.raw)/road.ds)%n,Math.round((b-a)/road.ds)]];ribbon(steel,O,O,0,1.15,6,false,q);ribbon(fencing,O,O,1.2,4.4,6.4,false,q)}}
+  if(pit&&side===pit.side){const O=s=>side*pit.out,b0=pit.boxes.at(-1).s-14,b1=pit.boxes[0].s+14;for(const [a,b] of [[pit.a,b0],[b1,pit.b]])if(b-a>6){const i0=Math.floor((a+road.raw)/road.ds),q=[[i0%n,Math.ceil((b+road.raw)/road.ds)-i0]];ribbon(steel,O,O,0,1.15,6,false,q);ribbon(fencing,O,O,1.2,4.4,6.4,false,q)}}
  }
  const stripe=mat(0xffffff,canvas(1024,128,c=>{
   for(let x=0;x<4;x++)for(let y=0;y<32;y++){

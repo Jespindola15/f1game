@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {canvas,random,label} from '../art.js'
-import {createField} from './field.js'
+import {createField,laneMap} from './field.js'
 import {createPeople} from './people.js'
 import {meshGround} from './terrain.js'
 import {THEMES} from './themes.js'
@@ -14,7 +14,8 @@ const TEAMS=['#15306f','#c41420','#0c8d80','#e9760f','#0c5b48','#1c68c8','#12357
 export async function dressWorld({scene,road,venue,circuit,quality,distance=1,assets,land,surfaces}){
  const theme=THEMES[venue.id],rnd=random(venue.id.length*977+5),[trees,crowd]=await Promise.all([assets.sheet('trees'),assets.sheet('crowd')])
  const street=venue.verge==='street',city=theme.biome==='city'||street,ticks=[]
- const field=createField(scene,assets,quality,trees,theme.night?(name,m)=>/^office_[a-e]|^tower|grand_hotel|japanese|arab/.test(name)?lightWindows(m):/^mosque/.test(name)?floodlit(m):m:null,distance),people=createPeople(scene,assets,quality,crowd),mesh=land?null:meshGround(circuit,road),taken=[],fans=[],raw=road.raw
+ const onLane=road.pit?laneMap(road):null
+ const field=createField(scene,assets,quality,trees,theme.night?(name,m)=>/^office_[a-e]|^tower|grand_hotel|japanese|arab/.test(name)?lightWindows(m):/^mosque/.test(name)?floodlit(m):m:null,distance,road),people=createPeople(scene,assets,quality,crowd),mesh=land?null:meshGround(circuit,road),taken=[],fans=[],raw=road.raw
  const thin=[.45,.8,1][quality],pick=a=>a[Math.floor(rnd()*a.length)],between=(a,b)=>a+(b-a)*rnd()
  // Distancia real a cualquier tramo del circuito, no sólo al más cercano en s.
  const grid=new Map(),cell=(x,z)=>Math.floor(x/30)+','+Math.floor(z/30)
@@ -103,7 +104,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
  })
  if(land){ // Suzuka conserva sus defensas originales
   const g=tecpro(theme.tecpro),inst=new T.InstancedMesh(g,painted(),solidS.length),o=new T.Object3D();let n=0
-  for(const [s,d] of solidS){const p=at(s,d);if(!clear(p.x,p.z,venue.width+(street?1.2:2.4)))continue;o.position.set(p.x,p.y,p.z);o.rotation.y=facing(p,Math.sign(d),'in');o.updateMatrix();inst.setMatrixAt(n++,o.matrix)}
+  for(const [s,d] of solidS){const p=at(s,d);if(!clear(p.x,p.z,venue.width+(street?1.2:2.4))||onLane?.(p.x,p.z,2))continue;o.position.set(p.x,p.y,p.z);o.rotation.y=facing(p,Math.sign(d),'in');o.updateMatrix();inst.setMatrixAt(n++,o.matrix)}
   inst.count=n;inst.receiveShadow=true;inst.computeBoundingSphere();scene.add(inst)
  }
 
@@ -210,6 +211,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   const sky=theme.skyline;if(sky){const xs=road.pts.map(p=>p.x),zs=road.pts.map(p=>p.z),cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2,[r0,r1]=sky.r||[700,1700],tones=sky.warm?['#d9c9ae','#cdb693','#e3ddcf','#c9a98c','#b8bdb9','#dcd3c2']:['#aeb9c0','#8fa0ab','#c6cdd0','#7d8e9a','#b9b3a6','#97a5a8']
    for(let i=0,m=0;i<sky.n*[.5,1,1][quality]&&m<sky.n*7;m++){const a=(sky.at+(rnd()+rnd()-1)*sky.arc)*Math.PI/180,q=r0+(r1-r0)*rnd(),x=cx+Math.sin(a)*q,z=cz-Math.cos(a)*q,D=land.distance(x,z);if(D<74||land.wet(x,z,20)||!room(x,z,16))continue
     const near=q<650||D<240,h=Math.min(sky.h[0]+(sky.h[1]-sky.h[0])*rnd()**2.1,near?sky.h[0]+60:1e9),w=between(15,30)+h*.06,l=between(14,28)+h*.05;far.push({x,z,y:land.height(x,z)-3,h:h+3,w,l,yaw:Math.floor(rnd()*4)*.4+a,c:pick(tones)});taken.push([x,z,w*.6]);i++}}
+  {if(onLane)for(let i=far.length-1;i>=0;i--)if(onLane(far[i].x,far[i].z,Math.max(far[i].w,far[i].l)*.72))far.splice(i,1)}
   skyline(scene,far,theme.night,theme.dusk,theme.neon)
   // Barcos: amarrados cerca de la costa, separados entre sí.
   if(theme.boats){const at_=[];for(let m=0;m<2600&&at_.length<[16,30,46][quality];m++){const p=road.pts[Math.floor(rnd()*road.pts.length)],a=rnd()*6.28,d=between(34,m<1700?190:520),x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;if(!land.sail(x,z)||at_.some(b=>Math.hypot(b[0]-x,b[1]-z)<24))continue;at_.push([x,z]);const n=pick(theme.boats);field.add(n,x,land.level-(n==='yacht'?.35:.15),z,rnd()*6.28,n==='yacht'?.8+rnd()*.9:1)}}
