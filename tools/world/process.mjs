@@ -129,6 +129,8 @@ async function one(m){
  const yaw=(m.yaw||0)*Math.PI/180,c=Math.cos(yaw),S=Math.sin(yaw),mid=m.pivot||(m.centre?[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2]:[(lo[0]+hi[0])/2,lo[1],(lo[2]+hi[2])/2])
  const rot=(a,i)=>{const x=a[i],z=a[i+2];a[i]=x*c+z*S;a[i+2]=z*c-x*S}
  for(const g of groups){for(let i=0;i<g.pos.length;i+=3){for(let k=0;k<3;k++)g.pos[i+k]=(g.pos[i+k]-mid[k])*s;rot(g.pos,i);rot(g.nrm,i);const l=Math.hypot(g.nrm[i],g.nrm[i+1],g.nrm[i+2])||1;for(let k=0;k<3;k++)g.nrm[i+k]/=l}}
+ // Quita la caída de las ruedas: el eje de giro queda en X y el juego la repone fuera del giro.
+ if(m.rz){const c=Math.cos(m.rz*Math.PI/180),S=Math.sin(m.rz*Math.PI/180);for(const g of groups)for(const a of [g.pos,g.nrm])for(let i=0;i<a.length;i+=3){const x=a[i],y=a[i+1];a[i]=x*c-y*S;a[i+1]=x*S+y*c}}
  const foliage=/tree|plant/.test(m.cat)
  let total=0
  for(const g of groups){

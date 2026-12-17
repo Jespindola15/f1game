@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "apex-salas",
+  "main": "src/index.js",
+  "compatibility_date": "2026-06-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  // Páginas que pueden usar el servidor. El asterisco cubre las vistas previas de Netlify.
+  "vars": { "ORIGINS": "https://f1-game-inibag.netlify.app,https://*--f1-game-inibag.netlify.app,http://localhost:*" },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  // SQLite es el único tipo de objeto que admite el plan gratis.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }]
+}

@@ -62,15 +62,19 @@ fieldset i { width: 48px; height: 48px; border-radius: 50%; background: radial-g
 #where { flex: 1; align-self: flex-end; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 0 40px 32px; min-width: 0; flex-wrap: wrap }
 h1 { font: 700 clamp(48px, 6.2vw, 104px)/.86 var(--num); color: #fff; text-shadow: 0 2px 18px #0c16205e }
 #trackinfo { color: #fff; font-weight: 600; text-shadow: 0 1px 6px #0c1620a8; margin-top: 8px }
-#venues { display: flex; gap: 8px }
-#venues button { width: 124px; padding: 10px 10px 8px; border: 0; border-radius: 3px; background: #121820b8; color: #fff; font: 600 17px/1.2 var(--num); cursor: pointer; text-align: left }
-#venues svg { display: block; width: 100%; height: 58px; margin-bottom: 6px }
-#venues path { fill: none; stroke: currentColor; stroke-width: 9; stroke-linejoin: round }
-#venues button:hover { background: #121820 }
-#venues button[aria-pressed='true'] { background: var(--paper); color: var(--ink) }
-#menu:has(.sheet:not([hidden])) #where > div:first-child { display: none }
-#menu:has(.sheet:not([hidden])) #venues { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; max-width: 530px }
-#menu:has(.sheet:not([hidden])) #venues button { width: auto; font-size: 15px; white-space: nowrap; overflow: hidden }
+#switch { height: 48px; padding: 0 22px; border: 0; border-radius: 3px; background: #121820d0; color: #fff; font: 600 22px/1 var(--num); cursor: pointer }
+#switch:hover { background: #121820 }
+#menu:has(.sheet:not([hidden])) #where { display: none }
+#tracks { width: min(820px, calc(100vw - 300px)) }
+#venues { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 4px 14px; margin-top: 20px }
+.sheet #venues button { height: auto; padding: 10px 8px 9px; border: 0; border-bottom: 3px solid transparent; color: var(--ink); text-align: left; min-width: 0 }
+#venues svg { display: block; width: 100%; height: 74px; margin-bottom: 7px }
+#venues path { fill: none; stroke: currentColor; stroke-width: 8; stroke-linejoin: round }
+#venues span { display: flex; align-items: center; gap: 8px; font: 600 19px/1.15 var(--num) }
+#venues img { flex: none; outline: 1px solid #0002 }
+#venues small { display: block; margin-top: 3px; color: var(--tar); font: 500 14px/1.2 var(--text) }
+.sheet #venues button:hover { background: #e7ebee }
+.sheet #venues button[aria-pressed='true'] { border-bottom-color: var(--k1); background: #e7ebee }
 
 /* Salas */
 #joinform, #chat form { display: flex; gap: 8px; margin-top: 12px }
@@ -137,7 +141,7 @@ h1 { font: 700 clamp(48px, 6.2vw, 104px)/.86 var(--num); color: #fff; text-shado
 #results .me { background: #fff3bd; font-weight: 700 } .actions { display: flex; gap: 10px; align-items: end; margin-top: 8px }
 #results td { font: 500 20px/1.1 var(--num) }
 
-@media (max-width: 1080px) { #menu:has(.sheet:not([hidden])) #where { display: none } #where { padding: 0 20px 20px } #venues button { width: 92px } .sheet { width: 400px; padding: 34px 26px } #rail { width: 248px; padding: 28px 34px 20px 26px } }
-@media (max-width: 760px) { #menu { display: block; overflow: auto; background: var(--paper) } #rail { width: auto; min-height: 0 } #rail::after { inset: auto 0 0 0; width: auto; height: 12px; background: repeating-linear-gradient(90deg, var(--k1) 0 40px, var(--k2) 40px 80px, var(--k3) 80px 120px, var(--k2) 120px 160px) } .sheet { width: auto } #venues { flex-wrap: wrap } #tower { display: none } #tyres { display: none } }
+@media (max-width: 1080px) { #where { padding: 0 20px 20px } .sheet { width: 400px; padding: 34px 26px } #tracks { width: calc(100vw - 248px) } #rail { width: 248px; padding: 28px 34px 20px 26px } }
+@media (max-width: 760px) { #menu { display: block; overflow: auto; background: var(--paper) } #rail { width: auto; min-height: 0 } #rail::after { inset: auto 0 0 0; width: auto; height: 12px; background: repeating-linear-gradient(90deg, var(--k1) 0 40px, var(--k2) 40px 80px, var(--k3) 80px 120px, var(--k2) 120px 160px) } .sheet, #tracks { width: auto } #tower { display: none } #tyres { display: none } }
 @media (max-height: 640px) { #rail { padding-block: 20px } #home, #paused { margin-top: 14px } #rail button { font-size: 23px; padding: 5px 0 } #rail .go { font-size: 32px } .sheet { padding-block: 22px } #hud { --s: .8 } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }

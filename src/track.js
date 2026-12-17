@@ -14,8 +14,9 @@ export function track({rows,length}){
   const mix=k=>a[k]+(b[k]-a[k])*t, h=a.h+delta(b.h-a.h)*t
   const side=d<0?4:9,col=k=>rows[i][side+k]*(1-t)+rows[j][side+k]*t
   const r=Math.abs(d),width=col(0),wall=col(1),bank=mix('bank')
-  const surface=r<=width?'asphalt':col(3)>0&&r>=col(2)&&r<=col(3)?'kerb':r>=col(4)?'gravel':'grass'
-  return {x:mix('x')+Math.cos(h)*d,z:mix('z')+Math.sin(h)*d,y:mix('y')+bank*d,h,grade:mix('grade'),k:mix('k'),width,wall,bank,surface}
+  const q=d<0?14:15,paved=rows[i][q]>.5,reach=rows[i][q+2]??18
+  const surface=r<=width?'asphalt':col(3)>col(2)*.99&&r>=col(2)&&r<=col(3)?'kerb':paved?'runoff':r>=col(4)?'gravel':'grass'
+  return {x:mix('x')+Math.cos(h)*d,z:mix('z')+Math.sin(h)*d,y:mix('y')+bank*d,h,grade:mix('grade'),k:mix('k'),width,wall,bank,surface,reach}
  }
  return {pts,ds,raw:length,sample}
 }

@@ -3,10 +3,12 @@
 //   open(channel)           entra a un canal lógico ("lobby" o el código de una sala)
 //   send(channel, msg)      difunde un mensaje serializable a los demás del canal
 //   on(fn) -> off           recibe (channel, msg)
-//   now()                   reloj compartido en ms (un servidor real debe corregir el desfase)
+//   sync()                  promesa: conectado y en hora. Esperarla antes de crear o entrar
+//   now()                   reloj compartido en ms
 //   close()
-// Para jugar por internet alcanza con otra clase que cumpla este contrato
-// (WebSocket, WebRTC, etc.) y devolverla desde createTransport().
+// LocalTransport une ventanas del mismo navegador. RemoteTransport (remote.js) va por internet
+// y se usa cuando hay una dirección de servidor en VITE_ROOMS_URL.
+import { RemoteTransport, secret } from './remote.js'
 const uid = () => Math.random().toString(36).slice(2, 10)
 
 // Pestañas o ventanas del mismo navegador. No sale ningún dato de la computadora.
@@ -26,6 +28,7 @@ export class LocalTransport {
   send(name, msg) { this.channels.get(name)?.postMessage(msg) }
   on(fn) { this.handlers.add(fn); return () => this.handlers.delete(fn) }
   now() { return Date.now() }
+  sync() { return Promise.resolve() }
   close() { for (const k of [...this.channels.keys()]) this.leave(k) }
 }
 
@@ -41,6 +44,7 @@ export function memoryHub({ drop = () => false } = {}) {
     send(n, msg) { if (this.names.has(n) && !drop(msg)) queue.push([this, n, structuredClone(msg)]) }
     on(fn) { this.handlers.add(fn); return () => this.handlers.delete(fn) }
     now() { return time }
+    sync() { return Promise.resolve() }
     close() { peers.delete(this) }
   }
   return {
@@ -51,4 +55,8 @@ export function memoryHub({ drop = () => false } = {}) {
     },
   }
 }
-export const createTransport = (id) => new LocalTransport(id)
+export function createTransport(store) {
+  const keep = (k, make) => { let v = store.getItem(k); if (!v) store.setItem(k, (v = make())); return v }
+  const id = keep('apex.id', uid), url = import.meta.env?.VITE_ROOMS_URL
+  return url ? new RemoteTransport(url, { id, key: keep('apex.key', () => secret(24)) }) : new LocalTransport(id)
+}

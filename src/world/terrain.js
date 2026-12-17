@@ -1,26 +1,39 @@
 import * as T from 'three'
+import {THEMES} from './themes.js'
+import {makeGround} from './surfaces.js'
 // Alturas continuas alrededor del trazado: cerca siguen la pista, lejos forman lomas.
 export function terrain(scene,road,venue,material){
  const pts=road.pts,step=26,margin=1150,xs=pts.map(p=>p.x),zs=pts.map(p=>p.z),x0=Math.min(...xs)-margin,z0=Math.min(...zs)-margin
  const nx=Math.ceil((Math.max(...xs)+margin-x0)/step)+1,nz=Math.ceil((Math.max(...zs)+margin-z0)/step)+1,h=new Float32Array(nx*nz),near=new Float32Array(nx*nz),few=pts.filter((_,i)=>i%7===0)
- const hills=venue.id==='spielberg'?1:venue.id==='monza'?.04:.06
+ const theme=THEMES[venue.id],hills=theme.hills,street=venue.verge==='street',ys=pts.map(p=>p.y),lowest=Math.min(...ys),sink=street?.75:1.75,level=lowest-sink-1,waters=theme.water||[],wet=new Uint8Array(nx*nz)
+ // Agua: mar hacia un rumbo, lago dentro del trazado, río alrededor o laguna puntual.
+ const poly=few,inside=(x,z)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)c=!c}return c}
+ const ponds=waters.filter(w=>w.kind==='pond').map(w=>({...road.sample(w.f*road.raw,w.d),r:w.r}))
+ const isWet=(x,z,D,q)=>waters.some(w=>w.kind==='around'?D>w.min:w.kind==='inner'?D>w.min&&inside(x,z):w.kind==='sea'?D>w.min&&!inside(x,z)&&((x-q.x)*Math.sin(w.at*Math.PI/180)-(z-q.z)*Math.cos(w.at*Math.PI/180))>D*.62:false)||(D>24&&ponds.some(p=>Math.hypot(p.x-x,p.z-z)<p.r))
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
-  const x=x0+i*step,z=z0+j*step;let w=0,y=0,best=1e12
-  for(const p of few){const d=(p.x-x)**2+(p.z-z)**2,q=1/(d+300)**2;w+=q;y+=q*p.y;if(d<best)best=d}
-  const D=Math.sqrt(best),rise=Math.min(1,Math.max(0,(D-90)/620))
-  near[j*nx+i]=D
-  h[j*nx+i]=y/w-1.75-Math.max(0,1-D/60)*.5+hills*rise*(34+26*Math.sin(x*.0041+1)*Math.cos(z*.0037)+15*Math.sin(x*.011+z*.009))
+  const x=x0+i*step,z=z0+j*step;let w=0,y=0,best=1e12,q=few[0],low=1e9
+  for(const p of few){const d=(p.x-x)**2+(p.z-z)**2,k=1/(d+300)**2;w+=k;y+=k*p.y;if(d<best){best=d;q=p}if(d<2600&&p.y<low)low=p.y}
+  const D=Math.sqrt(best),rise=Math.min(1,Math.max(0,(D-90)/620)),k=j*nx+i
+  near[k]=D
+  const soft=y/w,blend=Math.min(1,Math.max(0,(D-30)/45)),floor=low<1e8?Math.min(soft,low)*(1-blend)+soft*blend:soft
+  h[k]=floor-sink-Math.max(0,1-D/60)*.5+hills*rise*(34+26*Math.sin(x*.0041+1)*Math.cos(z*.0037)+15*Math.sin(x*.011+z*.009))
+  if(waters.length){if(isWet(x,z,D,q)){wet[k]=1;h[k]=Math.min(h[k],level)-2.6}else h[k]=Math.max(h[k],level+.5)}
  }
  const at=(a,x,z)=>{const u=Math.min(nx-1.001,Math.max(0,(x-x0)/step)),v=Math.min(nz-1.001,Math.max(0,(z-z0)/step)),i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j;return (a[j*nx+i]*(1-f)+a[j*nx+i+1]*f)*(1-g)+(a[(j+1)*nx+i]*(1-f)+a[(j+1)*nx+i+1]*f)*g}
+ const soil=/desert|dune/.test(theme.biome)?makeGround('sand'):theme.biome==='city'?makeGround('plaza'):{map:material.map,size:5},unit=soil.size
  const pos=new Float32Array(nx*nz*3),uv=new Float32Array(nx*nz*2),col=new Float32Array(nx*nz*3),idx=[]
- for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=x0+i*step,z=z0+j*step;pos.set([x,h[k],z],k*3);uv.set([x/5,z/5],k*2)
-  const t=.82+.12*Math.sin(x*.013)*Math.cos(z*.017)+.06*Math.sin(x*.05+z*.04);col.set(venue.id==='silverstone'?[t*1.02,t,t*.78]:[t*.9,t,t*.82],k*3)
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=x0+i*step,z=z0+j*step;pos.set([x,h[k],z],k*3);uv.set([x/unit,z/unit],k*2)
+  const t=.82+.12*Math.sin(x*.013)*Math.cos(z*.017)+.06*Math.sin(x*.05+z*.04);{const n=theme.night?Math.max(theme.dusk?.4:.16,1-near[k]/210):1,c=({green:venue.id==='silverstone'?[.9,.89,.66]:[.76,.87,.67],dry:[1.02,.88,.5],desert:[1,1,1],dune:near[k]>60&&Math.sin(x*.03)*Math.cos(z*.026)>.1?[1.1,1.06,.95]:[.78,.86,.55],city:near[k]>170?[.62,.74,.5]:[.8,.81,.78]})[theme.biome];col.set([t*c[0]*n,t*c[1]*n,t*c[2]*n],k*3)}
   if(i&&j)idx.push(k-nx-1,k-1,k-nx,k-nx,k-1,k)}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setAttribute('color',new T.BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals()
- const m=new T.MeshStandardMaterial({map:material.map,vertexColors:true,roughness:.98}),mesh=new T.Mesh(g,m);mesh.receiveShadow=true;mesh.name='terrain';scene.add(mesh)
+ const m=new T.MeshStandardMaterial({map:soil.map,vertexColors:true,roughness:.98}),mesh=new T.Mesh(g,m);mesh.receiveShadow=true;mesh.name='terrain';scene.add(mesh)
  // Llanura lejana: tapa el hueco entre el relieve y las montañas del horizonte.
- const far=new T.Mesh(new T.RingGeometry(900,3600,64,1).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:venue.id==='spielberg'?'#4d6b3c':'#6f8f48'}));far.position.set((x0+x0+nx*step)/2,Math.min(...h)-6,(z0+z0+nz*step)/2);scene.add(far)
- return {height:(x,z)=>at(h,x,z),distance:(x,z)=>at(near,x,z)}
+ const far=new T.Mesh(new T.RingGeometry(900,3600,64,1).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:new T.Color(theme.far).multiplyScalar(theme.night?(theme.dusk?.3:.1):1)}));far.position.set((x0+x0+nx*step)/2,lowest-9-(waters.length?6:0),(z0+z0+nz*step)/2);scene.add(far)
+ let ripple=null
+ if(waters.length){const t=makeGround('water'),size=7000;ripple=t.map;ripple.repeat.set(size/t.size,size/t.size)
+  const sea=new T.Mesh(new T.PlaneGeometry(size,size).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:theme.night?'#0a1a2a':venue.id==='miami'?'#1d8ea0':'#1f5872',roughness:.16,metalness:.15,normalMap:t.map,normalScale:new T.Vector2(.5,.5),envMapIntensity:theme.night?.6:1.15}));sea.position.set((x0+x0+nx*step)/2,level,(z0+z0+nz*step)/2);sea.receiveShadow=true;sea.name='water';scene.add(sea)}
+ const spot=(x,z)=>{const i=Math.round((x-x0)/step),j=Math.round((z-z0)/step);return i<0||j<0||i>=nx||j>=nz?0:wet[j*nx+i]}
+ return {height:(x,z)=>at(h,x,z),distance:(x,z)=>at(near,x,z),level,wet:(x,z,r=0)=>!!(spot(x,z)||(r&&(spot(x+r,z)||spot(x-r,z)||spot(x,z+r)||spot(x,z-r)))),sail:(x,z)=>[0,1,2,3].every(k=>spot(x+[26,-26,0,0][k],z+[0,0,26,-26][k])),tick:t=>{if(ripple)ripple.offset.set(t*.006,t*.0035)}}
 }
 // Suzuka ya trae su relieve: se rasteriza su malla para apoyar objetos sin atravesarla.
 export function meshGround(circuit,road){

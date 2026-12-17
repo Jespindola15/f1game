@@ -6,18 +6,12 @@ import '@fontsource/barlow-condensed/700.css'
 import '@fontsource/barlow-condensed/700-italic.css'
 import { compounds } from './physics.js'
 import { teams } from './session.js'
+import { outlinePath } from './outline.js'
+import { THEMES } from './world/themes.js'
 export const $ = (id) => document.getElementById(id)
 export const fmt = (t) => Math.floor(t / 60) + ':' + (Math.floor((t % 60) * 1000 + 1e-6) / 1000).toFixed(3).padStart(6, '0')
-export const kerbs = { monza: ['#00864b', '#fff', '#d3172e'], spielberg: ['#d3172e', '#fff', '#d3172e'], silverstone: ['#1d4fa3', '#fff', '#d3172e'], suzuka: ['#d3172e', '#fff', '#d3172e'] }
 const text = (el, s) => { if (el.textContent !== s) el.textContent = s }
 const node = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
-
-export function outlinePath(pts, w = 430, h = 215, pad = 15) {
-  const xs = pts.map((p) => p.x), zs = pts.map((p) => p.z), ax = (Math.max(...xs) + Math.min(...xs)) / 2, az = (Math.max(...zs) + Math.min(...zs)) / 2
-  const k = Math.min((w - 2 * pad) / (Math.max(...zs) - Math.min(...zs)), (h - 2 * pad) / (Math.max(...xs) - Math.min(...xs)))
-  const at = (x, z) => [w / 2 + (z - az) * k, h / 2 - (x - ax) * k], step = Math.ceil(pts.length / 260)
-  return { at, d: 'M' + pts.filter((_, i) => i % step === 0).map((p) => at(p.x, p.z).map((v) => v.toFixed(1)).join(' ')).join('L') + 'Z' }
-}
 
 // ---------- Menú ----------
 const prefs = ['quality', 'assist', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'name', 'team']
@@ -38,18 +32,18 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   }
   const info = () => text($('compoundinfo'), { soft: 'Agarra más y se gasta rápido. Ideal para una vuelta.', medium: 'Equilibrio entre ritmo y duración.', hard: 'Aguanta carreras largas, tarda en dar ritmo.' }[compound])
   info(); hud(); pilot()
-  const colors = kerbs[venue.id]; ['--k1', '--k2', '--k3'].forEach((k, i) => document.documentElement.style.setProperty(k, colors[i]))
-  text($('trackname'), venue.name); text($('trackinfo'), `${venue.country}, ${(venue.length / 1000).toFixed(3).replace('.', ',')} km`)
+  const colors = THEMES[venue.id].kerb; ['--k1', '--k2', '--k3'].forEach((k, i) => document.documentElement.style.setProperty(k, colors[i % colors.length]))
+  text($('trackname'), venue.name); text($('trackinfo'), `${venue.country}, ${(venue.length / 1000).toFixed(3).replace('.', ',')} km${THEMES[venue.id].night ? ', carrera nocturna' : ''}`)
   for (const v of venues) {
     const b = node('button', { type: 'button' }); b.dataset.track = v.id; b.setAttribute('aria-pressed', v === venue)
-    b.innerHTML = `<svg viewBox="0 0 430 215" aria-hidden="true"><path d="${outlines[v.id] || ''}"/></svg>`; b.append(v.name)
+    b.innerHTML = `<svg viewBox="0 0 430 215" aria-hidden="true"><path d="${outlines[v.id] || ''}"/></svg>`; { const f = node('img', { src: `/flags/${THEMES[v.id].flag}.svg`, alt: '', width: 20, height: 15 }); b.append(node('span', {}, f, v.name), node('small', { textContent: (v.length / 1000).toFixed(2).replace('.', ',') + ' km' + (THEMES[v.id].night ? ', noche' : '') })) }
     b.onclick = () => { if (v !== venue) { save(); location.assign('?track=' + v.id) } }
     $('venues').append(b); $('roomtrack').add(new Option(v.name, v.id))
   }
   let open = null
   function panel(id) {
     open = id === open ? null : id
-    for (const s of ['race', 'rooms', 'garage', 'settings', 'keys']) $(s).hidden = s !== open
+    for (const s of ['tracks', 'race', 'rooms', 'garage', 'settings', 'keys']) $(s).hidden = s !== open
     document.querySelectorAll('[data-panel]').forEach((b) => b.setAttribute('aria-expanded', b.dataset.panel === open))
     onPanel(open)
   }
@@ -105,7 +99,7 @@ export function createHud(track) {
       })
       text($('best'), k.best ? 'Mejor ' + fmt(k.best) : 'Sin mejor vuelta'); text($('lastlap'), k.last ? 'Última ' + fmt(k.last) : '')
       c.wheels.forEach((w, i) => { const h = `${Math.round(w.temp)}°<small>${Math.round(100 - w.wear * 100)} %</small>`; if (tyres[i].dataset.h !== h) { tyres[i].innerHTML = h; tyres[i].dataset.h = h; tyres[i].style.setProperty('--t', heat(w.temp)) } })
-      $('dnose').style.fill = damageColor(c.damage.front); $('dtail').style.fill = damageColor(Math.max(c.damage.rear, c.damage.engine)); $('dleft').style.fill = damageColor(c.damage.left * 0.8); $('dright').style.fill = damageColor(c.damage.right * 0.8)
+      $('dwl').style.fill = damageColor(c.damage.wl); $('dwr').style.fill = damageColor(c.damage.wr); for (let i = 0; i < 4; i++) { const w = $('dw' + i), x = c.damage['w' + i]; w.style.fill = damageColor(x); w.style.opacity = x >= 1 ? 0.15 : 1 } $('dtail').style.fill = damageColor(Math.max(c.damage.rear, c.damage.engine)); $('dleft').style.fill = damageColor(c.damage.left * 0.8); $('dright').style.fill = damageColor(c.damage.right * 0.8)
       // Autos al costado que no se ven en los espejos.
       let L = 0, R = 0
       for (const o of S.entries) { if (o === e || o.out) continue; let g = o.car.s - c.s; g -= Math.round(g / road.raw) * road.raw; const q = o.car.d - c.d; if (Math.abs(g) < 7 && Math.abs(q) < 5.5) q < 0 ? (L = 1) : (R = 1) }
@@ -134,11 +128,14 @@ export function showResults(S, room) {
 }
 
 // ---------- Salas ----------
-export function lobbyView({ onCreate, onJoin, onReady, onLeave, onConfig, onChat }) {
+export function lobbyView({ onCreate, onJoin, onReady, onLeave, onConfig, onChat, online }) {
   $('createroom').onclick = () => onCreate($('roomname').value)
   $('joinform').onsubmit = (e) => { e.preventDefault(); onJoin($('roomcode').value) }
   $('ready').onclick = onReady; $('leaveroom').onclick = onLeave
+  const copy = (b, value, done) => navigator.clipboard?.writeText(value).then(() => { const was = b.textContent; if (was === done) return; b.textContent = done; setTimeout(() => { if (b.textContent === done) b.textContent = was }, 1400) }).catch(() => {})
   $('copycode').onclick = () => navigator.clipboard?.writeText($('copycode').textContent).catch(() => {})
+  $('copylink').hidden = !online; $('copylink').onclick = () => copy($('copylink'), `${location.origin}/?sala=${$('copycode').textContent}`, 'Enlace copiado')
+  if (online) text($('roomhelp'), 'Creá una sala y mandales el enlace a tus amigos, o entrá con un código.')
   $('chat').querySelector('form').onsubmit = (e) => { e.preventDefault(); const i = e.target.querySelector('input'); if (i.value.trim()) onChat(i.value); i.value = '' }
   document.querySelectorAll('[data-cfg]').forEach((el) => (el.onchange = () => onConfig({ [el.dataset.cfg]: el.type === 'checkbox' ? el.checked : el.value })))
   return {

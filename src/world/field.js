@@ -3,7 +3,7 @@ import catalog from './catalog.json'
 const TREES=catalog.trees
 // Campo de instancias. Guarda todas las ubicaciones y cada pocos metros reparte las
 // visibles entre LOD0, LOD1 e impostor. Los tipos lejanos ni siquiera se descargan.
-export function createField(scene,assets,quality,treeSheet){
+export function createField(scene,assets,quality,treeSheet,dye=null){
  const types=new Map(),o=new T.Object3D(),reach=[.62,1,1.3][quality]
  const stats={instances:0,visible:0,models:0}
  function add(name,x,y,z,yaw=0,scale=1,color=null,pitch=0){
@@ -11,17 +11,17 @@ export function createField(scene,assets,quality,treeSheet){
   let t=types.get(name)
   if(!t){
    const big=Math.max(...info.size),tree=TREES[name]
-   types.set(name,t={name,tree,items:[],big,near:(tree?40:Math.min(90,10+big*6))*reach,far:(tree?(/spruce|fir|pine|cypress|bamboo/.test(name)?75:41):Math.min(1300,45+big*42))*reach,asset:null,meshes:[],asked:false})
+   types.set(name,t={name,tree,items:[],big,near:(tree?40:Math.min(90,10+big*6))*reach,far:(tree?(/spruce|fir|pine|cypress|bamboo|palm/.test(name)?75:41):Math.min(1300,45+big*42))*reach,asset:null,meshes:[],asked:false})
   }
   o.position.set(x,y,z);o.rotation.set(pitch,yaw,0,'YXZ');o.scale.setScalar(scale);o.updateMatrix()
   t.items.push({x,y,z,r:t.big*scale*.6,m:o.matrix.clone(),c:color&&new T.Color(color),k:scale,yaw});stats.instances++
  }
  function ready(t,asset){
   t.asset=asset;if(!asset)return
-  stats.models++
+  stats.models++;const mat=dye?dye(t.name,asset.material):asset.material
   asset.lods.forEach((g,l)=>{
    // Holgura: en el peor caso todas las instancias caen en el mismo nivel.
-   const mesh=new T.InstancedMesh(g,asset.material,t.items.length)
+   const mesh=new T.InstancedMesh(g,mat,t.items.length)
    mesh.count=0;mesh.frustumCulled=false;mesh.visible=false;mesh.receiveShadow=l===0
    mesh.castShadow=quality>0&&l===0&&!/grass|dandelion|celandine|gazania|nettle/.test(t.name)
    if(t.items.some(i=>i.c))mesh.instanceColor=new T.InstancedBufferAttribute(new Float32Array(t.items.length*3).fill(1),3)
@@ -37,7 +37,7 @@ export function createField(scene,assets,quality,treeSheet){
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setIndex(idx)
   cells=new T.InstancedBufferAttribute(new Float32Array(total),1).setUsage(T.DynamicDrawUsage);g.setAttribute('cell',cells)
   const m=new T.MeshLambertMaterial({map:treeSheet,alphaTest:.36,side:T.DoubleSide})
-  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');s.vertexShader='attribute float cell;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv=vec2((mod(cell,4.)+vMapUv.x)*.25,1.-(floor(cell/4.)+1.-vMapUv.y)*.25);')}
+  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');s.vertexShader='attribute float cell;\n'+s.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvMapUv=vec2((mod(cell,5.)+vMapUv.x)*.2,1.-(floor(cell/5.)+1.-vMapUv.y)*.25);')}
   impostor=new T.InstancedMesh(g,m,total);impostor.frustumCulled=false;impostor.count=0;impostor.name='trees';scene.add(impostor)
  }
  const last=new T.Vector3(1e9,0,0),dir=new T.Vector3(),seen=new T.Vector3()
@@ -69,6 +69,6 @@ export function createField(scene,assets,quality,treeSheet){
   }
   if(impostor){impostor.count=far;impostor.visible=far>0;impostor.instanceMatrix.needsUpdate=cells.needsUpdate=true}
  }
- return {add,update,stats,types,kick:()=>last.set(1e9,0,0)}
+ return {add,size:n=>catalog.models[n].size,update,stats,types,kick:()=>last.set(1e9,0,0)}
 }
 const white=new T.Color(1,1,1)

@@ -7,6 +7,7 @@ import { world } from './world.js'
 import { createCar } from './car.js'
 import { createRivals, createGhost } from './rivals.js'
 import { createEffects } from './effects.js'
+import { createDebris, createWreckage } from './debris.js'
 import { createAssets } from './world/assets.js'
 import { dressWorld } from './world/dress.js'
 import { createSession, teams } from './session.js'
@@ -15,7 +16,8 @@ import { createRoom, browseRooms } from './net/room.js'
 import { linkRace } from './net/sync.js'
 import { audio } from './audio.js'
 import { vec } from './art.js'
-import { $, fmt, createMenu, createHud, showResults, lobbyView, outlinePath } from './ui.js'
+import { $, fmt, createMenu, createHud, showResults, lobbyView } from './ui.js'
+import outlines from './outlines.json'
 
 const query = new URLSearchParams(location.search), venue = venues.find((v) => v.id === query.get('track')) || venues[0]
 const record = 'apex2.' + (venue.file ? venue.id : '2001'), names = Object.fromEntries(venues.map((v) => [v.id, v.name]))
@@ -23,7 +25,7 @@ const frame = () => new Promise((r) => requestAnimationFrame(r)), quality = ['Re
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 document.title = 'APEX: ' + venue.name
 
-let road, scene, renderer, cam, car, scenery, dressing, rivals, ghost, effects, sound, menu, hud, S, lap = null
+let road, scene, renderer, cam, car, scenery, dressing, rivals, ghost, effects, wreckage, sound, menu, hud, S, lap = null
 let playing = false, acc = 0, prev = 0, stats = false, camIndex = 0, crowd = 0, ready = false, shown = false
 const keys = new Set(), pads = [], input = {}, visual = {}, offset = vec(), target = vec()
 const views = [
@@ -34,13 +36,12 @@ const isReady = () => ready && $('loading').hidden
 
 // ---------- Salas ----------
 const saved = (() => { try { return JSON.parse(sessionStorage.getItem('apex.room')) } catch { return null } })()
-const transport = createTransport(sessionStorage.getItem('apex.id') || undefined)
-sessionStorage.setItem('apex.id', transport.id)
+const transport = createTransport(sessionStorage)
 let room = null, link = null, startAt = 0, browser = null, lobby
 const keep = () => room && sessionStorage.setItem('apex.room', JSON.stringify(room.state))
-const identity = () => ({ name: menu.value('name'), team: menu.num('team'), compound: menu.compound })
+const identity = () => ({ name: transport.online && /^vos$/i.test(menu.value('name').trim()) ? 'Piloto ' + transport.id.slice(0, 3).toUpperCase() : menu.value('name'), team: menu.num('team'), compound: menu.compound })
 function attach(r) {
-  room = r; browser?.stop(); browser = null; lobby.error(); keep()
+  room = r; heartbeat(true); browser?.stop(); browser = null; lobby.error(); keep()
   r.on((type, data) => {
     if (type === 'state') { keep(); lobby.show(r) }
     if (type === 'chat') lobby.show(r)
@@ -65,12 +66,34 @@ function begin({ at, seed }) {
   S.t = (transport.now() - at) / 1000
   startAt = at; link = linkRace(room, S, transport); drive()
 }
-function leave() { room?.leave(); room = null; sessionStorage.removeItem('apex.room'); lobby.show(null); browse() }
-function browse() { if (!room && !browser) browser = browseRooms(transport, (l) => lobby.rooms(l, names)); browser?.ask() }
+// El navegador frena los cuadros de una pestaña oculta. Un reloj aparte mantiene viva la sala
+// (y la carrera) mientras, por ejemplo, se pasa el código por chat.
+let metronome = null
+function heartbeat(on) {
+  if (!on) { metronome?.terminate(); metronome = null; return }
+  if (metronome) return
+  metronome = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' })))
+  metronome.onmessage = () => {
+    if (!document.hidden) return
+    room?.update(); if (!playing) return
+    const now = performance.now(), gap = Math.min(0.25, (now - prev) / 1000); prev = now; keys.clear(); simulate(gap)
+  }
+}
+async function connect() {
+  if (transport.online) lobby.error('Conectando…')
+  try { await transport.sync(); lobby.error(); return !room } catch (e) { lobby.error(e.message); return false }
+}
+transport.onfail = (channel, why) => { if (room?.code !== channel) return; const racing = playing || S.mode === 'race'; leave(); if (racing) finishRace(); openLobby(); lobby.error(why) }
+function leave() { heartbeat(false); room?.leave(); room = null; sessionStorage.removeItem('apex.room'); lobby.show(null); browse() }
+function browse() {
+  if (room) return
+  if (browser) return browser.ask()
+  transport.sync().then(() => { if (!room && !browser) browser = browseRooms(transport, (l) => lobby.rooms(l, names)) }).catch((e) => lobby.error(e.message))
+}
 function openLobby() { if (menu.open !== 'rooms') menu.panel('rooms') }
 const lobbyActions = {
-  onCreate: (name) => attach(createRoom(transport, { host: true, config: { name, track: venue.id, laps: menu.num('laps'), rivals: Math.min(11, menu.num('rivals')), level: menu.value('level'), damage: menu.value('damage') }, player: identity() })),
-  onJoin: (code) => { if (String(code).trim().length !== 5) return lobby.error('El código tiene 5 letras o números.'); attach(createRoom(transport, { code, player: identity() })); const r = room; setTimeout(() => { if (room === r && !r.state.players.length) { leave(); lobby.error('No encontramos esa sala. Revisá el código y que la otra ventana siga abierta.') } }, 3500) },
+  onCreate: async (name) => (await connect()) && attach(createRoom(transport, { host: true, config: { name, track: venue.id, laps: menu.num('laps'), rivals: Math.min(11, menu.num('rivals')), level: menu.value('level'), damage: menu.value('damage') }, player: identity() })),
+  onJoin: async (code) => { if (String(code).trim().length !== 5) return lobby.error('El código tiene 5 letras o números.'); if (!(await connect())) return; attach(createRoom(transport, { code, player: identity() })); const r = room; setTimeout(() => { if (room === r && !r.state.players.length) { leave(); lobby.error('No encontramos esa sala. Revisá el código y que el anfitrión siga conectado.') } }, transport.online ? 7000 : 3500) },
   onReady: () => (room.isHost() ? room.start() : room.patch({ ready: !room.me().ready })),
   onLeave: () => leave(), onConfig: (c) => room.configure(c, venues.map((v) => v.id)), onChat: (t) => room.say(t),
 }
@@ -81,7 +104,7 @@ function setSession(options) {
   const k = S.player.clock
   k.best = Number(localStorage.getItem(record + '.best')) || 0; k.bestSplits = read(record + '.splits') || []
   car.setCompound(S.player.car.compound); lap = []; shown = false; acc = 0; link?.stop(); link = null
-  $('results').hidden = true; ghost?.hide(); hud.lights(0, S.mode === 'race')
+  $('results').hidden = true; ghost?.hide(); wreckage?.reset(); if (car.shed) car.shed.length = 0; hud.lights(0, S.mode === 'race')
 }
 const trial = () => setSession({ mode: 'trial', compound: menu.compound, damage: menu.value('damage') })
 function race() {
@@ -103,7 +126,7 @@ function finishRace() { playing = false; sound?.stop(); $('hud').hidden = true; 
 function restart() { menu.paused(false); if (room) return drive(); if (S.mode === 'race') return race(); S.reset(); lap = []; drive(); hud.note('Vuelta reiniciada') }
 function again() { if (room) { if (room.isHost()) room.lobby(); else { finishRace(); openLobby() } } else race() }
 function quit() { if (room) leave(); finishRace() }
-function recover() { if (S.mode === 'race') { S.recover(); hud.note('De vuelta en pista: 5 s de penalización') } else { S.reset(); lap = []; hud.note('Vuelta reiniciada') } }
+function recover() { if (car.shed) car.shed.length = 0; if (S.mode === 'race') { S.recover(); hud.note('De vuelta en pista: 5 s de penalización') } else { S.reset(); lap = []; hud.note('Vuelta reiniciada') } }
 
 // ---------- Entrada ----------
 const typing = (e) => /INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)
@@ -175,6 +198,7 @@ function events() {
     if (e.type === 'light') hud.lights(e.n, true)
     if (e.type === 'go') { hud.lights(0, false); hud.note('¡Largada!', 1500, true) }
     if (e.type === 'contact') hud.note('Contacto con ' + e.with)
+    if (e.type === 'retire') hud.note(e.name + ' abandonó', 2500)
     if (e.type === 'flag') hud.note('Bandera a cuadros para ' + e.name, 3000, true)
     if (e.type === 'finish') { if (room) room.finish({ time: S.player.finish }); hud.note('Terminaste ' + S.player.pos + '.º', 4000, true); setTimeout(() => { if (S.player.finish) { showResults(S, room); shown = true } }, 2600) }
     if (e.type === 'lap' && e.entry.player) {
@@ -196,21 +220,22 @@ function telemetry() {
   k.live = null
   if (ghostLap && k.time > 1 && k.best) { let a = 0, b = ghostLap.length - 1; while (b - a > 1) { const m = (a + b) >> 1; ghostLap[m][0] < at ? (a = m) : (b = m) } const p = ghostLap[a], q = ghostLap[b], f = q[0] > p[0] ? (at - p[0]) / (q[0] - p[0]) : 0; k.live = k.time - (a + clamp(f, 0, 1)) / 10 }
 }
+function simulate(elapsed) {
+  const t = performance.now()
+  acc += elapsed
+  if (room && S.phase === 'grid') S.t = Math.max(S.t, (transport.now() - startAt) / 1000)
+  while (acc >= dt) { S.tick(input); acc -= dt; if (S.player.car.hit > 1.4) effects.hit(car.root, S.player.car, S.player.car.hit) }
+  simMs += performance.now() - t
+  link?.update(); events(); telemetry(); sound.update(S.player.car, input.gas, menu.num('volume') / 100, crowd)
+}
 let since = 0, frames = 0, simMs = 0, ui = 0, slow = 0, board = 0, scale = 1
 function animate(now) {
   requestAnimationFrame(animate)
   const gap = now - prev, elapsed = Math.min(0.1, gap * 0.001); prev = now
   controls(); room?.update(); if (browser && menu.open === 'rooms' && now - ui > 1500) { ui = now; browser.ask() }
-  if (playing) {
-    const t = performance.now()
-    acc += elapsed
-    if (room && S.phase === 'grid') S.t = Math.max(S.t, (transport.now() - startAt) / 1000)
-    while (acc >= dt) { S.tick(input); acc -= dt; if (S.player.car.hit > 1.4) effects.hit(car.root, S.player.car, S.player.car.hit) }
-    simMs += performance.now() - t
-    link?.update(); events(); telemetry(); sound.update(S.player.car, input.gas, menu.num('volume') / 100, crowd)
-  }
+  if (playing) simulate(elapsed)
   place(playing ? acc / dt : 1, elapsed, now)
-  if (playing) effects.wheels(car.root, S.player.car, car.axle)
+  if (playing) { effects.wheels(car.root, S.player.car, car.axle); wreckage.update(S.entries, road, car, elapsed) }
   effects.update(elapsed, renderer.domElement.height); rivals?.update(S.entries, road, cam, playing ? acc / dt : 1)
   dressing.update(cam, now, elapsed, crowd, S.player.car)
   if (playing && now - ui > 33) { hud.update(S, input, now, road); ui = now }
@@ -228,12 +253,11 @@ function resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionM
 
 async function init() {
   const get = async (v) => { const r = await fetch(v.file ? '/layouts/' + v.file + '.geojson' : '/contact.json'); if (!r.ok) throw Error('No se pudo leer el trazado de ' + v.name); const data = await r.json(); return track(v.file ? layout(v, data) : data) }
-  const roads = await Promise.all(venues.map(get)), outlines = Object.fromEntries(venues.map((v, i) => [v.id, outlinePath(roads[i].pts).d]))
-  road = roads[venues.indexOf(venue)]
+  const pending = get(venue)
   const paths = $('loadmap').querySelectorAll('path'); paths.forEach((p) => p.setAttribute('d', outlines[venue.id]))
   const length = paths[1].getTotalLength(); paths[1].style.strokeDasharray = length
   const report = (n, s) => { document.querySelector('progress').value = n; paths[1].style.strokeDashoffset = length * (1 - n / 100); if (s) $('stage').textContent = s }
-  report(2, 'Cargando ' + venue.name)
+  report(2, 'Cargando ' + venue.name); road = await pending
   scene = new T.Scene(); cam = new T.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 4800)
   const surface = document.createElement('canvas'), context = surface.getContext('webgl2', { antialias: quality > 0, powerPreference: 'high-performance', alpha: true })
   if (!context) throw Error('WebGL 2 no está disponible. Activá la aceleración gráfica de Chrome y reiniciá el navegador.')
@@ -246,7 +270,8 @@ async function init() {
   const assets = createAssets(renderer)
   ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality), createGhost(scene, assets)])
   menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, onQuality: () => location.reload(), onPanel: (p) => { if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
-  hud = createHud(road); lobby = lobbyView(lobbyActions); trial()
+  wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)
+  hud = createHud(road); lobby = lobbyView({ ...lobbyActions, online: transport.online }); trial()
   place(1, 0, 0)
   // Primer sector: se esperan los modelos visibles; el resto llega mientras se maneja.
   const t0 = performance.now(); let most = 1
@@ -256,9 +281,12 @@ async function init() {
   renderer.render(scene, cam); report(100); await frame()
   ready = true; $('loading').hidden = true; $('menu').hidden = false; since = prev = performance.now()
   // Vuelve a la sala si el cambio de circuito recargó la página.
-  if (saved?.players?.some((p) => p.id === transport.id)) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
+  const invite = query.get('sala')
+  if (invite) history.replaceState(null, '', '?track=' + venue.id)
+  if (saved?.players?.some((p) => p.id === transport.id) && (openLobby(), await connect())) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
+  else if (invite) { openLobby(); lobbyActions.onJoin(invite.toUpperCase()) }
   // Acceso de prueba para las capturas automáticas.
-  if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, road, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); effects.update(0.016, renderer.domElement.height); renderer.render(scene, cam) } }
+  if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, road, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); renderer.render(scene, cam) } }
   if (!query.has('still')) requestAnimationFrame(animate)
 }
 init().catch((e) => { $('stage').textContent = 'No se pudo iniciar. ' + e.message; console.error(e) })

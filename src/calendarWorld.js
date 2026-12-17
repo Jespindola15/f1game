@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {canvas,random} from './art.js'
+import {makeGround} from './world/surfaces.js'
 
-export function calendarWorld(scene,road,venue,surfaces){
+export function calendarWorld(scene,road,venue,surfaces,theme){
  const n=road.pts.length
  const mat=(color,map=null)=>new T.MeshLambertMaterial({color,map,side:T.DoubleSide})
  const white=mat(0xf7f6ec),dark=mat(0x202638)
@@ -22,37 +23,41 @@ export function calendarWorld(scene,road,venue,surfaces){
  }))
  steel.emissive.set(0xffffff);steel.emissiveMap=steel.map;steel.emissiveIntensity=.34
  steel.map.wrapS=T.RepeatWrapping;steel.map.anisotropy=4
- const colors={monza:['#00864b','#fff','#df2333'],spielberg:['#db1d31','#fff'],silverstone:['#15171e','#fff']}
- const pattern=colors[venue.id]
+ const pattern=theme.kerb
  const kerb=mat(0xffffff,canvas(256,32,c=>pattern.forEach((color,i)=>{
   c.fillStyle=color;c.fillRect(i*256/pattern.length,0,Math.ceil(256/pattern.length),32)
  })))
  kerb.map.wrapS=T.RepeatWrapping
  // Each strip samples the same station and lateral coordinates as physics.
- function ribbon(material,left,right,h1=0,h2=h1,repeat=6,planar=false,start=0,count=n){
-  const vertices=[],uv=[],indices=[]
-  for(let i=0;i<=count;i++){
-   const s=(i+start)*road.ds
-   for(const [d,h] of [[left,h1],[right,h2]]){
-    const p=road.sample(s,d)
-    vertices.push(p.x,p.y+h,p.z)
-    if(planar)uv.push(p.x/repeat,p.z/repeat)
-    else uv.push((left===right&&left>0?-1:1)*i*road.ds/repeat,d===left&&h===h1?0:1)
+ // left y right aceptan una función de s para seguir muros y bordes que cambian de distancia.
+ function ribbon(material,left,right,h1=0,h2=h1,repeat=6,planar=false,runs=[[0,n]]){
+  const vertices=[],uv=[],indices=[],L=typeof left==='function'?left:()=>left,R=typeof right==='function'?right:()=>right,same=h1!==h2&&Math.abs(L(0)-R(0))<1e-6,flip=same&&L(0)>0?-1:1
+  for(const [start,count] of runs){const base=vertices.length/3
+   for(let i=0;i<=count;i++){
+    const s=(i+start)*road.ds;let q=0
+    for(const [d,h] of [[L(s),h1],[R(s),h2]]){
+     const p=road.sample(s,d)
+     vertices.push(p.x,p.y+h,p.z)
+     if(planar)uv.push(p.x/repeat,p.z/repeat);else uv.push(flip*(i+start)*road.ds/repeat,q++)
+    }
+    const k=base+i*2
+    if(i<count)indices.push(k,k+1,k+2,k+2,k+1,k+3)
    }
-   const k=i*2
-   if(i<count)indices.push(k,k+1,k+2,k+2,k+1,k+3)
   }
+  if(!indices.length)return null
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals()
   const mesh=new T.Mesh(g,material)
-  mesh.receiveShadow=true;scene.add(mesh)
+  mesh.receiveShadow=true;scene.add(mesh);return mesh
  }
+ // Tramos consecutivos donde se cumple una condición, por costado.
+ const runs=(side,test,at=venue.width+3.2)=>{const out=[];for(let i=0;i<n;i++)if(test(road.sample((i+.5)*road.ds,side*at))){const l=out.at(-1);l&&l[0]+l[1]===i?l[1]++:out.push([i,1])}return out}
  const w=venue.width
  ribbon(surfaces.asphalt,-w,w,0,0,5.7,true)
  const ad=mat(0xffffff,canvas(1024,96,c=>{
   c.fillStyle='#141e30';c.fillRect(0,0,1024,96)
-  c.fillStyle='white';c.font='italic 900 62px Arial';c.fillText('APEX  //',26,70)
+  c.fillStyle='white';c.font='italic 900 62px Arial';c.fillText('APEX',26,70)
   c.fillStyle='#ff6038';c.fillText(venue.name.toUpperCase(),360,70)
  }))
  ad.map.wrapS=T.RepeatWrapping
@@ -68,7 +73,7 @@ export function calendarWorld(scene,road,venue,surfaces){
   const station=i*road.ds
   if(Array.from({length:15},(_,j)=>Math.abs(road.sample(station-25-j*10).k)).some(k=>k>.005))continue
   for(const [distance,material] of boards){
-   const anchor=road.sample(station-distance,-Math.sign(p.k)*(w+2.8))
+   const anchor=road.sample(station-distance,-Math.sign(p.k)*Math.min(w+2.8,road.sample(station-distance,-Math.sign(p.k)).wall-.6))
    const board=new T.Mesh(panel,material)
    board.position.set(anchor.x,anchor.y+.58,anchor.z)
    board.rotation.y=-anchor.h
@@ -105,21 +110,37 @@ export function calendarWorld(scene,road,venue,surfaces){
   }
  }))
  shade.transparent=true;shade.depthWrite=false;shade.map.wrapS=T.RepeatWrapping
+ const street=venue.verge==='street',sandy=/desert|dune/.test(theme.biome)
+ const ground=(kind,tint='#fff')=>{const t=makeGround(kind);return [new T.MeshStandardMaterial({map:t.map,color:tint,roughness:1,side:T.DoubleSide}),t.size]}
+ const over=m=>{m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-2;return m}
+ const [gravel,gsize]=ground('gravel',sandy?'#f0dfc0':'#fff'),paved=over(surfaces.asphalt.clone());over(gravel);paved.color.set(theme.night?'#c3c8d0':'#d9dcdd')
+ const [verge,vsize]=street?[surfaces.asphalt.clone(),5.7]:sandy?ground('sand',theme.biome==='dune'?'#d6cf9d':'#fff'):[surfaces.grass,4.3]
+ const [outer,osize]=theme.biome==='city'||street?ground('plaza','#c4c5bf'):[verge,vsize]
+ if(street)verge.color.set('#cfd3d4')
+ if(theme.biome==='green')verge.color.set('#cfdcbe')
+ if(theme.biome==='dry'&&!street)verge.color.set('#dccb90')
+ const paint=over(new T.MeshLambertMaterial({color:theme.paint||theme.colors[0],side:T.DoubleSide}))
  for(const side of [-1,1]){
+  const W=s=>side*road.sample(s,side).wall,inset=k=>s=>side*(road.sample(s,side).wall-k),E=s=>{const p=road.sample(s,side);return side*(p.wall+p.reach)},K=side*(w+1.25)
   ribbon(white,side*(w-.18),side*w,.012)
-  ribbon(kerb,side*w,side*(w+1.25),.035,.015)
-  ribbon(surfaces.grass,side*(w+1.25),side*16,-.015,-.015,4.3,true)
-  ribbon(shade,side*12,side*16,-.006,-.006,25.6)
-  ribbon(fencing,side*16,side*16,1.2,4.4,6.4)
-  ribbon(steel,side*16,side*16,0,1.15)
-  ribbon(ad,side*15.96,side*15.96,.06,1.16,12,false,-55,110)
-  ribbon(surfaces.grass,side*16,side*34,-.04,-1.3,4.3,true)
-  ribbon(dark,side*16,side*16,1.15,1.23)
+  ribbon(kerb,side*w,K,.035,.015,6,false,runs(side,p=>p.surface==='kerb',w+.6))
+  ribbon(verge,side*w,W,-.015,-.015,vsize,true)
+  if(!street){
+   ribbon(gravel,side*(w+2.9),inset(.3),.0,.02,gsize,true,runs(side,p=>p.surface==='gravel'))
+   const R=runs(side,p=>p.surface==='runoff');ribbon(paved,K,inset(.15),.0,.0,5.7,true,R);if(venue.verge==='runoff')ribbon(paint,side*(w+1.3),s=>side*Math.min(w+2.9,road.sample(s,side).wall-.3),.012,.012,6,false,R)
+  }
+  ribbon(shade,inset(street?1.6:4),W,-.004,-.004,25.6)
+  ribbon(fencing,W,W,1.2,4.4,6.4)
+  ribbon(steel,W,W,0,1.15)
+  ribbon(ad,inset(.04),inset(.04),.06,1.16,12,false,[[-55,110]])
+  ribbon(outer,W,E,-.04,street?-.34:-1.3,osize,true)
+  ribbon(outer,E,E,street?-.34:-1.3,-9,osize)
+  ribbon(dark,W,W,1.15,1.23)
  }
  const stripe=mat(0xffffff,canvas(1024,128,c=>{
   for(let x=0;x<4;x++)for(let y=0;y<32;y++){
    c.fillStyle=(x+y)%2?'black':'white';c.fillRect(x*256,y*4,256,4)
   }
  }))
- ribbon(stripe,-w,w,.016,.016,road.ds,false,0,1)
+ ribbon(stripe,-w,w,.016,.016,road.ds,false,[[0,1]])
 }
