@@ -1,0 +1,58 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import { venues, layout } from '../src/calendar.js'
+import { track } from '../src/track.js'
+import { vehicle, step, dt } from '../src/physics.js'
+import { collide, body, hitWall } from '../src/collision.js'
+import { createSession } from '../src/session.js'
+const load = (v) => track(v.file ? layout(v, JSON.parse(fs.readFileSync('public/layouts/' + v.file + '.geojson'))) : JSON.parse(fs.readFileSync('public/contact.json')))
+const flat = { raw: 5000, sample: (s) => ({ k: 0, h: 0, wall: 12, width: 6, bank: 0, grade: 0, x: s, y: 0, z: 0, surface: 'asphalt' }) }
+const energy = (c) => 0.5 * body.mass * (c.u ** 2 + c.v ** 2) + 0.5 * body.inertia * c.r ** 2
+const momentum = (c) => [c.u * Math.cos(c.e) - c.v * Math.sin(c.e), c.u * Math.sin(c.e) + c.v * Math.cos(c.e)]
+
+test('car contact conserves momentum and dissipates energy', () => {
+  for (const [ds, dd, e, u, v] of [[4.9, 0.3, 0, 30, 0], [1, 1.75, 0.1, 5, -4], [4.2, 1.5, -0.2, 22, 1], [-4.9, -0.6, 0.05, -18, 0]]) {
+    const a = vehicle(100), b = vehicle(100 + ds)
+    a.u = 40; b.u = 40 - u; b.v = v; b.d = dd; b.e = e
+    const p = momentum(a).map((x, i) => x + momentum(b)[i]), E = energy(a) + energy(b)
+    assert.ok(collide(a, b, flat) > 0)
+    momentum(a).map((x, i) => x + momentum(b)[i]).forEach((x, i) => assert.ok(Math.abs(x - p[i]) < 1e-9))
+    assert.ok(energy(a) + energy(b) <= E + 1e-6)
+  }
+})
+test('off-centre hits spin the car, separated cars do not touch', () => {
+  const a = vehicle(100), b = vehicle(104.8)
+  a.u = 40; b.u = 10; b.d = 1.2
+  collide(a, b, flat)
+  assert.ok(a.u < 40 && b.u > 10 && Math.abs(a.r) > 0.1 && a.damage.front > 0 && b.damage.rear > 0)
+  assert.equal(collide(vehicle(0), vehicle(7), flat), 0)
+  const c = vehicle(1), d = vehicle(4996.4); d.u = 20
+  assert.ok(collide(c, d, flat) > 0, 'contact across the finish line')
+})
+test('glancing wall hit keeps speed, head-on hit stops the car', () => {
+  const a = vehicle(); a.d = 10.9; a.e = 0.08; a.u = 60
+  hitWall(a, flat.sample(0)); assert.ok(a.u > 52 && a.d < 11.1)
+  const b = vehicle(); b.d = 9.6; b.e = 1.4; b.u = 50
+  hitWall(b, flat.sample(0)); assert.ok(b.u < 25 && b.damage.front > 0.3)
+})
+test('reverse gear frees a car from a wall', () => {
+  const c = vehicle(); c.d = 9.2; c.e = 1.2
+  for (let i = 0; i < 240; i++) step(c, { reverse: true }, flat)
+  assert.ok(c.u < -2 && c.d < 8)
+})
+for (const v of venues) test(v.name + ' full race with AI', () => {
+  const road = load(v), S = createSession(road, { mode: 'race', rivals: 9, laps: 1, level: 'Élite', start: 9 })
+  let worst = 0, off = 0, n = 0
+  const t0 = performance.now()
+  for (let i = 0; i < 120 * 200 && S.entries.some((e) => e.ai && !e.finish); i++) {
+    S.tick({ gas: 0, brake: 0 })
+    for (const e of S.entries) if (e.ai) { n++; worst = Math.max(worst, e.car.impact); if (Math.abs(e.car.d) > road.sample(e.car.s, e.car.d).width + 1.3) off++ }
+    for (const e of S.entries) assert.ok(Number.isFinite(e.car.s + e.car.d + e.car.u + e.car.e))
+  }
+  const done = S.order.filter((e) => e.finish)
+  console.log(v.name, done.map((e) => e.finish.toFixed(1)).join(' '), 'impact', worst.toFixed(2), 'off%', ((100 * off) / n).toFixed(2), 'ms/tick', ((performance.now() - t0) / (S.t / dt)).toFixed(3), 'top', Math.max(...S.entries.map((e) => e.car.u)) * 3.6 | 0)
+  assert.equal(done.length, 9)
+  // En Suzuka el ancho medido de la malla baja a 3 m en tramos sueltos: se admite algo más.
+  assert.ok(off / n < (v.file ? 0.03 : 0.06))
+})

@@ -1,0 +1,104 @@
+import { VERSION, MAX_PLAYERS, cleanConfig, cleanPlayer, cleanName, makeCode, cleanCode } from './protocol.js'
+const BEAT = 1000, LOST = 5000
+// El anfitrión es la única autoridad sobre la sala. Los demás piden y él difunde el
+// estado completo; si desaparece, lo reemplaza el jugador más antiguo.
+export function createRoom(transport, { code = null, host = false, config = {}, player, resume = null } = {}) {
+  const listeners = new Set(), me = cleanPlayer({ ...player, id: transport.id })
+  code = cleanCode(code) || makeCode()
+  const state = resume ? structuredClone(resume) : { v: VERSION, code, host: host ? me.id : null, phase: 'lobby', config: cleanConfig(config), players: host ? [me] : [], rev: 0 }
+  if (resume) { const mine = state.players.find((p) => p.id === me.id); if (mine) Object.assign(mine, { loaded: false }); state.phase = state.phase === 'race' ? 'loading' : state.phase }
+  const seen = new Map(), chat = []
+  let closed = false, lastBeat = 0, lastHost = transport.now(), joined = host || !!resume
+  const isHost = () => state.host === me.id
+  const emit = (type, data) => listeners.forEach((f) => f(type, data))
+  const send = (t, data = {}) => transport.send(code, { t, v: VERSION, from: me.id, ...data })
+  const publish = () => { state.rev++; send('state', { state }); announce(); emit('state', state) }
+  const announce = () => { if (isHost() && state.config.open) transport.send('lobby', { t: 'room', v: VERSION, code, name: state.config.name, track: state.config.track, laps: state.config.laps, players: state.players.length, max: MAX_PLAYERS, phase: state.phase }) }
+  const find = (id) => state.players.find((p) => p.id === id)
+  function drop(id) {
+    const i = state.players.findIndex((p) => p.id === id)
+    if (i < 0) return
+    const [p] = state.players.splice(i, 1)
+    seen.delete(id); emit('left', p)
+    if (isHost()) publish()
+  }
+  const off = transport.on((channel, m) => {
+    if (closed || !m || m.v !== VERSION) return
+    if (channel === 'lobby') { if (m.t === 'who') announce(); return }
+    if (channel !== code || m.from === me.id) return
+    seen.set(m.from, transport.now())
+    if (m.from === state.host) lastHost = transport.now()
+    if (m.t === 'state') {
+      // Ante dos anfitriones a la vez gana la revisión más nueva; a igual revisión, el id menor.
+      const other = m.state
+      if (!other || other.code !== code || (isHost() && (other.rev < state.rev || (other.rev === state.rev && other.host > me.id)))) return
+      const before = state.phase
+      Object.assign(state, other); lastHost = transport.now()
+      if (find(me.id)) joined = true
+      else if (joined) { emit('kicked'); return }
+      emit('state', state)
+      if (before !== state.phase) emit('phase', state.phase)
+    } else if (m.t === 'join' && isHost()) {
+      const p = cleanPlayer({ ...m.player, id: m.from }), known = find(p.id)
+      if (known) Object.assign(known, { ...p, ready: known.ready })
+      else if (state.players.length >= MAX_PLAYERS) return send('refused', { to: m.from, why: 'La sala está llena' })
+      else if (state.phase !== 'lobby') return send('refused', { to: m.from, why: 'La carrera ya empezó' })
+      else { while (state.players.some((q) => q.team === p.team) && state.players.length < 10) p.team = (p.team + 1) % 10; state.players.push(p); emit('joined', p) }
+      publish()
+    } else if (m.t === 'patch' && isHost() && find(m.from)) {
+      const p = find(m.from); Object.assign(p, cleanPlayer({ ...p, ...m.player, id: p.id })); publish(); begin()
+    } else if (m.t === 'refused' && m.to === me.id) emit('refused', m.why)
+    else if (m.t === 'leave') { if (m.from === state.host) lastHost = -Infinity; drop(m.from); elect() }
+    else if (m.t === 'chat' && find(m.from)) say(find(m.from).name, m.text)
+    else if (m.t === 'go') { state.phase = 'race'; emit('go', m) }
+    else if (m.t === 'snap') emit('snap', m)
+    else if (m.t === 'finish') emit('finish', m)
+  })
+  function say(name, text) { const line = { name, text: cleanName(text, '').slice(0, 120) || '…' }; chat.push(line); if (chat.length > 40) chat.shift(); emit('chat', line) }
+  function elect() {
+    if (isHost() || !joined || transport.now() - lastHost < LOST) return
+    drop(state.host)
+    if (state.players[0]?.id === me.id) { state.host = me.id; publish(); emit('host') }
+    else if (transport.now() - lastHost > LOST * 2) drop(state.players[0]?.id)
+  }
+  // Cuando todos cargaron el circuito, el anfitrión fija el instante común de largada.
+  function begin() {
+    if (!isHost() || state.phase !== 'loading' || !state.players.every((p) => p.loaded)) return
+    state.phase = 'race'; publish()
+    const m = { at: transport.now() + 1200, seed: 1 + Math.floor(Math.random() * 1e6) }
+    send('go', m); emit('go', m)
+  }
+  transport.open('lobby'); transport.open(code)
+  if (!host && !resume) send('join', { player: me })
+  return {
+    code, state, chat, me: () => find(me.id) || me, isHost,
+    on: (f) => { listeners.add(f); return () => listeners.delete(f) },
+    update() {
+      const now = transport.now()
+      if (closed || now - lastBeat < BEAT) return
+      lastBeat = now
+      if (!joined) return send('join', { player: me })
+      if (isHost()) { send('state', { state }); announce(); for (const p of [...state.players]) if (p.id !== me.id && now - (seen.get(p.id) ?? (seen.set(p.id, now), now)) > LOST * (state.phase === 'loading' ? 12 : 1)) drop(p.id); begin() }
+      else { send('beat'); elect() }
+    },
+    patch(data) { if (isHost()) { Object.assign(find(me.id), cleanPlayer({ ...find(me.id), ...data, id: me.id })); publish(); begin() } else { Object.assign(me, data); const p = find(me.id); if (p) Object.assign(p, data); send('patch', { player: data }); emit('state', state) } },
+    configure(c, tracks) { if (!isHost() || state.phase !== 'lobby') return; state.config = cleanConfig({ ...state.config, ...c }, tracks); state.players.forEach((p) => { if (p.id !== me.id) p.ready = false }); publish() },
+    canStart: () => isHost() && state.phase === 'lobby' && state.players.every((p) => p.ready || p.id === state.host),
+    start() { if (!this.canStart()) return false; state.players.forEach((p) => (p.loaded = false)); state.phase = 'loading'; publish(); emit('phase', 'loading'); return true },
+    lobby() { if (!isHost()) return; state.phase = 'lobby'; state.players.forEach((p) => { p.ready = p.loaded = false }); publish(); emit('phase', 'lobby') },
+    say(text) { send('chat', { text }); say(this.me().name, text) },
+    snap(data) { send('snap', data) },
+    finish(data) { send('finish', data) },
+    leave() { if (closed) return; send('leave'); closed = true; off(); transport.leave?.(code) },
+  }
+}
+// Lista de salas abiertas, armada con los anuncios que llegan al canal común.
+export function browseRooms(transport, changed) {
+  const rooms = new Map()
+  transport.open('lobby')
+  const off = transport.on((ch, m) => { if (ch === 'lobby' && m?.t === 'room' && m.v === VERSION) { rooms.set(m.code, { ...m, at: transport.now() }); changed(list()) } })
+  const list = () => [...rooms.values()].filter((r) => transport.now() - r.at < 4000)
+  const ask = () => { transport.send('lobby', { t: 'who', v: VERSION }); changed(list()) }
+  ask()
+  return { list, ask, stop: off }
+}

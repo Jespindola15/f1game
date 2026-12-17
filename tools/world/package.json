@@ -1,0 +1,1 @@
+{"private":true,"type":"module","dependencies":{"@gltf-transform/core":"^4","@gltf-transform/extensions":"^4","@gltf-transform/functions":"^4","draco3dgltf":"^1.5.7","ktx2-encoder":"*","meshoptimizer":"*","sharp":"^0.33.5"}}

@@ -10,6 +10,8 @@
     "predev": "node tools/build-models.mjs"
   },
   "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/barlow-condensed": "^5.3.1",
     "three": "0.170.0"
   },
   "devDependencies": {

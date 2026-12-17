@@ -5,3 +5,4 @@ test-results/
 qa/captures/
 public/models/
 __pycache__/
+tools/world/node_modules
