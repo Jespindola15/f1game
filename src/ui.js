@@ -8,14 +8,15 @@ import { compounds } from './physics.js'
 import { teams } from './session.js'
 import { outlinePath } from './outline.js'
 import { THEMES } from './world/themes.js'
+import { PROFILES, FIELDS, saveOptions } from './gfx/options.js'
 export const $ = (id) => document.getElementById(id)
 export const fmt = (t) => Math.floor(t / 60) + ':' + (Math.floor((t % 60) * 1000 + 1e-6) / 1000).toFixed(3).padStart(6, '0')
 const text = (el, s) => { if (el.textContent !== s) el.textContent = s }
 const node = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 
 // ---------- Menú ----------
-const prefs = ['quality', 'assist', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'name', 'team']
-export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, onResume, onRestart, onQuit, onQuality, onAgain, onMenu }) {
+const prefs = ['assist', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'name', 'team']
+export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, onResume, onRestart, onQuit, gfx, onGraphics, onAgain, onMenu }) {
   const value = (k) => ($(k).type === 'checkbox' ? $(k).checked : $(k).value)
   teams.forEach((t, i) => $('team').add(new Option(t.name, i)))
   for (const k of prefs) { const v = localStorage.getItem('apex2.' + k); if (v != null && $(k)) $(k).type === 'checkbox' ? ($(k).checked = v === 'true') : ($(k).value = v) }
@@ -23,7 +24,7 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   const save = () => { for (const k of prefs) localStorage.setItem('apex2.' + k, value(k)); localStorage.setItem('apex2.compound', compound); hud(); pilot() }
   const hud = () => $('hud').style.setProperty('--s', $('hudsize').value / 100)
   const pilot = () => text($('pilot'), ($('name').value || 'Vos') + ', con neumático ' + compounds[compound].name.toLowerCase())
-  const initial = $('quality').selectedIndex
+  graphics(gfx, onGraphics)
   for (const [id, c] of Object.entries(compounds)) {
     const i = node('i'); i.style.setProperty('--c', c.color)
     const input = node('input', { type: 'radio', name: 'compound', value: id, checked: id === compound })
@@ -51,7 +52,7 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   $('play').onclick = () => { save(); onPlay() }
   $('startrace').onclick = () => { save(); onRace() }
   $('resume').onclick = onResume; $('restart').onclick = onRestart; $('quit').onclick = onQuit; $('again').onclick = onAgain; $('tomenu').onclick = onMenu
-  $('apply').onclick = () => { save(); if (initial !== $('quality').selectedIndex) onQuality(); else panel(null) }
+  $('apply').onclick = () => { save(); panel(null) }
   $('name').onchange = $('team').onchange = () => { save(); onPanel('identity') }
   // Navegación con mando: cruceta para moverse, A para elegir, B para volver.
   const held = {}
@@ -66,6 +67,26 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   }
   return { panel, save, pad, get open() { return open }, get compound() { return compound }, value, num: (k) => Number(value(k)),
     paused(on) { $('home').hidden = on; $('paused').hidden = !on; $('where').hidden = on; if (open) panel(open) } }
+}
+
+// ---------- Gráficos ----------
+// Casi todo se aplica en el momento. Lo que cambia la construcción del mundo pide recargar.
+function graphics(gfx, apply) {
+  const v = gfx.values, started = { ...v }, box = $('gfxfields'), picks = {}
+  for (const name in PROFILES) $('profile').add(new Option(name, name))
+  const show = () => {
+    const extra = saveOptions(gfx.profile, v); $('profile').value = gfx.profile
+    for (const [k, , list] of FIELDS) picks[k].selectedIndex = list.findIndex((o) => o[0] === v[k])
+    text($('gfxstate'), Object.keys(extra).length ? 'Perfil con cambios propios' : ''); $('reload').hidden = !FIELDS.some(([k, , , heavy]) => heavy && started[k] !== v[k])
+  }
+  for (const [k, title, list] of FIELDS) {
+    const s = node('select'); list.forEach((o, i) => s.add(new Option(o[1], i))); picks[k] = s
+    s.onchange = () => { v[k] = list[s.selectedIndex][0]; show(); apply(v) }
+    box.append(node('label', {}, title, s))
+  }
+  $('profile').onchange = () => { gfx.profile = $('profile').value; Object.assign(v, PROFILES[gfx.profile]); show(); apply(v) }
+  $('reload').onclick = () => location.reload()
+  show()
 }
 
 // ---------- Información en pista ----------

@@ -1,15 +1,18 @@
 import * as T from 'three'
 import {teams} from './session.js'
 import {CAMBER} from './car.js'
+import {MOVER} from './gfx/layers.js'
+import {reflective} from './gfx/probe.js'
 const MAX=19,WHEELS=['fl','fr','rl','rr']
 // Rivales instanciados: carrocería y ruedas derivadas del mismo auto, con la librea
 // resuelta en el shader a partir de dos colores por instancia.
-export async function createRivals(scene,assets,quality){
+export async function createRivals(scene,assets,quality,level=2){
  const [body,...wheels]=await Promise.all(['rival_body',...WHEELS.map(w=>'rival_wheel_'+w)].map(assets.model))
  if(!body||wheels.some(w=>!w))return null
  const c1=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3),c2=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3)
  const paint=body.material.clone();paint.roughness=.95;paint.envMapIntensity=1
  paint.onBeforeCompile=s=>{
+  if(level>1)reflective(s)
   s.vertexShader='attribute float _paint; attribute vec3 tintA,tintB; attribute vec4 harm; varying vec4 vHarm; varying float vPaint; varying vec3 vA,vB,vAt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPaint=_paint;vA=tintA;vB=tintB;vAt=position;vHarm=harm;float nz=smoothstep(-2.0,-2.8,position.z)*(position.x<0.?harm.x:harm.y);transformed.y-=nz*(.08+.3*abs(position.x));transformed.z+=nz*.28*abs(position.x);')
   s.fragmentShader='varying float vPaint; varying vec4 vHarm; varying vec3 vA,vB,vAt; float hh(vec3 p){return fract(sin(dot(floor(p),vec3(12.9,78.2,37.7)))*43758.5);}\n'+s.fragmentShader
    .replace('#include <map_fragment>',`#include <map_fragment>
@@ -20,10 +23,10 @@ export async function createRivals(scene,assets,quality){
     stripe=max(stripe,smoothstep(.0,.01,.06-abs(vAt.x))*step(vAt.z,-.9));
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vA,vB,clamp(stripe,0.,1.)),step(.5,vPaint));
     float sc=max(vHarm.w*smoothstep(.2,.5,abs(vAt.x)),max(vHarm.x,vHarm.y)*smoothstep(-1.2,-2.4,vAt.z));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035),step(1.02-sc*.6,hh(vec3(vAt.x*26.,vAt.y*60.,vAt.z*7.))*.6+hh(vAt*11.)*.4)*step(.03,sc));`)
-   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vPaint>.5)roughnessFactor=.27;')
-   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nif(vPaint>.5)metalnessFactor=.3;')
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vPaint>.5)roughnessFactor=.2;')
+   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nif(vPaint>.5)metalnessFactor=.1;')
  }
- const make=(g,m,n,shadow)=>{const o=new T.InstancedMesh(g,m,n);o.count=0;o.frustumCulled=false;o.castShadow=shadow&&quality>0;o.receiveShadow=true;o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);return o}
+ const make=(g,m,n,shadow)=>{const o=new T.InstancedMesh(g,m,n);o.count=0;o.frustumCulled=false;o.castShadow=shadow;o.layers.set(MOVER);o.receiveShadow=true;o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);return o}
  const shells=body.lods.map((g,l)=>{const h=g.clone();const a=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3),b=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3);h.setAttribute('tintA',a);h.setAttribute('tintB',b);const harm=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);h.setAttribute('harm',harm);const m=make(h,paint,MAX,l===0);m.userData={a,b,harm};return m})
  const rims=wheels.map(w=>w.lods.slice(0,2).map((g,l)=>make(g,w.material,MAX,l===0)))
  // Rueda a alta velocidad: perfil de revolución sin letras ni radios que parpadeen.

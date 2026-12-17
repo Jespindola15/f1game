@@ -1,8 +1,9 @@
 import * as T from 'three'
 import {THEMES} from './themes.js'
 import {makeGround} from './surfaces.js'
+import {turf,loose} from '../gfx/ground.js'
 // Alturas continuas alrededor del trazado: cerca siguen la pista, lejos forman lomas.
-export function terrain(scene,road,venue,material){
+export function terrain(scene,road,venue,material,detail=2){
  const pts=road.pts,step=26,margin=1150,xs=pts.map(p=>p.x),zs=pts.map(p=>p.z),x0=Math.min(...xs)-margin,z0=Math.min(...zs)-margin
  const nx=Math.ceil((Math.max(...xs)+margin-x0)/step)+1,nz=Math.ceil((Math.max(...zs)+margin-z0)/step)+1,h=new Float32Array(nx*nz),near=new Float32Array(nx*nz),few=pts.filter((_,i)=>i%7===0)
  const theme=THEMES[venue.id],hills=theme.hills,street=venue.verge==='street',ys=pts.map(p=>p.y),lowest=Math.min(...ys),sink=street?.75:1.75,level=lowest-sink-1,waters=theme.water||[],wet=new Uint8Array(nx*nz)
@@ -26,7 +27,7 @@ export function terrain(scene,road,venue,material){
   const t=.82+.12*Math.sin(x*.013)*Math.cos(z*.017)+.06*Math.sin(x*.05+z*.04);{const n=theme.night?Math.max(theme.dusk?.4:.16,1-near[k]/210):1,c=({green:venue.id==='silverstone'?[.9,.89,.66]:[.76,.87,.67],dry:[1.02,.88,.5],desert:[1,1,1],dune:near[k]>60&&Math.sin(x*.03)*Math.cos(z*.026)>.1?[1.1,1.06,.95]:[.78,.86,.55],city:near[k]>170?[.62,.74,.5]:[.8,.81,.78]})[theme.biome];col.set([t*c[0]*n,t*c[1]*n,t*c[2]*n],k*3)}
   if(i&&j)idx.push(k-nx-1,k-1,k-nx,k-nx,k-1,k)}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setAttribute('color',new T.BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals()
- const m=new T.MeshStandardMaterial({map:soil.map,vertexColors:true,roughness:.98}),mesh=new T.Mesh(g,m);mesh.receiveShadow=true;mesh.name='terrain';scene.add(mesh)
+ const m=new T.MeshStandardMaterial({map:soil.map,vertexColors:true,roughness:.98});(/desert|dune|city/.test(theme.biome)?loose(m,detail):turf(m,{level:detail,key:'t'}));const mesh=new T.Mesh(g,m);mesh.receiveShadow=true;mesh.name='terrain';scene.add(mesh)
  // Llanura lejana: tapa el hueco entre el relieve y las montañas del horizonte.
  const far=new T.Mesh(new T.RingGeometry(900,3600,64,1).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:new T.Color(theme.far).multiplyScalar(theme.night?(theme.dusk?.3:.1):1)}));far.position.set((x0+x0+nx*step)/2,lowest-9-(waters.length?6:0),(z0+z0+nz*step)/2);scene.add(far)
  let ripple=null

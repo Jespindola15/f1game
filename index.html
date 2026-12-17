@@ -93,7 +93,9 @@
 
       <section id="settings" class="sheet" hidden>
         <h2>Ajustes</h2>
-        <label>Gráficos<select id="quality"><option>Rendimiento</option><option selected>Equilibrado</option><option>Calidad</option></select></label>
+        <label>Perfil gráfico<select id="profile"></select></label>
+        <details id="gfx"><summary>Gráficos avanzados <span id="gfxstate"></span></summary><div id="gfxfields"></div></details>
+        <button id="reload" type="button" hidden>Recargar para aplicar todos los cambios</button>
         <label>Asistencias de manejo<input id="assist" type="checkbox" checked /></label>
         <label>Auto fantasma<input id="ghost" type="checkbox" checked /></label>
         <label>Sensibilidad<input id="sensitivity" type="range" min="50" max="140" value="100" /></label>

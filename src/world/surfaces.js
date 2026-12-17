@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {canvas,random} from '../art.js'
+import {bump} from '../gfx/ground.js'
 // Suelos generados: se suman a las texturas de asfalto y césped ya incluidas en el juego.
 export function makeGround(kind){
  const rnd=random(kind.length*71),[r,g,b,grain,size]={sand:[203,176,132,26,9],gravel:[181,166,139,74,2.4],plaza:[139,141,141,15,6],water:[128,128,255,0,30]}[kind]
@@ -12,5 +13,5 @@ export function makeGround(kind){
     const i=(y*512+x)*4;d[i]=r+n;d[i+1]=g+n;d[i+2]=b+n*.95;d[i+3]=255}}
   c.putImageData(im,0,0)})
  m.wrapS=m.wrapT=T.RepeatWrapping;if(kind==='water')m.colorSpace=T.NoColorSpace
- return {map:m,size}
+ return {map:m,size,normal:()=>kind==='water'?m:bump(m,{gravel:2.6,sand:3,plaza:2}[kind])}
 }
