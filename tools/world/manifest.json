@@ -2130,8 +2130,8 @@
   "src": "new/prep_amr23.glb",
   "steps": [
    1,
-   0.28,
-   0.07
+   0.16,
+   0.05
   ],
   "atlas": 4096,
   "alpha": true,
@@ -2156,8 +2156,8 @@
   "src": "new/prep_theo.glb",
   "steps": [
    1,
-   0.28,
-   0.07
+   0.16,
+   0.05
   ],
   "atlas": 2048,
   "err": 0.008
