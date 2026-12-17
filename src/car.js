@@ -164,11 +164,11 @@ export function createCar(scene,{rb,parts}){
    o.geometry.setIndex(sets[0])}
  }
  // ---------- Carrocería elegida ----------
- let dashboard=null,alt=null,want='rb22',inside=true
+ let dashboard=null,alt=null,arms=null,want='rb22',inside=true
  const shown=()=>alt&&alt.name===want&&!inside?alt:null
  const helmet=mesh(chassis,helmetGeometry(),helmetMaterial(),0,.775,-.25);helmet.visible=false
  for(const k of ['tintA','tintB'])helmet.geometry.setAttribute(k,new T.BufferAttribute(new Float32Array(helmet.geometry.attributes.position.count*3),3))
- function arrange(){const a=shown();rb.visible=!a;if(alt)alt.group.visible=!!a;helmet.visible=!inside;if(dashboard)dashboard.visible=!a}
+ function arrange(){const a=shown();rb.visible=!a;if(alt)alt.group.visible=!!a;helmet.visible=!inside;if(dashboard)dashboard.visible=!a;arms?.show(!a)}
  // Al mirar desde adentro se usa siempre el habitáculo del RB22, pintado con los colores del equipo.
  function view(inner){if(inner===inside)return;inside=inner;arrange()}
  async function dress(team,choice,assets){
@@ -216,7 +216,7 @@ export function createCar(scene,{rb,parts}){
     if(now[k]&&native)shed.push(detach(key))
     gone[k]=now[k];if(key in loose){for(const o of loose[key])o.visible=!now[k];if(alt)for(const o of alt.loose[key])o.visible=!now[k]}else if(axle[+k[1]].tilt)axle[+k[1]].tilt.visible=!now[k]}
   }
-  dashboard.rotation.z=-Math.atan(c.steer*7)*1.4
+  dashboard.rotation.z=-Math.atan(c.steer*7)*1.05;arms?.update()
   chassis.rotation.x=-c.ax*.00076;chassis.rotation.z=c.ay*.0007
   chassis.position.y=-Math.min(.02,c.u*c.u*.000003)-(gone.w0+gone.w1+gone.w2+gone.w3?.06:0);if(native&&(gone.w0||gone.w1||gone.w2||gone.w3)){chassis.rotation.z+=((gone.w0+gone.w2)-(gone.w1+gone.w3))*.035;chassis.rotation.x+=((gone.w2+gone.w3)-(gone.w0+gone.w1))*.016}
   for(let i=0;i<4;i++){
@@ -236,5 +236,5 @@ export function createCar(scene,{rb,parts}){
   ctx.fillStyle='white';ctx.font='bold 146px Arial';ctx.fillText(c.gear,14,155);ctx.font='bold 84px Arial';ctx.fillText(km,130,112)
   ctx.fillStyle='#60ffdf';ctx.font='bold 32px Arial';ctx.fillText(rpm*100+' RPM',134,167);screen.needsUpdate=true
  }
- return {root,axle,dashboard,animate,setCompound,shed,dress,view,get body(){return shown()?.name||'rb22'}}
+ return {root,axle,dashboard,crew(make){return make({chassis,wheel:dashboard,kit}).then(a=>{arms=a;a.update();arrange();return a})},animate,setCompound,shed,dress,view,get body(){return shown()?.name||'rb22'}}
 }

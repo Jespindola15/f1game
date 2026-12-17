@@ -56,7 +56,7 @@ def save(path,prims):
   J['meshes'].append({'name':name,'primitives':[{'attributes':{'POSITION':acc(P.astype(np.float32),'VEC3',5126),'NORMAL':acc(N.astype(np.float32),'VEC3',5126),'TEXCOORD_0':acc(U.astype(np.float32),'VEC2',5126)},'indices':acc(I.astype(np.uint32).ravel(),'SCALAR',5125),'material':len(J['materials'])-1}]});J['nodes'].append({'name':name,'mesh':k});J['scenes'][0]['nodes'].append(k)
  J['buffers']=[{'byteLength':len(blob)}];t=json.dumps(J).encode();t+=b' '*(-len(t)%4);blob+=b'\0'*(-len(blob)%4)
  open(path,'wb').write(struct.pack('<III',0x46546C67,2,28+len(t)+len(blob))+struct.pack('<II',len(t),0x4E4F534A)+t+struct.pack('<II',len(blob),0x4E4942)+blob)
-for arg in sys.argv[2:]:
+for arg in sys.argv[2:] if __name__=='__main__' else []:
  name,path=arg.split('=');o=CARS[name];j,prims,img=load(path);off=0;Ps,Ns,Us,Is,Ms=[],[],[],[],[]
  names=[m['name'] for m in j['materials']]
  for P,N,U,I,m in prims:Ps.append(P);Ns.append(N);Us.append(U);Is.append(I+off);Ms.append(np.full(len(I),names.index(m['name'])));off+=len(P)

@@ -40,6 +40,7 @@ Con Node 22: `npm ci` y `npm run dev`. Para producción, `npm run build` y `npx 
 | `src/debris.js` | Alerones, ruedas y esquirlas que se desprenden y siguen su propia física |
 | `src/calendar.js` | Trazado, ancho, muros, escapes y desnivel de cada circuito |
 | `src/pit.js`, `src/pitstop.js` | Calle de boxes de cada circuito y detención: límite, puesto por equipo, cambio, alerón, penalización y salida segura |
+| `src/driver.js` | Brazos del piloto: guantes en el volante y mangas con los colores del equipo |
 | `src/gfx/guide.js` | Trazada en pista: verde, amarillo y rojo según tu velocidad; azul hacia tu box cuando lo pedís |
 | `src/teams.js`, `src/bodies.js`, `src/livery.js` | Escuderías, carrocerías y pintura de cada una |
 | `src/rules.js` | Comisarios: banderas, auto de seguridad real y virtual, límites de pista, penalizaciones y compuestos obligatorios |

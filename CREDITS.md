@@ -223,12 +223,13 @@ Los 21 avatares y las 12 animaciones (aplaudir, festejar, saludar, conversar, tr
 
 `rival_body` y `rival_wheel_*` se derivan del RB22 que ya estaba en `assets/rb22.glb`, sin calcomanías y con colores ficticios. Las ruedas del jugador ahora son las originales de ese mismo archivo.
 
-Carrocerías alternativas. Se les cambió la escala y la posición para usar las ruedas, la suspensión y los daños del juego; la pintura, los números y los nombres de equipo son ficticios y se dibujan por código. La excepción es British Verde, que usa la pintura original del AMR23. Las marcas que aparecen en esa pintura son de sus dueños y la licencia del modelo no las cubre.
+Carrocerías alternativas y piloto. A las manos se les cerraron los dedos sobre el volante, se redondeó la malla y se cambiaron los colores. Se les cambió la escala y la posición para usar las ruedas, la suspensión y los daños del juego; la pintura, los números y los nombres de equipo son ficticios y se dibujan por código. La excepción es British Verde, que usa la pintura original del AMR23. Las marcas que aparecen en esa pintura son de sus dueños y la licencia del modelo no las cubre.
 
 | Modelo | Original | Autor | Licencia | Triángulos |
 |---|---|---|---|---|
 | car_theo | [Gulf Mclaren F1 2022 Car](https://sketchfab.com/3d-models/dabbf81921e94065bfadbb5fd1b2ee5b) | chwashere123, sobre el modelo de TheoDevF1 | CC BY 4.0 | 1050630 → 130000 |
 | car_amr23 | [Aston Martin F1 AMR23 2023](https://sketchfab.com/3d-models/f6ba825a43b146a9b669934a4e1fd529) | Redgrund | CC BY 4.0 | 644736 → 130000 |
+| manos del piloto | [Gloves for fps game](https://sketchfab.com/3d-models/3b321da343714e9597e3e86af8a0a7a6) | bobeer | CC BY 4.0 | 4354 → 17416 |
 
 ## Texturas de suelo
 
