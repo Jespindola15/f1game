@@ -1,5 +1,5 @@
 import { vehicle, step, copy, timer, dt } from './physics.js'
-import { collide, wake, freshDamage } from './collision.js'
+import { collide, blow, wake, freshDamage } from './collision.js'
 import { racingLine, driver } from './ai.js'
 import { compounds } from './physics.js'
 import { createWeather, DRY, bestFor } from './weather.js'
@@ -62,7 +62,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
   })
   const player = entries.find((e) => e.player)
   player.next = fit('hard') === 'hard' && player.car.compound === 'hard' ? 'medium' : fit('hard')
-  const S = { mode, laps, entries, player, line, phase: race ? 'grid' : 'run', t: carry?.t || 0, lights: 0, order: [...entries], events: [], best: 0, road, sky, full, must, scale, random }
+  const S = { mode, laps, entries, player, line, phase: race ? 'grid' : 'run', t: carry?.t || 0, lights: 0, order: [...entries], events: [], best: 0, road, sky, full, must, scale, random, sent: new Map(), blows: [] }
   const R = (S.race = createSteward(S, { road, on: race && rules, neutral: safety, authority: simulateAI, must, random }))
   const marks = []
   let tuneIn = 8, shift = 0
@@ -217,9 +217,14 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
         for (let j = i + 1; j < entries.length; j++) {
           const A = entries[i], B = entries[j]
           if (A.retired || B.retired || A.car.jack > 0 || B.car.jack > 0) continue
-          const hit = collide(A.car, B.car, road)
+          const hit = collide(A.car, B.car, road, S.t, A.remote || B.remote ? (c, k) => {
+            const to = c === A.car ? A : B, by = to === A ? B : A, key = by.id + '>' + to.id, m = S.sent.get(key)
+            if (m) { m.q += k.q; m.w += k.w; if (k.dv > m.dv) Object.assign(m, { z: k.z, x: k.x, dv: k.dv }) } else S.sent.set(key, { by: by.id, to: to.id, ...k })
+          } : null)
           if (hit > 2.5) { if (A.player || B.player) S.events.push({ type: 'contact', with: A.player ? B.name : A.name, v: hit }); if (race) { R.contact(A, B, hit); if (hit > 9) R.incident(A, hit > 14) } }
         }
+    // Golpes que avisaron los demás jugadores.
+    for (const { e, o, k } of S.blows.splice(0)) if (!e.remote && !e.retired && !(e.car.jack > 0) && blow(e.car, o.car, k, S.t) > 2.5 && e.player) S.events.push({ type: 'contact', with: o.name, v: k.dv })
     if (race) for (const e of entries) if (!e.remote && !e.retired && e.car.hit > 9) { if (S.t > (e.crashed ?? -20) + 12) { e.crashed = S.t; R.incident(e, e.car.hit > 15) } }
     for (const e of entries) {
       const lap = e.clock.lap

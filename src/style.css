@@ -23,72 +23,119 @@ button, input, select { font: inherit; color: inherit }
 .load path + path { stroke: var(--ink); transition: stroke-dashoffset .35s }
 .load progress { position: absolute; opacity: 0 }
 
-/* Menú */
-#menu { display: flex; align-items: stretch; pointer-events: none }
+/* Menú: franja de asfalto con la navegación y una hoja blanca para cada tema. */
+#menu { --rail: 290px; --w: clamp(470px, 37vw, 600px); display: flex; align-items: stretch; pointer-events: none }
 #menu > * { pointer-events: auto }
-#rail { position: relative; display: flex; flex-direction: column; width: 300px; padding: 40px 46px 32px 40px; background: var(--paper) }
+#rail { position: relative; z-index: 1; flex: none; display: flex; flex-direction: column; width: var(--rail); padding: 34px 16px 0 0; background: #151c24; color: #fff; overflow: hidden auto; scrollbar-width: none }
 /* El piano del circuito cierra el panel: sus colores cambian con la pista. */
 #rail::after { content: ''; position: absolute; inset: 0 0 0 auto; width: 16px; background: repeating-linear-gradient(180deg, var(--k1) 0 64px, var(--k2) 64px 128px, var(--k3) 128px 192px, var(--k2) 192px 256px) }
-#home, #paused { display: grid; margin-top: 44px }
-#rail button { padding: 9px 0; border: 0; background: none; text-align: left; font: 600 30px/1.15 var(--num); cursor: pointer; color: var(--tar) }
-#rail button:hover, #rail button[aria-expanded='true'] { color: var(--ink); box-shadow: inset 0 -3px var(--k1) }
-#rail .go { color: var(--ink); font-size: 44px; font-weight: 700; margin-bottom: 12px }
-#pilot { margin-top: auto; color: var(--tar); font-size: 15px }
-.sheet { width: 460px; padding: 46px 40px; background: #fffffff5; overflow: auto; border-right: 1px solid var(--line) }
-h2 { font: 700 46px/1 var(--num); margin-bottom: 14px }
-h3 { font: 600 22px/1.2 var(--num); margin: 24px 0 6px }
+#rail .logo { padding-left: 30px; font-size: 60px }
+#home, #paused { display: grid; margin-top: 26px }
+#rail button[data-panel], #paused button { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; padding: 0 18px 0 30px; border: 0; background: none; text-align: left; font: 600 27px/1 var(--num); color: #c4ced7; cursor: pointer }
+#rail button small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 15px/1.3 var(--text); color: #8e9caa }
+#rail button[data-panel]:hover, #paused button:hover { color: #fff; background: #222c37 }
+/* La sección abierta cruza el piano y se une a su hoja. */
+#rail button[aria-expanded='true'] { position: relative; z-index: 1; margin-right: -16px; padding-right: 34px; background: #fff !important; color: var(--ink) !important }
+#rail button[aria-expanded='true'] small { color: var(--tar) }
+#rail button:disabled { opacity: .45; cursor: default }
+#rail .go { min-height: 66px; margin: 0 18px 14px 30px; padding: 0 18px; border: 0; border-radius: 3px; background: var(--flag); color: var(--ink); text-align: left; font: 700 33px/1 var(--num); cursor: pointer }
+#rail .go:hover { background: #ffe163; color: var(--ink) }
+#rail :focus-visible { outline-offset: -3px }
+#card { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 12px; margin-top: auto; padding: 14px 18px 18px 30px; border: 0; border-top: 5px solid var(--c); background: #1f2933; color: #fff; text-align: left; cursor: pointer }
+#card:hover { background: #283440 } #card:disabled { opacity: 1; cursor: default }
+#card img { grid-column: 1 / -1; display: block; width: calc(100% + 12px); height: auto; margin: 0 -6px 10px; filter: drop-shadow(0 0 1px #fff6) }
+#cardnum { font: italic 700 44px/1 var(--num) }
+#card span { min-width: 0; display: grid } #pilot { font: 600 22px/1.15 var(--num); overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #rail #cardteam { color: #b4c0cb }
+
+.sheet { width: var(--w); padding: 38px 34px 0; background: #fff; overflow: auto; scrollbar-width: thin; scrollbar-color: #b9c3cb transparent }
+.sheet::after { content: ''; display: block; height: 34px } .sheet:has(> .foot)::after, .sheet:has(> div:not([hidden]) > .foot)::after { display: none }
+@keyframes enter { from { opacity: 0; transform: translateX(-28px) } }
+#menu .sheet { animation: enter .22s cubic-bezier(.2, .7, .2, 1) }
+h2 { font: 700 50px/1 var(--num); margin-bottom: 14px }
+h3 { font: 600 24px/1.2 var(--num); margin: 28px 0 8px }
 .sheet > p, .sheet div > p { color: var(--tar); margin-bottom: 16px; max-width: 46ch }
-.sheet label { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 52px; border-bottom: 1px solid var(--line) }
-.sheet input:not([type='checkbox'], [type='range']), .sheet select { width: 190px; height: 38px; padding: 0 10px; border: 1px solid #aab4bc; border-radius: 3px; background: #fff; font-weight: 600 }
-input[type='checkbox'] { width: 24px; height: 24px; accent-color: var(--ink) }
-input[type='range'] { width: 190px; accent-color: var(--ink) }
-.sheet button { height: 46px; padding: 0 20px; border: 1px solid var(--ink); border-radius: 3px; background: none; font: 600 21px/1 var(--num); cursor: pointer }
+.sheet label { display: flex; align-items: center; justify-content: space-between; gap: 18px; min-height: 54px; border-bottom: 1px solid var(--line) }
+.sheet label.stack { flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 7px; min-height: 0; padding: 10px 0 12px; border: 0 }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px }
+.hint { color: var(--tar); font-size: 15px; font-weight: 500; line-height: 1.4 } .sheet label .hint { min-height: 21px }
+.sheet input:not([type='checkbox'], [type='range'], [type='radio']), .sheet select { width: 190px; height: 44px; padding: 0 12px; border: 1px solid #aab4bc; border-radius: 3px; background: #fff; font-weight: 600 }
+.sheet .stack > input, .sheet .stack > select { width: 100% !important }
+.sheet .native { position: absolute; width: 1px !important; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none }
+.sheet button { height: 46px; padding: 0 20px; border: 1px solid #8b98a3; border-radius: 3px; background: none; font: 600 21px/1 var(--num); cursor: pointer }
 .sheet button:hover { background: #e7ebee }
-.sheet .go { background: var(--ink); color: #fff; margin-top: 20px }
-.sheet .go:hover { background: #2d3844 }
+.sheet .go { height: 54px; border: 0; background: var(--flag); font-size: 25px; font-weight: 700 }
+.sheet .go:hover { background: #ffe163 }
 .sheet button:disabled { opacity: .4; cursor: default }
+/* La acción principal queda siempre a la vista al pie de la hoja. */
+.foot { position: sticky; bottom: 0; z-index: 2; display: flex; gap: 10px; margin: 22px -34px 0; padding: 14px 34px 20px; background: #fff; box-shadow: 0 -1px var(--line) } .foot .go { flex: 1 } .foot button:not(.go) { height: 54px }
+
+/* Botones en fila, en lugar de listas desplegables */
+.seg { display: flex; border-radius: 3px; background: #e6ebee; padding: 3px }
+.sheet .seg button { flex: 1 1 auto; height: 38px; padding: 0 8px; border: 0; color: #3b4651; font-size: 19px; white-space: nowrap }
+.sheet .seg button:hover { background: #d5dce1 } .sheet .seg button[aria-pressed='true'] { background: var(--ink); color: #fff }
+.step { display: grid; grid-template-columns: 46px 1fr 46px; height: 46px }
+.sheet .step input { order: 1; width: 100% !important; height: 46px !important; border-inline: 0 !important; border-radius: 0 !important; border-color: #c3ccd3 !important; text-align: center; font: 700 26px/1 var(--num) !important; appearance: textfield } .step input::-webkit-inner-spin-button { display: none }
+.sheet .step button { padding: 0; border-color: #c3ccd3; background: #e6ebee; font-size: 28px } .step button:last-child { order: 2 } .sheet .step button:hover { background: #d5dce1 }
+input[type='checkbox'] { position: relative; flex: none; appearance: none; width: 52px; height: 28px; margin: 0; border-radius: 14px; background: #a3afb9; cursor: pointer; transition: background .15s }
+input[type='checkbox']::before { content: ''; position: absolute; left: 3px; top: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: translate .15s }
+input[type='checkbox']:checked { background: #0e8f4f } input[type='checkbox']:checked::before { translate: 24px 0 } input[type='checkbox']:disabled { opacity: .5; cursor: default }
+input[type='range'] { flex: none; appearance: none; width: clamp(120px, 11vw, 190px); height: 24px; margin: 0 0 0 auto; background: linear-gradient(90deg, var(--ink) var(--v, 50%), #d3dae0 0) center / 100% 6px no-repeat; cursor: pointer }
+input[type='range']::-webkit-slider-thumb { appearance: none; width: 14px; height: 24px; border-radius: 3px; background: var(--ink) } input[type='range']::-moz-range-thumb { width: 14px; height: 24px; border: 0; border-radius: 3px; background: var(--ink) }
+output { flex: none; width: 56px; white-space: nowrap; text-align: right; font: 600 20px/1 var(--num) }
+
 table { width: 100%; border-collapse: collapse }
 th { text-align: left; font-weight: 500; color: var(--tar) }
 td, th { padding: 9px 8px 9px 0; border-bottom: 1px solid var(--line) }
+th[scope='rowgroup'] { padding-top: 24px; font: 600 24px/1.2 var(--num); color: var(--ink) }
 kbd { display: inline-block; min-width: 28px; padding: 1px 7px; border: 1px solid #9aa5ae; border-bottom-width: 3px; border-radius: 4px; text-align: center; font: 600 15px var(--text) }
-fieldset { display: flex; gap: 10px; border: 0; padding: 18px 0 8px; margin: 0 }
-legend { padding: 0 }
-fieldset label { flex: 1; flex-direction: column; justify-content: center; gap: 4px; padding: 14px 0; border: 1px solid var(--line); border-radius: 3px; cursor: pointer; position: relative }
-fieldset label:has(:checked) { border: 2px solid var(--ink) }
+#keys { --w: clamp(520px, 44vw, 720px) } #keys td:nth-child(2) { white-space: nowrap }
+
+/* Garaje */
+#grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px }
+.sheet #grid button { position: relative; height: auto; padding: 14px 8px 9px; border: 0; border-left: 5px solid var(--c); background: #eef1f3; text-align: left; min-width: 0 }
+#grid img { display: block; width: 100%; height: auto } #grid span { display: block; margin-top: 8px; font: 600 17px/1.1 var(--num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.sheet #grid button:hover { background: #dfe5e9 } .sheet #grid button[aria-pressed='true'] { background: #fff; box-shadow: 0 0 0 3px var(--ink) }
+fieldset { display: flex; gap: 8px; border: 0; padding: 0 0 8px; margin: 0 } legend { padding: 26px 0 8px; font: 600 24px/1.2 var(--num) }
+.sheet fieldset label { flex: 1; justify-content: center; gap: 12px; padding: 10px 0; border: 0; border-radius: 3px; background: #eef1f3; font: 600 20px/1 var(--num); cursor: pointer; position: relative }
+fieldset label:hover { background: #dfe5e9 } .sheet fieldset label:has(:checked) { background: #fff; box-shadow: 0 0 0 3px var(--ink) } fieldset label:has(:focus-visible) { outline: 3px solid var(--flag); outline-offset: 3px }
 fieldset input { position: absolute; opacity: 0 }
-fieldset i { width: 48px; height: 48px; border-radius: 50%; background: radial-gradient(circle, #c3cad0 0 24%, #20262c 25% 47%, var(--c) 48% 58%, #20262c 59%) }
+fieldset i { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #c3cad0 0 24%, #20262c 25% 47%, var(--c) 48% 58%, #20262c 59%) }
 
 /* Circuitos */
-#where { flex: 1; align-self: flex-end; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 0 40px 32px; min-width: 0; flex-wrap: wrap }
-h1 { font: 700 clamp(48px, 6.2vw, 104px)/.86 var(--num); color: #fff; text-shadow: 0 2px 18px #0c16205e }
-#trackinfo { color: #fff; font-weight: 600; text-shadow: 0 1px 6px #0c1620a8; margin-top: 8px }
-#switch { height: 48px; padding: 0 22px; border: 0; border-radius: 3px; background: #121820d0; color: #fff; font: 600 22px/1 var(--num); cursor: pointer }
-#switch:hover { background: #121820 }
+#where { flex: 1; align-self: flex-end; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 90px 40px 34px; min-width: 0; flex-wrap: wrap; color: #fff; background: linear-gradient(#0c162000, #0c1620a6) }
+h1 { font: 700 clamp(52px, 6.6vw, 116px)/.84 var(--num) }
+#trackinfo { font-weight: 600; margin-top: 12px }
+#ficha { display: grid; grid-template-columns: 150px auto; align-items: center; gap: 4px 22px } #plano { grid-row: span 2; width: 150px } #plano path { fill: none; stroke: #fff; stroke-width: 9; stroke-linejoin: round }
+#ficha p { font-size: 15px; line-height: 1.2 } #trackbest { display: block; font: 700 32px/1.1 var(--num) }
+#switch { height: 40px; padding: 0 16px; border: 0; border-radius: 3px; background: #fff; color: var(--ink); font: 600 20px/1 var(--num); cursor: pointer } #switch:hover { background: var(--flag) }
 #menu:has(.sheet:not([hidden])) #where { display: none }
-#tracks { width: min(820px, calc(100vw - 300px)) }
-#venues { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 4px 14px; margin-top: 20px }
-.sheet #venues button { height: auto; padding: 10px 8px 9px; border: 0; border-bottom: 3px solid transparent; color: var(--ink); text-align: left; min-width: 0 }
-#venues svg { display: block; width: 100%; height: 74px; margin-bottom: 7px }
+#tracks { --w: min(920px, calc(100vw - var(--rail))) }
+#venues { display: grid; grid-template-columns: repeat(auto-fill, minmax(188px, 1fr)); gap: 8px; margin-top: 20px }
+.sheet #venues button { display: grid; grid-template-columns: 1fr auto; gap: 3px 6px; height: auto; padding: 12px 12px 10px; border: 0; background: #eef1f3; color: var(--ink); text-align: left; min-width: 0 }
+#venues svg { grid-column: 1 / -1; display: block; width: 100%; height: 78px; margin-bottom: 6px }
 #venues path { fill: none; stroke: currentColor; stroke-width: 8; stroke-linejoin: round }
-#venues span { display: flex; align-items: center; gap: 8px; font: 600 19px/1.15 var(--num) }
-#venues img { flex: none; outline: 1px solid #0002 }
-#venues small { display: block; margin-top: 3px; color: var(--tar); font: 500 14px/1.2 var(--text) }
-.sheet #venues button:hover { background: #e7ebee }
-.sheet #venues button[aria-pressed='true'] { border-bottom-color: var(--k1); background: #e7ebee }
+#venues span { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font: 600 20px/1.15 var(--num) }
+#venues img, .rounds img { flex: none; outline: 1px solid #0002 }
+#venues small { color: var(--tar); font: 500 14px/1.2 var(--text) } #venues .mark { color: var(--ink); font-weight: 600 }
+.sheet #venues button:hover { background: #dfe5e9 }
+.sheet #venues button[aria-pressed='true'] { background: var(--ink); color: #fff } .sheet #venues button[aria-pressed='true'] small { color: #c4ced7 }
 
 /* Salas */
-#joinform, #chat form { display: flex; gap: 8px; margin-top: 12px }
-#joinform input, #chat input { flex: 1; width: auto !important; height: 46px !important }
+#joinform, #chat form { display: flex; gap: 8px; margin-top: 14px }
+#createroom { width: 100%; margin-top: 4px }
+#joinform input, #chat input { flex: 1; min-width: 0; width: auto !important; height: 46px !important }
 #roomcode { text-transform: uppercase; font: 600 24px var(--num) !important }
-#roomlist li, #players li { display: flex; align-items: center; gap: 12px; min-height: 50px; border-bottom: 1px solid var(--line) }
-#roomlist li > span, #players li > span { flex: 1 }
-#players i { width: 8px; height: 28px; background: var(--c) }
-#players small { color: var(--tar); font-size: 15px }
+#roomlist, #players { display: grid; gap: 6px }
+#roomlist li, #players li { display: flex; align-items: center; gap: 14px; min-height: 62px; padding: 6px 12px 6px 0; background: #eef1f3 } #roomlist li { padding-left: 16px } #roomlist .empty { color: var(--tar) }
+#roomlist li > span, #players li > span { flex: 1; min-width: 0 } #roomlist b, #players b { display: block; font: 600 21px/1.15 var(--num) }
+#players i { align-self: stretch; width: 6px; margin: -6px 0; background: var(--c) } #players img { width: 150px; height: auto }
+#players small, #roomlist small { color: var(--tar); font-size: 15px; line-height: 1.2 }
 #players .ok { color: #0b7d45; font-weight: 600 }
-.sheet .code { height: 40px; margin-left: 8px; font: 700 28px/1 var(--num); letter-spacing: .08em; background: var(--flag); border: 0; color: var(--ink) }
+.invite { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: none !important }
+.sheet .code { height: 46px; font: 700 30px/1 var(--num); letter-spacing: .08em; background: var(--flag); border: 0; color: var(--ink) }
 #roomerror { color: #b3141c; font-weight: 600; min-height: 24px; margin-top: 10px }
-#chat ol { height: 92px; overflow: auto; margin-top: 16px; font-size: 15px }
-#lobby > button { margin-right: 10px }
+#chat ol { height: 92px; overflow: auto; margin-top: 16px; padding: 8px 12px; background: #eef1f3; font-size: 15px }
+#goseason { width: 100% }
 
 /* Información en pista */
 #hud { pointer-events: none; color: #fff; --s: 1 }
@@ -141,14 +188,23 @@ h1 { font: 700 clamp(48px, 6.2vw, 104px)/.86 var(--num); color: #fff; text-shado
 #debug { top: 320px; right: 20px; margin: 0; padding: 12px 16px; font: 13px/1.45 Consolas, monospace }
 
 #results { display: grid; place-items: center; background: #0c162066 }
-#results .sheet { width: min(640px, 94vw); max-height: 92vh; border-radius: 3px; border-top: 14px solid; border-image: repeating-linear-gradient(90deg, var(--k1) 0 50px, var(--k2) 50px 100px, var(--k3) 100px 150px, var(--k2) 150px 200px) 14 }
+#results .sheet { width: min(760px, 94vw); padding-bottom: 8px; max-height: 92vh; border-radius: 3px; border-top: 14px solid; border-image: repeating-linear-gradient(90deg, var(--k1) 0 50px, var(--k2) 50px 100px, var(--k3) 100px 150px, var(--k2) 150px 200px) 14 }
 #results .me { background: #fff3bd; font-weight: 700 } .actions { display: flex; gap: 10px; align-items: end; margin-top: 8px }
-#results td { font: 500 20px/1.1 var(--num) }
+#results td { font: 500 20px/1.1 var(--num) } #results header { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 12px } #results h2 { margin: 0 0 4px } #resultwho { color: var(--tar) } #resultcar { flex: none; width: 46%; height: auto }
+.who i { display: inline-block; width: 6px; height: 1.05em; margin-right: 10px; background: var(--c); vertical-align: -.15em }
 
-@media (max-width: 1080px) { #where { padding: 0 20px 20px } .sheet { width: 400px; padding: 34px 26px } #tracks { width: calc(100vw - 248px) } #rail { width: 248px; padding: 28px 34px 20px 26px } }
-@media (max-width: 760px) { #menu { display: block; overflow: auto; background: var(--paper) } #rail { width: auto; min-height: 0 } #rail::after { inset: auto 0 0 0; width: auto; height: 12px; background: repeating-linear-gradient(90deg, var(--k1) 0 40px, var(--k2) 40px 80px, var(--k3) 80px 120px, var(--k2) 120px 160px) } .sheet, #tracks { width: auto } #tower { display: none } #tyres { display: none } }
-@media (max-height: 640px) { #rail { padding-block: 20px } #home, #paused { margin-top: 14px } #rail button { font-size: 23px; padding: 5px 0 } #rail .go { font-size: 32px } .sheet { padding-block: 22px } #hud { --s: .8 } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+@media (max-width: 1080px) { #where { padding: 60px 20px 20px } #menu { --rail: 250px; --w: 430px } #rail .logo { font-size: 48px } #rail button[data-panel], #paused button, #rail .logo, #card { padding-left: 22px } #rail .go { margin-left: 22px } }
+@media (max-width: 760px) {
+  #menu { display: block; overflow: auto; --w: auto !important } #menu:has(.sheet:not([hidden])) { background: #fff } #tracks, #keys { --w: auto }
+  #rail { width: auto; padding: 16px 0 12px } #rail::after { inset: auto 0 0 0; width: auto; height: 12px; background: repeating-linear-gradient(90deg, var(--k1) 0 40px, var(--k2) 40px 80px, var(--k3) 80px 120px, var(--k2) 120px 160px) }
+  #home, #paused { display: flex; flex-wrap: wrap; margin-top: 12px; padding: 0 10px } #rail .go { flex: 1 0 100%; margin: 0 0 8px } #rail button[data-panel], #paused button { min-height: 44px; padding: 0 12px; font-size: 22px } #rail button[aria-expanded='true'] { margin: 0; padding: 0 12px; border-radius: 3px } #home small { display: none } #rail .logo { padding-left: 20px; font-size: 44px }
+  #card { margin: 10px 0 12px; padding: 10px 20px; grid-template-columns: 1fr auto auto } #card img { grid-column: auto; width: 150px; margin: 0; order: 3 } #cardnum { order: 1 } #card span { order: 0 }
+  .sheet { padding: 24px 20px 0 } .foot { margin-inline: -20px; padding-inline: 20px } #grid { grid-template-columns: repeat(2, 1fr) } #players img { width: 96px } .sheet .seg button { font-size: 17px; padding: 0 4px } input[type='range'] { width: 130px } .sheet label { gap: 10px }
+  #where { padding: 24px 20px; background: none; text-shadow: 0 1px 10px #0c1620a8 } #tower { display: none } #tyres { display: none }
+}
+@media (max-height: 800px) { #rail { padding-top: 22px } #home, #paused { margin-top: 14px } #rail button[data-panel], #paused button { min-height: 44px; font-size: 25px } #rail .go { min-height: 56px; font-size: 29px } .sheet { padding-top: 28px } #card { padding-block: 10px 14px } }
+@media (max-height: 640px) { #rail button[data-panel], #paused button { min-height: 38px; font-size: 22px } #rail .go { min-height: 48px } #card img { display: none } #hud { --s: .8 } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } #menu .sheet { animation: none } }
 #gfx { border-bottom: 1px solid var(--line) }
 #gfx summary { min-height: 52px; display: flex; align-items: center; justify-content: space-between; gap: 18px; cursor: pointer; font-weight: 600 }
 #gfx summary::after { content: '+'; font: 600 24px/1 var(--num) }
@@ -180,14 +236,13 @@ h1 { font: 700 clamp(48px, 6.2vw, 104px)/.86 var(--num); color: #fff; text-shado
 #boxtyres { display: flex; gap: 6px; margin: 8px 0 6px } #boxtyres i { flex: 1; padding: 3px 0; border-bottom: 5px solid var(--t); text-align: center; background: #ffffff14; font: 700 20px/1.1 var(--num) } #boxtyres .on { background: #fff; color: var(--ink) } #boxtyres .none { opacity: .3 }
 #boxinfo { font: 500 16px/1.3 var(--num); color: #c5ced6; white-space: pre-line }
 #over { padding: 2px 8px; background: #ffffff24; font: 600 18px/1.3 var(--num); border-radius: 2px } #over.on { background: var(--purple) }
-.hint { color: var(--tar); font-size: 15px }
 #seasontables table, #roomseason table, #resultseason table { width: 100%; margin: 14px 0 } #seasontables td, #roomseason td, #resultseason td { font: 500 18px/1.1 var(--num) }
 #seasontables .me, #roomseason .me, #resultseason .me { background: #fff3bd; font-weight: 700 } #seasontables :is(th, td):nth-child(n+3), #resultseason :is(th, td):nth-child(n+3), #roomseason :is(th, td):nth-child(n+3) { text-align: right }
-#season .rounds { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 } #season .rounds i { padding: 3px 8px; background: #e7ebee; font: 600 15px/1.2 var(--num) } #season .rounds .past { opacity: .5 } #season .rounds .now { background: var(--ink); color: #fff }
+#season .rounds { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 } #season .rounds i { display: flex; align-items: center; gap: 7px; padding: 5px 9px; background: #e7ebee; font: 600 16px/1.2 var(--num) } #season .rounds .past { opacity: .5 } #season .rounds .now { background: var(--ink); color: #fff }
 #results .cut { border-top: 3px solid var(--red) }
 #results .sheet { overflow: auto }
 /* Esperando a los demás: la tabla se corre y deja ver la pista. */
-#results.aside { place-items: center end; background: none; padding-right: 2vw } #results.aside .sheet { width: min(500px, 94vw); max-height: 92vh; padding-bottom: 0 } #results.aside td { font-size: 18px; padding-block: 5px } #results.aside .actions { position: sticky; bottom: 0; padding: 10px 0 16px; background: #fff } #results.aside .actions::before { content: none }
+#results.aside { place-items: center end; background: none; padding-right: 2vw } #results.aside .sheet { width: min(500px, 94vw); max-height: 92vh; padding-bottom: 0 } #results.aside td { font-size: 18px; padding-block: 5px } #results.aside header { display: block } #results.aside #resultcar { display: none } #results.aside .actions { position: sticky; bottom: 0; padding: 10px 0 16px; background: #fff } #results.aside .actions::before { content: none }
 @media (max-width: 760px) { #results.aside { place-items: end center; padding: 0 } #results.aside .sheet { max-height: 56vh } }
 @media (max-width: 1100px) { #timing { width: 210px } #box, #dash { width: 236px } #speed { font-size: 50px } #tower { width: 206px } }
 @media (max-width: 760px) { #tower, #tyres, #control { display: none } #flagbar { min-width: 0 } }

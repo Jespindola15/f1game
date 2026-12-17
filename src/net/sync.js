@@ -32,9 +32,24 @@ export function remoteCar(car, raw) {
 export function linkRace(room, session, transport) {
   const links = new Map()
   for (const e of session.entries) if (e.remote) { const r = remoteCar(e.car, session.road.raw); links.set(e.id, r); e.sync = (dt) => r.apply(transport.now(), dt) }
-  let next = 0, told = 0
+  let next = 0, told = 0, count = 0, outbox = []
+  const heard = new Map(), MOST_HIT = 45
+  // Golpes recibidos: el que avisa tiene que ser dueño del auto que chocó y estar cerca. Cada aviso vale una vez.
+  function blows(m) {
+    for (const a of m.b.slice(0, 12)) {
+      if (!Array.isArray(a) || a.length !== 8 || ![0, 3, 4, 5, 6, 7].every((i) => Number.isFinite(a[i]))) continue
+      const [n, by, to, q, w, z, x, dv] = a; if (n <= (heard.get(m.from) ?? -1)) continue
+      heard.set(m.from, n)
+      if (by !== m.from && !(String(by).startsWith('ai') && m.from === room.state.host)) continue
+      const e = session.entries.find((k) => k.id === to), o = session.entries.find((k) => k.id === by); if (!e || !o || e.remote || !o.remote) continue
+      let gap = o.car.s - e.car.s; gap -= Math.round(gap / session.road.raw) * session.road.raw
+      const force = Math.hypot(q, w) / 802; if (Math.abs(gap) > 45 || force > MOST_HIT || Math.abs(z) > 3.5 || Math.abs(x) > 2) continue
+      session.blows.push({ e, o, k: { q, w, z, x, dv: Math.min(Math.max(0, dv), force + 1) } })
+    }
+  }
   const off = room.on((type, m) => {
     if (type === 'snap') for (const [id, a] of Object.entries(m.cars || {})) if (id === m.from || (id.startsWith('ai') && m.from === room.state.host)) links.get(id)?.push(m.at, a, transport.now())
+    if (type === 'snap' && Array.isArray(m.b)) blows(m)
     if (type === 'snap' && m.rc !== undefined && m.from === room.state.host) session.race?.remote(m.rc)
     // Tiempos y vueltas de la clasificación: cada uno informa los de sus autos.
     if (type === 'snap' && m.q && session.quali) for (const [id, a] of Object.entries(m.q)) if ((id === m.from || (id.startsWith('ai') && m.from === room.state.host)) && Array.isArray(a) && a.every(Number.isFinite) && a[0] >= 0 && a[0] < 900) session.quali.mark(id, a[0], Math.min(9, Math.max(0, a[1])), !!a[2])
@@ -48,7 +63,10 @@ export function linkRace(room, session, transport) {
       const cars = {}, Q = session.quali; let q
       if (Q && now > told) { told = now + 700; q = {}; for (const e of session.entries) if (!e.remote) q[e.id] = [Math.round((Q.times[e.id] || 0) * 1000) / 1000, Q.laps[e.id] || 0, Q.done[e.id] ? 1 : 0] }
       for (const e of session.entries) if (!e.remote) cars[e.human ? room.me().id : e.id] = packCar(e.car)
-      room.snap({ at: now, cars, ...(q ? { q } : {}), ...(room.isHost() ? { rc: session.race?.pack() ?? null } : {}) })
+      // Cada golpe viaja en cuatro envíos seguidos por si alguno se pierde.
+      for (const k of session.sent.values()) outbox.push({ left: 4, a: [++count, k.by, k.to, Math.round(k.q), Math.round(k.w), Math.round(k.z * 100) / 100, Math.round(k.x * 100) / 100, Math.round(k.dv * 100) / 100] })
+      session.sent.clear(); outbox = outbox.filter((k) => k.left-- > 0).slice(-12)
+      room.snap({ at: now, cars, ...(outbox.length ? { b: outbox.map((k) => k.a) } : {}), ...(q ? { q } : {}), ...(room.isHost() ? { rc: session.race?.pack() ?? null } : {}) })
     },
     stop: off,
   }

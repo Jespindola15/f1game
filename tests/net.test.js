@@ -78,6 +78,25 @@ test('season and race control travel from host to guests', () => {
   go(120 * 12); sa.race.deploy(); go(240); assert.equal(sb.race.flag, 'sc'); assert.ok(Math.abs(sb.race.sc.s - sa.race.sc.s) < 40)
   const ai = sa.entries.find((e) => e.ai); ai.finish = 123.456; go(120); assert.equal(sb.entries.find((e) => e.id === ai.id).finish, 123.456)
 })
+test('a rear-end crash moves the other player too, once, even with lost packets', () => {
+  const crash = (online, lossy) => {
+    let n = 0; const hub = memoryHub({ drop: (m) => lossy && m.t === 'snap' && n++ % 3 === 0 }), T = ['x', 'y'].map((id) => hub.create(id))
+    const A = createRoom(T[0], { host: true, code: 'CRASH', player: { name: 'A' } }), B = createRoom(T[1], { code: 'CRASH', player: { name: 'B' } }); run(hub, [A, B], 1500)
+    const opt = { mode: 'race', laps: 3, rivals: 0, humans: A.state.players, seed: 5, rules: false }, sa = createSession(flat, { ...opt, me: 0 }), sb = createSession(flat, { ...opt, me: 1, simulateAI: false })
+    const list = online ? [sa, sb] : [sa]; if (!online) sa.entries[1].remote = sa.entries[1].car.remote = false
+    const la = linkRace(A, sa, T[0]), lb = linkRace(B, sb, T[1])
+    for (const S of list) { S.phase = 'race'; S.start = S.t = 10; S.entries.forEach((e, i) => { Object.assign(e.car, { s: i ? 200 : 180, d: 0, e: 0, u: i ? 25 : 70, gear: i ? 4 : 7 }); Object.assign(e.old, { s: e.car.s, u: e.car.u }) }) }
+    let top = 0; const me = (online ? sb : sa).entries[1], rear = sa.entries[0]
+    for (let i = 0; i < 120 * 5; i++) {
+      sa.tick({ gas: 0, brake: 0, turn: 0 }); if (online) { sb.tick({ gas: 0, brake: 0, turn: 0 }); if (i % 6 === 0) { hub.advance(50); la.update(); lb.update() } }
+      top = Math.max(top, me.car.u)
+    }
+    return { top, rear: rear.car.u, damage: me.car.damage.rear }
+  }
+  const real = crash(false), net = crash(true), lost = crash(true, true); if (process.env.VER) console.log(real, net, lost)
+  assert.ok(real.top > 40, 'referencia ' + real.top)
+  for (const r of [net, lost]) { assert.ok(r.top > real.top - 8 && r.top < real.top + 8, `velocidad ${r.top} contra ${real.top}`); assert.ok(r.damage > real.damage * 0.5 && r.damage < real.damage * 1.6, `daño ${r.damage} contra ${real.damage}`) }
+})
 test('snapshots move remote cars and survive packet loss', () => {
   let n = 0
   const hub = memoryHub({ drop: (m) => m.t === 'snap' && n++ % 4 === 0 }), A = hub.create('a'), B = hub.create('b')
