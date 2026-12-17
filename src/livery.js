@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { teams } from './teams.js'
-// Libreas ficticias. Todo se calcula en ejes del auto (x derecha, y arriba, -z adelante), así la misma
+// Libreas con los colores de la parrilla real de 2026 y nombres ficticios, sin logos de los equipos. Todo se calcula en ejes del auto (x derecha, y arriba, -z adelante), así la misma
 // pintura sirve para cualquier carrocería, para el auto del jugador y para los rivales instanciados.
 const GLSL = `
 uniform sampler2D liveryText;
@@ -11,17 +11,23 @@ vec4 lv_word(vec2 uv,float team,float row){if(uv.x<0.||uv.x>1.||uv.y<0.||uv.y>1.
 vec3 livery(vec3 p,vec3 n,float team,vec3 A,vec3 B){
   float x=abs(p.x),y=p.y,z=p.z,b=0.,nose=lv_over(-z,1.2),spine=lv_band(p.x,0.,.055);
   vec3 C=vec3(.92,.93,.94),c=A;int k=int(team+.5);
+  vec3 K=vec3(.014,.015,.017);float low=lv_over(.27+.02*z,y),rear=lv_over(z,1.86);
+  // 1 roja, tapa blanca. 2 negra, trompa plateada y filo turquesa. K es carbono mate.
   if(k==0){b=max(lv_over(y*1.1+z*.34,.77)*(1.-nose),nose*lv_band(p.x,0.,.07));b=max(b,lv_over(-z,2.35)*lv_over(x,.55));}
-  else if(k==1){b=max(lv_band(y-.10*z,.40,.018),lv_band(y-.10*z,.35,.006));b=max(b,lv_over(-z,2.3)*lv_over(x,.72));c=mix(c,vec3(.02),lv_over(.30,y)*lv_over(x,.3));}
-  else if(k==2){float s=y*1.6-z*.5;b=lv_band(s,.35,.035)+lv_band(s,.48,.016);c=mix(A,vec3(.03,.035,.04),lv_over(z,.75)*lv_over(s,-.2)*(1.-lv_over(s,.22)));b=max(b,nose*spine);}
-  else if(k==3){b=lv_over(.66-.16*z-.35*x,y*1.35);b=max(b,nose*lv_band(x,.10,.012));c=mix(A,C,lv_band(.66-.16*z-.35*x-y*1.35,0.,.014));}
-  else if(k==4){b=max(lv_band(y-.05*z,.52,.012),lv_band(x,.085,.010)*(1.-lv_over(z,-.6)));b=max(b,lv_over(-z,2.2)*lv_over(x,.80));b=max(b,lv_over(z,2.)*lv_over(x,.42));}
-  else if(k==5){float s=z+y*1.3;b=lv_over(s,.95)+lv_band(s,.82,.03)+lv_band(s,.70,.018)+lv_band(s,.61,.009);b=max(b,nose*lv_over(-z,2.05));}
-  else if(k==6){float s=-z*.6+y*.9;b=lv_over(s,1.35)+lv_band(s,1.2,.03);c=mix(A,C,lv_band(y-.22*z,.36,.02));b=max(b,lv_over(z,1.95));}
-  else if(k==7){vec2 g=vec2(z*9.,y*9.);float q=abs(mod(floor(g.x)+floor(g.y),2.)-0.)*lv_over(z,.35+.5*fract(sin(dot(floor(g),vec2(12.9,78.2)))*437.))*lv_over(x,.12);b=q;b=max(b,nose*lv_band(p.x,0.,.05));b=max(b,lv_over(-z,2.35)*lv_over(x,.6));}
-  else if(k==8){b=max(nose*lv_over(-z,1.75),lv_over(z,1.9));b=max(b,lv_band(y-.3*z,.28,.035)*lv_over(x,.25));b=max(b,smoothstep(.135,.13,length(vec2(z+1.18,p.x)))*step(.5,n.y));}
-  else if(k==9){b=lv_band(x,.0,.085);b=max(b,lv_band(y,.47,.055)*lv_over(x,.22)*(1.-lv_over(-z,1.4)));b=max(b,lv_over(-z,2.3)*lv_over(x,.4)*(1.-lv_over(x,.72)));}
-  else {b=lv_over(.60-.06*z,y*1.2);c=mix(A,A*.55,lv_band(x,.0,.05));c=mix(c,C,lv_band(.60-.06*z-y*1.2,0.,.008));}
+  else if(k==1){float u=y-.05*z;b=lv_over(u,.735)*lv_over(z,-.75)*(1.-lv_over(z+(y-.74)*1.2,1.02));c=mix(A,K,max(low,rear));b*=1.-rear;b=max(b,nose*lv_band(x,.115,.004));}
+  else if(k==2){float top=lv_over(y-.13*z,.60)*(1.-lv_over(z,-.35)),q=y-.20*z;c=mix(K,A,max(top,nose*lv_over(.145,x)*lv_over(y,.20)));c=mix(c,A,lv_over(y-.04*z,.76)*lv_over(-.05,z)*lv_over(z,-.9));float hit=lv_over(z,-.75)*lv_over(1.25-.0*z,z);c=mix(c,A*.9,lv_band(q,.475-.05*z,.030)*lv_over(z,-.1)*lv_over(.75,z));b=(lv_band(q,.415,.013)+lv_band(q,.385,.005))*hit;b=max(b,lv_band(x,.155,.010)*nose);b=max(b,lv_band(y-.10*z,.875,.008)*lv_over(z,.1));c=mix(c,K,low);b*=1.-rear;b=max(b,rear*lv_band(y,.835,.006));}
+  // 3 papaya con bandas negras. 4 verde con filo lima.
+  else if(k==3){float q=z+y*1.15;b=lv_over(q,.55)*(1.-lv_over(q,1.05))+lv_over(q,1.45)*(1.-lv_over(q,1.80));b=max(b,lv_over(.40-.05*z,y)*lv_over(z,-1.0));b=max(b,low);b*=1.-rear;b=max(b,nose*lv_over(.19,y)*lv_over(x,.05));}
+  else if(k==4){c=mix(A,K,low);c=mix(c,A*.45,lv_over(.44+.10*z,y)*lv_over(z,-.1)*.75);b=lv_band(y-.10*z,.445,.008)*lv_over(z,-.2);b=max(b,lv_band(y-.02*z,.285,.007));b=max(b,lv_band(x,.095,.006)*lv_over(-z,.9));b=max(b,rear*lv_band(x,.47,.016));}
+  // 5 azul arriba, rosa en los pontones. 6 azul con tapa y alerones blancos y celeste en los pontones.
+  else if(k==5){float f=.655-.05*z;b=lv_over(f,y)*lv_over(y,.30+.10*z)*lv_over(z,-.45+(.5-y)*.6);b=max(b,lv_band(y,f+.018,.006)*lv_over(z,-.45));b=max(b,rear*lv_over(y,.60));b=max(b,nose*lv_over(-z,2.45));b=max(b,lv_over(-z,2.2)*lv_over(x,.30));c=mix(A,K,max(low,lv_over(.30+.10*z,y)*lv_over(z,-1.15)));}
+  else if(k==6){float s=y-.07*z;c=mix(A,C,max(lv_over(s,.70)*lv_over(z,.02),max(rear,lv_over(-z,2.28)*lv_over(x,.30))));c=mix(c,K,lv_band(s,.69,.010)*lv_over(z,.0)*(1.-rear));b=lv_over(.50+.05*z,y)*smoothstep(-.35,.9,z)*(1.-rear)*(1.-low);c=mix(c,K,low);c=mix(c,C,nose*lv_band(x,.11,.008));}
+  // 7 titanio, cuña roja y cola negra. 8 blanca arriba, negra abajo y filo rojo.
+  else if(k==7){float q=z+(y-.6)*.12;c=mix(A,K,lv_over(q,.42));c=mix(c,K,max(low,lv_over(.30,y)*lv_over(z,-.9)));b=lv_over(q,.42)*(1.-lv_over(q+(y-.30)*1.5,1.18))*lv_over(.70-.26*(z-.42),y)*(1.-low);b=mix(b,0.,rear);b=max(b,rear*lv_band(y,.80,.010));}
+  else if(k==8){float f=.60+.17*(z+.1)*step(-.1,z)+.05*(z+.1)*step(z,-.1);float side=lv_over(f,y)*lv_over(x,nose*.10);c=mix(A,K,max(max(side,low),rear));b=lv_band(y,f+.010,.010)*lv_over(x,.10)*(1.-rear);b=max(b,lv_band(y-.14*z,.40,.005)*lv_over(z,-.2)*(1.-rear));b=max(b,rear*lv_over(y,.80));c=mix(c,K,nose*lv_band(x,0.,.035)*lv_over(-z,1.9));b=max(b,nose*(lv_band(x,.052,.008)));}
+  // 9 blanca con azul. 10 negra con cuñas blancas.
+  else if(k==9){float q=z*.55-y;b=lv_over(q,-.20)*(1.-lv_over(y,.80))*(1.-rear);b=max(b,lv_over(.36+.22*z,y)*lv_over(z,-.1));b=max(b,lv_band(q,-.255,.012)*lv_over(z,.2)*(1.-rear));b=max(b,nose*lv_band(x,.0,.045)*lv_over(-z,1.35));b=max(b,nose*lv_over(-z,2.8));b=max(b,rear*(1.-lv_over(y,.82)));c=mix(A,K,low);}
+  else {float q=y-.42*z,g=smoothstep(.95,-.15,z);c=A;b=lv_over(q,.30)*(1.-lv_over(q,.44))*g*lv_over(z,-.85)*lv_over(x,.12);b=max(b,lv_over(y-.06*z,.625)*(1.-lv_over(z,-.75))*smoothstep(-.8,-1.5,z));b=max(b,lv_band(y-.14*z,.80,.010)*lv_over(z,-.1)*(1.-rear));b=max(b,lv_over(y,.82)*lv_over(.0,z)*lv_over(z,-.8));b=max(b,rear*lv_over(y,.82));b=max(b,nose*(lv_band(fract(p.z*5.),.5,.06)*lv_over(x,.12)*lv_over(y,.2)));c=mix(c,K,low);b*=1.-low;}
   c=mix(c,B,clamp(b,0.,1.));
   // Nombre del equipo en los costados y en el alerón trasero; número en la trompa.
   float flip=p.x<0.?1.:-1.;vec2 side=vec2((flip*(z-.48))/1.15+.5,(y-.555)/.125+.5);
@@ -33,7 +39,7 @@ vec3 livery(vec3 p,vec3 n,float team,vec3 A,vec3 B){
 `
 export const LIVERY = GLSL
 // En el RB22 el nombre va más arriba: ahí la tapa del motor es una sola superficie.
-export const LIVERY_RB = GLSL.replace('(y-.555)/.125', '(y-.70)/.105').replace('(flip*(z-.48))/1.15', '(flip*(z-.55))/.82')
+export const LIVERY_RB = GLSL.replace('step(.45,abs(n.x))', 'step(.12,abs(n.x))').replace('(y-.555)/.125', '(y-.70)/.088').replace('(flip*(z-.48))/1.15', '(flip*(z-.60))/.68')
 // En el Fórmula 2022 el lateral es un solo panel inclinado: el nombre entra más grande.
 export const LIVERY_WIDE = GLSL.replace('(y-.555)/.125', '(y-.60)/.19').replace('(flip*(z-.48))/1.15', '(flip*(z-.52))/1.2').replace('step(.45,abs(n.x))', 'step(.18,abs(n.x))')
   // Nombre en las placas del alerón delantero.

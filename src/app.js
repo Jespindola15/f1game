@@ -274,7 +274,8 @@ function controls() {
 let shelf = null
 const repaint = () => car && shelf && car.dress(room && S ? S.player.team : menu?.num('team') || 0, menu?.value('body'), shelf)
 let dx = 0, dy = 0, shake = 0, orbit = 0, gaze = 0
-const spots = { garage: [2.5, 0.75, -3.1, 0.75, 0.35, -1.7, 32], null: [4.3, 1.35, -6.4, 0.2, 0.42, 0.2, 35] }
+const spots = { garage: [-4.6, 1.25, -5.6, 0, 0.36, -0.25, 37], tyre: [-2.7, 0.62, -3.3, -0.75, 0.36, -1.72, 30], null: [4.3, 1.35, -6.4, 0.2, 0.42, 0.2, 35] }
+let closeup = 0
 const focus = { p: vec(4.3, 1.35, -6.4), t: vec(0.2, 0.42, 0.2), f: 35 }
 function place(alpha, elapsed, now) {
   const e = S.player, c = e.car, o = e.old, mix = (f) => o[f] + (c[f] - o[f]) * alpha
@@ -294,9 +295,11 @@ function place(alpha, elapsed, now) {
     cam.lookAt(q.x + Math.sin(h) * 5, q.y + 0.75, q.z - Math.cos(h) * 5); cam.fov = 58
     if (innerWidth > 760) cam.setViewOffset(innerWidth, innerHeight, 250, 0, innerWidth, innerHeight)
   } else if (!playing) {
-    const [x, y, z, a, b, g, f] = spots[menu?.open] || spots.null, k = elapsed ? 1 - Math.exp(-4 * elapsed) : 1
+    const near = menu?.open === 'garage' && now < closeup, [x, y, z, a, b, g, lens] = spots[near ? 'tyre' : menu?.open] || spots.null, k = elapsed ? 1 - Math.exp(-4 * elapsed) : 1
     // El panel blanco ocupa la izquierda: la escena se corre para dejar el auto a la vista.
-    const left = $('menu').hidden || innerWidth < 760 ? 0 : 300 + (menu?.open ? 460 : 0)
+    const left = $('menu').hidden || innerWidth < 760 ? 0 : menu?.width || 0
+    // Si queda poco lugar, la lente se abre para que el auto entre completo.
+    const room_ = (innerWidth - left) / innerHeight, f = near ? lens : T.MathUtils.radToDeg(2 * Math.atan(Math.tan(T.MathUtils.degToRad(lens / 2)) * clamp(1.72 / room_, 1, 2.6)))
     cam.setViewOffset(innerWidth, innerHeight, -left / 2, 0, innerWidth, innerHeight)
     focus.p.lerp(offset.set(x, y, z), k); focus.t.lerp(offset.set(a, b, g), k); focus.f += (f - focus.f) * k; orbit = Math.sin(now * 0.00017) * 0.1
     cam.position.copy(root.localToWorld(offset.copy(focus.p).applyAxisAngle(T.Object3D.DEFAULT_UP, orbit))); cam.lookAt(root.localToWorld(target.copy(focus.t))); cam.fov = focus.f
@@ -459,7 +462,7 @@ async function init() {
   const assets = createAssets(renderer)
   shelf = assets; repaint(); await fine; await car.crew(createArms).catch((e) => console.warn('Piloto no disponible:', e.message))
   ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, distance: gfx.values.distance, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality, gfx.values.materials), createGhost(scene, assets)])
-  menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, gfx, onGraphics: (values) => { scale = 1; pipe.apply(values); resize() }, onPanel: (p) => { if (p === 'identity') repaint(); if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
+  menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, gfx, onGraphics: (values) => { scale = 1; pipe.apply(values); resize() }, onPanel: (p) => { if (p === 'identity') repaint(); if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { closeup = performance.now() + 2600; car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
   wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)
   hud = createHud(road); seasonPanel = seasonView({ venues, onCreate: newSeason, onGo: goSeason, onDrop: () => { season = null; saveSeason(null); seasonPanel(null) } }); seasonPanel(season); lobby = lobbyView({ ...lobbyActions, online: transport.online }); trial()
   place(1, 0, 0)

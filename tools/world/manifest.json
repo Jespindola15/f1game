@@ -2138,6 +2138,32 @@
   "err": 0.008
  },
  {
+  "name": "car_a523",
+  "uid": "e97c2bb620d8461c92a03d007d63188c",
+  "dim": "n0",
+  "cat": "vehicle",
+  "license": "CC BY 4.0",
+  "prep": "cars.py",
+  "pivot": [
+   0,
+   0,
+   0
+  ],
+  "tris": 130000,
+  "title": "Alpine A523 2023",
+  "author": "Redgrund",
+  "url": "https://sketchfab.com/3d-models/e97c2bb620d8461c92a03d007d63188c",
+  "src": "new/prep_a523.glb",
+  "steps": [
+   1,
+   0.16,
+   0.05
+  ],
+  "atlas": 4096,
+  "alpha": true,
+  "err": 0.008
+ },
+ {
   "name": "car_theo",
   "uid": "dabbf81921e94065bfadbb5fd1b2ee5b",
   "dim": "n0",

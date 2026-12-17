@@ -8,7 +8,7 @@ import { compounds } from './physics.js'
 import { fullLaps, label } from './rules.js'
 import { repairs, estimate } from './pitstop.js'
 import { standings, teamStandings, finished } from './season.js'
-import { teams } from './session.js'
+import { teams, tint } from './teams.js'
 import { outlinePath } from './outline.js'
 import { THEMES } from './world/themes.js'
 import { PROFILES, FIELDS, saveOptions } from './gfx/options.js'
@@ -17,8 +17,37 @@ export const fmt = (t) => Math.floor(t / 60) + ':' + (Math.floor((t % 60) * 1000
 const text = (el, s) => { if (el.textContent !== s) el.textContent = s }
 const node = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 
+// ---------- Controles del menú ----------
+// Cada control propio refleja un campo nativo, que sigue guardando el valor: botones en lugar de
+// listas cortas, − y + para los números, y el valor a la vista en los deslizantes.
+const mirrors = []
+export const refresh = () => mirrors.forEach((f) => f())
+const fire = (el) => { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })) }
+function enhance() {
+  for (const s of document.querySelectorAll('select[data-seg]')) {
+    const box = node('span', { className: 'seg' }), hint = node('small', { className: 'hint' }), hints = [...s.options].some((o) => o.dataset.hint)
+    box.setAttribute('role', 'group'); box.setAttribute('aria-label', s.parentElement.firstChild.textContent.trim())
+    const list = [...s.options].map((o) => { const b = node('button', { type: 'button', textContent: o.textContent }); b.onclick = (e) => { e.preventDefault(); if (s.value !== o.value) { s.value = o.value; fire(s) } }; return b })
+    box.append(...list); s.classList.add('native'); s.tabIndex = -1; s.setAttribute('aria-hidden', 'true'); s.after(box, ...(hints ? [hint] : []))
+    mirrors.push(() => { list.forEach((b, i) => { b.setAttribute('aria-pressed', i === s.selectedIndex); b.disabled = s.disabled }); if (hints) text(hint, s.selectedOptions[0]?.dataset.hint || '') })
+  }
+  for (const n of document.querySelectorAll('#menu input[type=number]')) {
+    const box = node('span', { className: 'step' }), name = n.parentElement.firstChild.textContent.trim().toLowerCase()
+    const move = (d, title) => { const b = node('button', { type: 'button', textContent: d < 0 ? '−' : '+' }); b.setAttribute('aria-label', title); b.onclick = (e) => { e.preventDefault(); n.value = Math.min(Number(n.max), Math.max(Number(n.min), (Number(n.value) || 0) + d)); fire(n) }; return b }
+    const less = move(-1, 'Menos ' + name), more = move(1, 'Más ' + name); n.replaceWith(box); box.append(n, less, more)
+    mirrors.push(() => { less.disabled = n.disabled || Number(n.value) <= Number(n.min); more.disabled = n.disabled || Number(n.value) >= Number(n.max) })
+  }
+  for (const n of document.querySelectorAll('#menu input[type=range]')) {
+    const out = node('output'); n.after(out)
+    mirrors.push(() => { text(out, n.value + ' %'); n.style.setProperty('--v', ((n.value - n.min) / (n.max - n.min)) * 100 + '%') })
+  }
+  $('menu').addEventListener('input', refresh); $('menu').addEventListener('change', refresh)
+}
+const portrait = (team) => `/cars/${((team % teams.length) + teams.length) % teams.length}.webp`
+const bestOf = (v) => Number(localStorage.getItem('apex2.' + (v.file ? v.id : '2001') + '.best')) || 0
+
 // ---------- Menú ----------
-const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team', 'body']
+const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team']
 export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, onResume, onRestart, onQuit, gfx, onGraphics, onAgain, onMenu }) {
   const value = (k) => ($(k).type === 'checkbox' ? $(k).checked : $(k).value)
   teams.forEach((t, i) => $('team').add(new Option(t.name, i)))
@@ -26,8 +55,17 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   let compound = localStorage.getItem('apex2.compound') || 'medium'
   const save = () => { for (const k of prefs) localStorage.setItem('apex2.' + k, value(k)); localStorage.setItem('apex2.compound', compound); hud(); pilot() }
   const hud = () => $('hud').style.setProperty('--s', $('hudsize').value / 100)
-  const pilot = () => text($('pilot'), ($('name').value || 'Vos') + ', con neumático ' + compounds[compound].name.toLowerCase())
-  graphics(gfx, onGraphics)
+  const pilot = () => {
+    const i = Number($('team').value) || 0, t = teams[i]
+    text($('pilot'), $('name').value.trim() || 'Vos'); text($('cardteam'), t.name); text($('cardnum'), String(t.number)); if ($('cardcar').dataset.t !== String(i)) { $('cardcar').dataset.t = i; $('cardcar').src = portrait(i) }
+    $('card').style.setProperty('--c', tint(i)); text($('navtyre'), compounds[compound].name); text($('navrace'), `${$('laps').value} vueltas`)
+    for (const b of $('grid').children) b.setAttribute('aria-pressed', b.dataset.team === String(i))
+  }
+  teams.forEach((t, i) => {
+    const b = node('button', { type: 'button' }, node('img', { src: portrait(i), alt: '', width: 900, height: 218, loading: 'lazy' }), node('span', { textContent: t.name }))
+    b.dataset.team = i; b.style.setProperty('--c', tint(i)); b.onclick = () => { $('team').value = i; fire($('team')) }; $('grid').append(b)
+  })
+  graphics(gfx, onGraphics); enhance()
   for (const [id, c] of Object.entries(compounds).filter(([, c]) => !c.rain)) {
     const i = node('i'); i.style.setProperty('--c', c.color)
     const input = node('input', { type: 'radio', name: 'compound', value: id, checked: id === compound })
@@ -37,41 +75,43 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   const info = () => text($('compoundinfo'), { soft: 'Agarra más y se gasta rápido. Ideal para una vuelta.', medium: 'Equilibrio entre ritmo y duración.', hard: 'Aguanta carreras largas, tarda en dar ritmo.' }[compound])
   info(); hud(); pilot()
   const full = fullLaps(venue.id, venue.length), far = () => { const n = Number($('laps').value) || 1; text($('distance'), `${Math.round((n / full) * 100)} % de la distancia oficial (${full} vueltas).${n >= 8 ? ' Dos compuestos obligatorios.' : ' Desde 8 vueltas, dos compuestos obligatorios.'}`) }
-  far(); $('laps').oninput = far
+  far(); $('laps').oninput = () => { far(); pilot() }; refresh()
   const colors = THEMES[venue.id].kerb; ['--k1', '--k2', '--k3'].forEach((k, i) => document.documentElement.style.setProperty(k, colors[i % colors.length]))
-  text($('trackname'), venue.name); text($('trackinfo'), `${venue.country}, ${(venue.length / 1000).toFixed(3).replace('.', ',')} km${THEMES[venue.id].night ? ', carrera nocturna' : ''}`)
+  text($('trackname'), venue.name); text($('navtrack'), venue.name); $('plano').firstElementChild.setAttribute('d', outlines[venue.id] || ''); const record = () => text($('trackbest'), bestOf(venue) ? fmt(bestOf(venue)) : 'Sin tiempo'); record(); text($('trackinfo'), `${venue.country}, ${(venue.length / 1000).toFixed(3).replace('.', ',')} km${THEMES[venue.id].night ? ', carrera nocturna' : ''}`)
   for (const v of venues) {
     const b = node('button', { type: 'button' }); b.dataset.track = v.id; b.setAttribute('aria-pressed', v === venue)
-    b.innerHTML = `<svg viewBox="0 0 430 215" aria-hidden="true"><path d="${outlines[v.id] || ''}"/></svg>`; { const f = node('img', { src: `/flags/${THEMES[v.id].flag}.svg`, alt: '', width: 20, height: 15 }); b.append(node('span', {}, f, v.name), node('small', { textContent: (v.length / 1000).toFixed(2).replace('.', ',') + ' km' + (THEMES[v.id].night ? ', noche' : '') })) }
+    b.innerHTML = `<svg viewBox="0 0 430 215" aria-hidden="true"><path d="${outlines[v.id] || ''}"/></svg>`; { const f = node('img', { src: `/flags/${THEMES[v.id].flag}.svg`, alt: '', width: 20, height: 15 }); b.append(node('span', {}, f, v.name), node('small', { textContent: (v.length / 1000).toFixed(2).replace('.', ',') + ' km' + (THEMES[v.id].night ? ', noche' : '') }), node('small', { className: 'mark', textContent: bestOf(v) ? fmt(bestOf(v)) : '' })) }
     b.onclick = () => { if (v !== venue) { save(); location.assign('?track=' + v.id) } }
     $('venues').append(b); $('roomtrack').add(new Option(v.name, v.id))
   }
-  let open = null
+  let open = null, width = 0
+  const measure = () => (width = innerWidth < 760 || $('menu').hidden ? 0 : $('rail').offsetWidth + (open ? $(open).offsetWidth : 0)); addEventListener('resize', measure)
   function panel(id) {
     open = id === open ? null : id
     for (const s of ['tracks', 'race', 'season', 'rooms', 'garage', 'settings', 'keys']) $(s).hidden = s !== open
     document.querySelectorAll('[data-panel]').forEach((b) => b.setAttribute('aria-expanded', b.dataset.panel === open))
-    onPanel(open)
+    if (open) $(open).scrollTop = 0; refresh(); record(); measure(); onPanel(open)
   }
   document.querySelectorAll('[data-panel]').forEach((b) => (b.onclick = () => { save(); panel(b.dataset.panel) }))
+  $('card').onclick = () => { save(); if (open !== 'garage') panel('garage') }
   $('play').onclick = () => { save(); onPlay() }
   $('startrace').onclick = () => { save(); onRace() }
   $('resume').onclick = onResume; $('restart').onclick = onRestart; $('quit').onclick = onQuit; $('again').onclick = onAgain; $('tomenu').onclick = onMenu
   $('apply').onclick = () => { save(); panel(null) }
-  $('name').onchange = $('team').onchange = $('body').onchange = () => { save(); onPanel('identity') }
+  $('name').onchange = $('team').onchange = () => { save(); onPanel('identity') }
   // Navegación con mando: cruceta para moverse, A para elegir, B para volver.
   const held = {}
   function pad(gp) {
     const hit = (i) => { const d = (gp?.buttons[i]?.value || 0) > 0.5, was = held[i]; held[i] = d; return d && !was }
     const down = hit(13) || hit(15), up = hit(12) || hit(14), a = hit(0), b = hit(1)
     if (!down && !up && !a && !b) return
-    const list = [...document.querySelectorAll('#menu button, #menu input, #menu select, #results button')].filter((e) => e.offsetParent && !e.disabled), i = list.indexOf(document.activeElement)
+    const list = [...document.querySelectorAll('#menu button, #menu input, #menu select, #results button')].filter((e) => e.offsetParent && !e.disabled && !e.classList.contains('native')), i = list.indexOf(document.activeElement)
     if (a) document.activeElement?.click?.()
     else if (b && open) panel(open)
     else list[(i + (down ? 1 : -1) + list.length) % list.length]?.focus()
   }
-  return { panel, save, pad, get open() { return open }, get compound() { return compound }, value, num: (k) => Number(value(k)),
-    paused(on) { $('home').hidden = on; $('paused').hidden = !on; $('where').hidden = on; if (open) panel(open) } }
+  return { panel, save, pad, get open() { return open }, get width() { return width || measure() }, record, get compound() { return compound }, value, num: (k) => Number(value(k)),
+    paused(on) { $('home').hidden = on; $('paused').hidden = !on; $('where').hidden = on; $('card').disabled = on; record(); if (open) panel(open); measure() } }
 }
 
 // ---------- Gráficos ----------
@@ -80,7 +120,7 @@ function graphics(gfx, apply) {
   const v = gfx.values, started = { ...v }, box = $('gfxfields'), picks = {}
   for (const name in PROFILES) $('profile').add(new Option(name, name))
   const show = () => {
-    const extra = saveOptions(gfx.profile, v); $('profile').value = gfx.profile
+    const extra = saveOptions(gfx.profile, v); $('profile').value = gfx.profile; queueMicrotask(refresh)
     for (const [k, , list] of FIELDS) picks[k].selectedIndex = list.findIndex((o) => o[0] === v[k])
     text($('gfxstate'), Object.keys(extra).length ? 'Perfil con cambios propios' : ''); $('reload').hidden = !FIELDS.some(([k, , , heavy]) => heavy && started[k] !== v[k])
   }
@@ -157,15 +197,15 @@ export function createHud(track) {
       map.clearRect(0, 0, 430, 215); map.lineJoin = 'round'; map.lineWidth = 9; map.strokeStyle = '#10161dcc'; map.stroke(line); map.lineWidth = 5; map.strokeStyle = S.race.sc || S.race.vsc ? '#ffd21f' : '#fff'; map.stroke(line)
       if (S.race.yellow) { map.beginPath(); for (let q = -240; q <= 60; q += 20) { const p = road.sample(S.race.yellow.s + q), [x, y] = at(p.x, p.z); q === -240 ? map.moveTo(x, y) : map.lineTo(x, y) } map.strokeStyle = '#ffd21f'; map.lineWidth = 8; map.stroke() }
       const dot = (o, r, color) => { const p = road.sample(o.s, o.d), [x, y] = at(p.x, p.z); map.beginPath(); map.arc(x, y, r, 0, 7); map.fillStyle = color; map.fill(); map.lineWidth = 2; map.strokeStyle = '#10161d'; map.stroke() }
-      for (const o of S.entries) if (o !== e && !o.out && !o.car.out) dot(o.car, 6, teams[o.team % teams.length].colors[0])
+      for (const o of S.entries) if (o !== e && !o.out && !o.car.out) dot(o.car, 6, tint(o.team))
       if (S.race.sc) dot(S.race.sc, 7, '#ff9d1f')
       dot(c, 9, '#ffd21f')
     },
     tower(S) {
       const show = S.mode === 'race' || !!S.quali; $('tower').hidden = !show
       if (!show) return
-      const rows = S.quali ? S.quali.board().map((e, i) => [i + 1, e.name, e.time ? (i ? '+' + (e.time - S.quali.board()[0].time).toFixed(3) : fmt(e.time)) : e.done ? 'Sin tiempo' : '', teams[e.team % teams.length].colors[0], e.me, null, i === S.quali.limit()])
-        : S.order.filter((e) => !e.out).map((e, i) => [e.pos, e.name, e.retired ? 'DNF' : e.dsq ? 'DSQ' : e.pit ? 'Boxes' : i ? (e.finish ? 'Llegó' : '+' + e.gap.toFixed(1)) : e.finish ? 'Llegó' : 'Líder', teams[e.team % teams.length].colors[0], e.player, compounds[e.car.compound].color, false, e.retired]), key = JSON.stringify(rows)
+      const rows = S.quali ? S.quali.board().map((e, i) => [i + 1, e.name, e.time ? (i ? '+' + (e.time - S.quali.board()[0].time).toFixed(3) : fmt(e.time)) : e.done ? 'Sin tiempo' : '', tint(e.team), e.me, null, i === S.quali.limit()])
+        : S.order.filter((e) => !e.out).map((e, i) => [e.pos, e.name, e.retired ? 'DNF' : e.dsq ? 'DSQ' : e.pit ? 'Boxes' : i ? (e.finish ? 'Llegó' : '+' + e.gap.toFixed(1)) : e.finish ? 'Llegó' : 'Líder', tint(e.team), e.player, compounds[e.car.compound].color, false, e.retired]), key = JSON.stringify(rows)
       if (key === lastTower) return rows
       lastTower = key
       const mine = rows.findIndex((r) => r[4]), room_ = Math.max(6, Math.min(14, Math.floor((innerHeight - 250) / 25))), shown = rows.length > room_ ? (() => { const top = Math.min(3, room_ - 3), rest = room_ - top, from = Math.max(top, Math.min(rows.length - rest, mine - Math.floor(rest / 2))); return rows.filter((_, i) => i < top || (i >= from && i < from + rest)) })() : rows
@@ -174,13 +214,17 @@ export function createHud(track) {
     },
   }
 }
-const cells = (tag, list) => list.map((v) => node(tag, { textContent: v }))
+// Nombre con la franja de su escudería, y el auto de quien encabeza arriba de la tabla.
+const who = (name, team) => { const i = node('i'); i.style.setProperty('--c', tint(team ?? 0)); return node('td', { className: 'who' }, i, name) }
+function crown(team, line) { $('resultcar').hidden = team == null; if (team != null) $('resultcar').src = portrait(team); text($('resultwho'), line) }
+const cells = (tag, list) => list.map((v) => (v instanceof Node ? v : node(tag, { textContent: v })))
 export const raceTime = (e, first) => (e.dsq ? 'Descalificado' : e.retired ? 'DNF' : e.finish ? (e.pos === 1 || !first ? fmt(e.finish) : '+' + (e.finish - first).toFixed(3)) + (e.penalty ? ` (+${e.penalty} s)` : '') : 'En pista')
 export function showResults(S, { room, season, points, me = 'me', next } = {}) {
   const list = S.order.filter((e) => !e.out), first = list[0]?.finish, mine = S.player
   text($('resulttitle'), mine.dsq ? 'Descalificado: ' + mine.dsq : mine.retired ? 'Abandono' : mine.pos === 1 ? 'Ganaste la carrera' : `Terminaste ${mine.pos}.º`)
+  crown(list[0]?.team, list[0] && !list[0].player && list[0].finish ? `Ganó ${list[0].name}, ${teams[list[0].team % teams.length].name}` : teams[mine.team % teams.length].name)
   $('resulthead').replaceChildren(...cells('th', ['Pos.', 'Piloto', 'Tiempo', 'Mejor vuelta', 'Paradas', ...(points ? ['Puntos'] : [])]))
-  $('results').querySelector('tbody').replaceChildren(...list.map((e) => node('tr', { className: e.player ? 'me' : '' }, ...cells('td', [e.retired ? '' : e.pos, e.name, raceTime(e, first), e.bestLap ? fmt(e.bestLap) : '', e.stops || '', ...(points ? [points[e.id] || ''] : [])]))))
+  $('results').querySelector('tbody').replaceChildren(...list.map((e) => node('tr', { className: e.player ? 'me' : '' }, ...cells('td', [e.retired ? '' : e.pos, who(e.name, e.team), raceTime(e, first), e.bestLap ? fmt(e.bestLap) : '', e.stops || '', ...(points ? [points[e.id] || ''] : [])]))))
   $('resultseason').replaceChildren(...(season ? [node('h3', { textContent: finished(season) ? `${standings(season)[0].name} es campeón` : `Campeonato, fecha ${season.at} de ${season.rounds.length}` }), table(season, me, 8)] : []))
   buttons(next, room ? 'Volver a la sala' : 'Correr otra vez', !!season && !room)
 }
@@ -188,23 +232,24 @@ function buttons(next, again, hide = false) { $('nextstep').hidden = !next; if (
 export function showQuali(Q, board, keep, next) {
   const mine = board.findIndex((r) => r.me), first = board[0]?.time
   if (Q.phase === 'done') text($('resulttitle'), Q.part === 3 || Q.over ? (Q.order[0] === board[mine]?.id ? 'Pole position' : `Largás ${Q.order.indexOf(board[mine].id) + 1}.º`) : `Q${Q.part}: pasaste a la siguiente parte`)
+  const lead = board[0]?.time ? board[0] : null; crown(lead?.team, lead ? `Más rápido: ${lead.name}, ${fmt(lead.time)}` : 'Todavía no hay tiempos')
   $('resulthead').replaceChildren(...cells('th', ['Pos.', 'Piloto', 'Tiempo', 'Diferencia', ...(Q.phase === 'run' ? ['Vueltas'] : [])]))
-  $('results').querySelector('tbody').replaceChildren(...board.map((r, i) => node('tr', { className: [r.me ? 'me' : '', i === keep ? 'cut' : ''].join(' ') }, ...cells('td', [i + 1, r.name, r.time ? fmt(r.time) : 'Sin tiempo', r.time && i ? '+' + (r.time - first).toFixed(3) : '', ...(Q.phase === 'run' ? [r.done ? 'Terminó' : r.laps] : [])]))))
+  $('results').querySelector('tbody').replaceChildren(...board.map((r, i) => node('tr', { className: [r.me ? 'me' : '', i === keep ? 'cut' : ''].join(' ') }, ...cells('td', [i + 1, who(r.name, r.team), r.time ? fmt(r.time) : 'Sin tiempo', r.time && i ? '+' + (r.time - first).toFixed(3) : '', ...(Q.phase === 'run' ? [r.done ? 'Terminó' : r.laps] : [])]))))
   $('resultseason').replaceChildren(); buttons(next, null)
 }
 // ---------- Campeonato ----------
 export function table(season, me, limit = 99) {
   const rows = standings(season), list = rows.filter((d, i) => i < limit || d.id === me)
-  return node('table', {}, node('thead', {}, node('tr', {}, ...cells('th', ['Pos.', 'Piloto', 'Victorias', 'Podios', 'Puntos']))), node('tbody', {}, ...list.map((d) => node('tr', { className: d.id === me ? 'me' : '' }, ...cells('td', [rows.indexOf(d) + 1, d.name, d.wins, d.pods, d.pts])))))
+  return node('table', {}, node('thead', {}, node('tr', {}, ...cells('th', ['Pos.', 'Piloto', 'Victorias', 'Podios', 'Puntos']))), node('tbody', {}, ...list.map((d) => node('tr', { className: d.id === me ? 'me' : '' }, ...cells('td', [rows.indexOf(d) + 1, who(d.name, d.team), d.wins, d.pods, d.pts])))))
 }
 export function seasonView({ venues, onCreate, onGo, onDrop }) {
   $('createseason').onclick = () => onCreate({ rounds: Number($('seasonrounds').value), part: Number($('seasondist').value), level: $('seasonlevel').value }); $('goseason').onclick = onGo; $('dropseason').onclick = onDrop
   const name = (id) => venues.find((v) => v.id === id)?.name || id
   return (s) => {
-    $('newseason').hidden = !!s; $('runseason').hidden = !s; if (!s) return
+    text($('navseason'), s ? (finished(s) ? 'Terminado' : `Fecha ${s.at + 1} de ${s.rounds.length}`) : ''); $('newseason').hidden = !!s; $('runseason').hidden = !s; if (!s) return
     const over = finished(s), top = standings(s); text($('seasonnext'), over ? `${top[0]?.name} es campeón con ${top[0]?.pts} puntos.` : `Fecha ${s.at + 1} de ${s.rounds.length}: ${name(s.rounds[s.at])}.`); $('goseason').hidden = over; text($('goseason'), over ? '' : 'Ir a la clasificación')
-    const rounds = node('div', { className: 'rounds' }, ...s.rounds.map((r, i) => node('i', { className: i < s.at ? 'past' : i === s.at ? 'now' : '', textContent: name(r) })))
-    const t = teamStandings(s), box = node('table', {}, node('thead', {}, node('tr', {}, ...cells('th', ['Pos.', 'Equipo', 'Victorias', 'Puntos']))), node('tbody', {}, ...t.map((q, i) => node('tr', {}, ...cells('td', [i + 1, teams[q.team].name, q.wins, q.pts])))))
+    const rounds = node('div', { className: 'rounds' }, ...s.rounds.map((r, i) => node('i', { className: i < s.at ? 'past' : i === s.at ? 'now' : '', title: name(r) }, node('img', { src: `/flags/${THEMES[r].flag}.svg`, alt: '', width: 20, height: 15 }), name(r))))
+    const t = teamStandings(s), box = node('table', {}, node('thead', {}, node('tr', {}, ...cells('th', ['Pos.', 'Equipo', 'Victorias', 'Puntos']))), node('tbody', {}, ...t.map((q, i) => node('tr', {}, ...cells('td', [i + 1, who(teams[q.team].name, q.team), q.wins, q.pts])))))
     $('seasontables').replaceChildren(rounds, ...(top.length ? [node('h3', { textContent: 'Pilotos' }), table(s, 'me'), node('h3', { textContent: 'Equipos' }), box] : []))
   }
 }
@@ -223,15 +268,16 @@ export function lobbyView({ onCreate, onJoin, onReady, onLeave, onConfig, onChat
   return {
     error: (s) => text($('roomerror'), s || ''),
     rooms(list, names) {
-      $('roomlist').replaceChildren(...(list.length ? list.map((r) => { const b = node('button', { textContent: r.phase === 'lobby' ? 'Entrar' : 'En carrera', disabled: r.phase !== 'lobby' }); b.onclick = () => onJoin(r.code); return node('li', {}, node('span', { textContent: `${r.name}: ${names[r.track] || r.track}, ${r.laps} vueltas, ${r.players} de ${r.max}` }), b) }) : [node('li', { textContent: 'No hay salas abiertas. Creá una y compartí el código.' })]))
+      $('roomlist').replaceChildren(...(list.length ? list.map((r) => { const b = node('button', { textContent: r.phase === 'lobby' ? 'Entrar' : 'En carrera', disabled: r.phase !== 'lobby' }); b.onclick = () => onJoin(r.code); return node('li', {}, node('span', {}, node('b', { textContent: r.name }), node('small', { textContent: `${names[r.track] || r.track}, ${r.laps} vueltas, ${r.players} de ${r.max} pilotos` })), b) }) : [node('li', { className: 'empty', textContent: 'No hay salas abiertas. Creá una y compartí el código.' })]))
     },
     show(room) {
       $('browse').hidden = !!room; $('lobby').hidden = !room
-      if (!room) return
+      if (!room) return text($('navroom'), '')
       const { state } = room, host = room.isHost(), me = room.me()
-      $('roomseason').replaceChildren(...(state.season ? [node('h3', { textContent: finished(state.season) ? 'Campeonato terminado' : `Campeonato, fecha ${state.season.at + 1} de ${state.season.rounds.length}` }), ...(state.season.at ? [table(state.season, me.id, 12)] : [])] : [])); text($('lobbyname'), state.config.name); text($('copycode'), state.code)
-      $('players').replaceChildren(...state.players.map((p) => { const i = node('i'); i.style.setProperty('--c', teams[p.team % teams.length].colors[0]); return node('li', {}, i, node('span', {}, p.name + ' ', node('small', { textContent: teams[p.team % teams.length].name })), node('small', { className: p.ready || p.id === state.host ? 'ok' : '', textContent: p.id === state.host ? 'Anfitrión' : p.ready ? 'Listo' : 'Esperando' })) }))
+      $('roomseason').replaceChildren(...(state.season ? [node('h3', { textContent: finished(state.season) ? 'Campeonato terminado' : `Campeonato, fecha ${state.season.at + 1} de ${state.season.rounds.length}` }), ...(state.season.at ? [table(state.season, me.id, 12)] : [])] : [])); text($('lobbyname'), state.config.name); text($('copycode'), state.code); text($('navroom'), state.code)
+      $('players').replaceChildren(...state.players.map((p) => { const i = node('i'); i.style.setProperty('--c', tint(p.team)); return node('li', { className: p.id === me?.id ? 'me' : '' }, i, node('img', { src: portrait(p.team), alt: '', width: 900, height: 218 }), node('span', {}, node('b', { textContent: p.name }), node('small', { textContent: teams[p.team % teams.length].name })), node('small', { className: p.ready || p.id === state.host ? 'ok' : '', textContent: p.id === state.host ? 'Anfitrión' : p.ready ? 'Listo' : 'Esperando' })) }))
       document.querySelectorAll('[data-cfg]').forEach((el) => { el.disabled = !host || (!!state.season && /track|season/.test(el.dataset.cfg)); const v = state.config[el.dataset.cfg]; if (document.activeElement !== el) el.type === 'checkbox' ? (el.checked = v) : (el.value = v) })
+      refresh()
       $('ready').textContent = host ? 'Largar carrera' : me.ready ? 'No estoy listo' : 'Estoy listo'; $('ready').disabled = host && !room.canStart()
       $('chat').querySelector('ol').replaceChildren(...room.chat.map((m) => node('li', {}, node('b', { textContent: m.name + ': ' }), m.text))); $('chat').querySelector('ol').scrollTop = 1e6
     },

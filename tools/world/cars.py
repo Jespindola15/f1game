@@ -12,6 +12,7 @@ FRONT,REAR,Y=-1.801,1.601,.35
 CARS={
  # skin: conserva su pintura original; el canal alfa guarda qué es pintura.
  'amr23':{'front':1,'skin':True},
+ 'a523':{'front':1,'skin':True},
  # drop: volante, calcos minúsculos y texturas sin autor claro. paint: piezas pintadas. mask: pintura según su textura.
  'theo':{'front':1,'drop':['material','Steer','brake','tyres','rims','Material'],'paint':['Livery','Material.003','Material.004','Material.005','Material.006'],'mask':['Livery_Wings']},
 }
