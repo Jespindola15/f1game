@@ -273,6 +273,7 @@ export function timer(length=L) {
     lastSplits: [],
     delta: 0,
     invalid: false,
+    lastValid: true,
     tick(c) {
       if (!this.time && c.u < 0.1) return
       this.time += dt
@@ -285,6 +286,7 @@ export function timer(length=L) {
       }
       if (distance >= length) {
         this.last = this.time
+        this.lastValid = !this.invalid
         this.lastSplits = [...this.splits, this.last]
         this.delta = this.best ? this.last - this.best : 0
         if (!this.invalid && (!this.best || this.last < this.best)) {

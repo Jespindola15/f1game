@@ -1,15 +1,31 @@
 import * as T from 'three'
+import { groundUniforms } from './planar.js'
 // Suelos: rompe la repetición de las texturas y agrega variación a varias escalas.
 const NOISE = `float gh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1.,0.)),f.x),mix(gh(i+vec2(0.,1.)),gh(i+vec2(1.,1.)),f.x),f.y);}
 float gf(vec2 p){return gn(p)*.55+gn(p*2.13+7.)*.29+gn(p*4.7+3.)*.16;}
 `
+// Agua sobre el pavimento: oscurece, alisa, forma charcos y refleja el entorno real de ese punto.
+const WET_HEAD = `uniform sampler2D planar;uniform mat4 planarMatrix;uniform float planarOn,planarTop,wetness,dryline,rainNow,rainTime;uniform vec3 skyTone;
+float gFilm,gPuddle;
+vec2 ringlets(vec2 p,float t){vec2 c=floor(p),f=fract(p)-.5,o=vec2(gh(c),gh(c+19.7))-.5;float k=fract(t*(.7+.6*gh(c+3.3))+gh(c+7.1));vec2 r=f-o*.55;float d=length(r),w=sin((d-k*.45)*52.)*smoothstep(.07,.0,abs(d-k*.45))*(1.-k);return d>.001?r/d*w:vec2(0.);}
+`
+const WET_FILM = (lane) => `gFilm=wetness*(1.-.55*dryline*${lane ? 'exp(-pow((vLane.x-vLane.z)/2.2,2.))' : '0.'});gPuddle=gFilm>.06?smoothstep(.80-.42*gFilm,.92-.36*gFilm,gf(vSoil.xz*.13+31.)*.72+gf(vSoil.xz*.52)*.28)*smoothstep(.1,.5,gFilm):0.;`
+const WET_MIX = (dry) => `{vec3 eye=cameraPosition-vSoil;float far_=length(eye);eye/=far_;vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz);float nv=clamp(dot(eye,normalize(mix(vec3(0.,1.,0.),wn,.35))),0.,1.),F=.02+.98*pow(1.-nv,5.);
+  float water=clamp(gFilm*2.4,0.,1.),sheen=mix(${dry},mix(.62,1.,gPuddle),water);vec3 mirror=skyTone;
+  if(planarOn>.5){vec4 q=planarMatrix*vec4(vSoil,1.);vec2 uv=q.xy/q.w+wn.xz*mix(.03,.012,gPuddle);float lod=mix(planarTop*.74,mix(planarTop*.5,.4,gPuddle),water);vec3 a=textureLod(planar,uv,lod).rgb;
+    // De cerca el reflejo se estira hacia el espectador, como en el agua real.
+    a=.5*a+.25*textureLod(planar,uv+vec2(0.,.018+.02*(1.-gPuddle)),lod).rgb+.25*textureLod(planar,uv-vec2(0.,.018+.02*(1.-gPuddle)),lod).rgb;mirror=min(a,vec3(9.));}
+  outgoingLight=mix(outgoingLight,mirror,clamp(F*sheen,0.,.96));}
+#include <opaque_fragment>`
 function base(m, key, vertex, fragment) {
   const own = m.onBeforeCompile
   m.onBeforeCompile = (s, r) => {
     own?.call(m, s, r)
+    if (fragment.wet) Object.assign(s.uniforms, groundUniforms)
     s.vertexShader = 'varying vec3 vSoil;\n' + vertex.head + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvSoil=(modelMatrix*vec4(transformed,1.)).xyz;' + vertex.body)
-    s.fragmentShader = 'varying vec3 vSoil;\n' + vertex.headF + NOISE + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vSoil;\n' + vertex.headF + NOISE + (fragment.wet ? WET_HEAD : '') + s.fragmentShader
+      .replace('#include <opaque_fragment>', fragment.wet || '#include <opaque_fragment>')
       .replace('#include <map_fragment>', fragment.color).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + fragment.rough)
       .replace('#include <normal_fragment_maps>', fragment.normal)
   }
@@ -51,9 +67,14 @@ export function tarmac(m, { lane = false, level = 2, tone = 1 } = {}) {
       float dust=smoothstep(2.6,6.,off)*.10*(.4+gf(vSoil.xz*.12));
       col*=1.-clamp(rub,0.,.62)-lock*.35-seam-repair;col+=vec3(.105,.098,.085)*dust;
       gloss=clamp(rub*.75,0.,.42);` : ''}
-      diffuseColor.rgb*=col*vec3(1.05,1.,.91);`,
+      ${WET_FILM(lane)}
+      diffuseColor.rgb*=col*vec3(1.05,1.,.91)*mix(1.,.5,clamp(gFilm*1.9,0.,1.));`,
     // Áspero siempre: la goma apenas alisa. Nunca llega a verse mojado.
-    rough: 'roughnessFactor=clamp(.93-.10*big-gloss*.5+.05*mid,.62,1.);', normal: NORMALS,
+    rough: 'roughnessFactor=mix(clamp(.93-.10*big-gloss*.5+.05*mid,.62,1.),mix(.34,.07,gPuddle),clamp(gFilm*2.2,0.,1.));',
+    normal: NORMALS + `
+    if(gFilm>.04){vec3 up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);normal=normalize(mix(normal,up,clamp(gFilm*.9,0.,.8)*mix(.6,1.,gPuddle)));
+      if(rainNow>.02&&length(vViewPosition)<24.){vec2 r=ringlets(vSoil.xz*3.1,rainTime*1.7)+ringlets(vSoil.xz*4.7+8.,rainTime*2.1);normal=normalize(normal+(viewMatrix*vec4(r.x,0.,r.y,0.)).xyz*.22*rainNow*gPuddle);}}`,
+    wet: WET_MIX('.13'),
   })
 }
 export function turf(m, { level = 2, tint = [1, 1, 1], key = '' } = {}) {
@@ -84,4 +105,18 @@ export function bump(map, strength = 2) {
   for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const u = (L(i - 1, j) - L(i + 1, j)) * strength, v = (L(i, j + 1) - L(i, j - 1)) * strength, n = Math.hypot(u, v, 1), k = (j * w + i) * 4; o[k] = 127.5 + (127.5 * u) / n; o[k + 1] = 127.5 + (127.5 * v) / n; o[k + 2] = 127.5 + 127.5 / n; o[k + 3] = 255 }
   x.putImageData(im, 0, 0)
   const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return t
+}
+
+// Pintura, pianos y hormigón: misma agua y mismo reflejo, sin la textura de asfalto.
+export function slick(m, { dry = 0.16, key = 'slick' } = {}) {
+  const own = m.onBeforeCompile
+  m.onBeforeCompile = (s, r) => {
+    own?.call(m, s, r); Object.assign(s.uniforms, groundUniforms)
+    s.vertexShader = 'varying vec3 vSoil;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvSoil=(modelMatrix*vec4(transformed,1.)).xyz;')
+    s.fragmentShader = 'varying vec3 vSoil;\n' + NOISE + WET_HEAD + s.fragmentShader
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + WET_FILM(false) + 'diffuseColor.rgb*=mix(1.,.68,clamp(gFilm*1.9,0.,1.));roughnessFactor=mix(roughnessFactor,.12,clamp(gFilm*2.2,0.,1.));')
+      .replace('#include <opaque_fragment>', WET_MIX(dry.toFixed(2)))
+  }
+  m.customProgramCacheKey = () => key + dry
+  return m
 }

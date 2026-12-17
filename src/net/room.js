@@ -49,7 +49,7 @@ export function createRoom(transport, { code = null, host = false, config = {}, 
       if (known) Object.assign(known, { ...p, ready: known.ready, team: known.team })
       else if (state.players.length >= MAX_PLAYERS) return send('refused', { to: m.from, why: 'La sala está llena' })
       else if (state.phase !== 'lobby') return send('refused', { to: m.from, why: 'La carrera ya empezó' })
-      else { while (state.players.some((q) => q.team === p.team) && state.players.length < 10) p.team = (p.team + 1) % 10; state.players.push(p); emit('joined', p) }
+      else { while (state.players.some((q) => q.team === p.team) && state.players.length < 11) p.team = (p.team + 1) % 11; state.players.push(p); emit('joined', p) }
       publish()
     } else if (m.t === 'patch' && isHost() && find(m.from)) {
       const p = find(m.from); Object.assign(p, cleanPlayer({ ...p, ...m.player, id: p.id })); publish(); begin()
@@ -96,6 +96,8 @@ export function createRoom(transport, { code = null, host = false, config = {}, 
     lobby() { if (!isHost()) return; state.phase = 'lobby'; state.players.forEach((p) => { p.ready = p.loaded = false }); publish(); emit('phase', 'lobby') },
     say(text) { send('chat', { text }); say(this.me().name, text) },
     snap(data) { send('snap', data) },
+    // Campeonato de la sala: lo guarda el anfitrión y viaja con el estado, así sobrevive a un cambio de anfitrión.
+    season(s) { if (!isHost()) return; state.season = s; publish() },
     finish(data) { send('finish', data) },
     leave() { if (closed) return; send('leave'); closed = true; off(); transport.leave?.(code) },
   }

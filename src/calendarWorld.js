@@ -1,7 +1,8 @@
 import * as T from 'three'
 import {canvas,random} from './art.js'
 import {makeGround} from './world/surfaces.js'
-import {tarmac,loose} from './gfx/ground.js'
+import {tarmac,loose,slick} from './gfx/ground.js'
+import {reflective} from './gfx/probe.js'
 import {racingLine} from './ai.js'
 
 export function calendarWorld(scene,road,venue,surfaces,theme,level=2){
@@ -40,7 +41,8 @@ export function calendarWorld(scene,road,venue,surfaces,theme,level=2){
   c.fillStyle=color;c.fillRect(i*256/pattern.length,0,Math.ceil(256/pattern.length),32)
  })))
  kerb.map.wrapS=T.RepeatWrapping;kerb.map.anisotropy=8
- const gloss=level>0?std(kerb,{roughness:.58}):kerb,line=level>0?std(white,{roughness:.62,color:0xe9e8e0}):white
+ const gloss=level>0?slick(std(kerb,{roughness:.58})):kerb,line=level>0?slick(std(white,{roughness:.62,color:0xe9e8e0})):white
+ if(level>1){const s=steel;s.onBeforeCompile=q=>reflective(q);s.customProgramCacheKey=()=>'chapa'}
  // Each strip samples the same station and lateral coordinates as physics.
  // left y right aceptan una función de s para seguir muros y bordes que cambian de distancia.
  function ribbon(material,left,right,h1=0,h2=h1,repeat=6,planar=false,runs=[[0,n]]){
@@ -141,6 +143,7 @@ export function calendarWorld(scene,road,venue,surfaces,theme,level=2){
  if(theme.biome==='dry'&&!street)verge.color.set('#dccb90')
  const paint=over(new T.MeshLambertMaterial({color:theme.paint||theme.colors[0],side:T.DoubleSide}))
  for(const side of [-1,1]){
+  const pit=road.pit,clearOf=pit&&side===pit.side?[[Math.round(pit.b/road.ds),Math.round((road.raw-pit.b+pit.a)/road.ds)]]:[[0,n]]
   const W=s=>side*road.sample(s,side).wall,inset=k=>s=>side*(road.sample(s,side).wall-k),E=s=>{const p=road.sample(s,side);return side*(p.wall+p.reach)},K=side*(w+1.25)
   ribbon(line,side*(w-.18),side*w,.012)
   ribbon(gloss,side*w,K,.035,.015,6,false,runs(side,p=>p.surface==='kerb',w+.6))
@@ -151,11 +154,13 @@ export function calendarWorld(scene,road,venue,surfaces,theme,level=2){
   }
   ribbon(shade,inset(street?1.6:4),W,-.004,-.004,25.6)
   ribbon(fencing,W,W,1.2,4.4,6.4)
-  {const r=ribbon(steel,W,W,0,1.15);r.castShadow=true}
-  ribbon(ad,inset(.04),inset(.04),.06,1.16,12,false,[[-55,110]])
+  {const r=ribbon(steel,W,W,0,1.15,6,false,clearOf);if(r)r.castShadow=true}
+  ribbon(ad,inset(.04),inset(.04),.06,pit&&side===pit.side?.98:1.16,12,false,[[-55,110]])
   ribbon(outer,W,E,-.04,street?-.34:-1.3,osize,true)
   ribbon(outer,E,E,street?-.34:-1.3,-9,osize)
-  ribbon(dark,W,W,1.15,1.23)
+  ribbon(dark,W,W,1.15,1.23,6,false,clearOf)
+  // Detrás de la calle de boxes, fuera del edificio, sigue la baranda.
+  if(pit&&side===pit.side){const O=s=>side*pit.out,b0=pit.boxes.at(-1).s-14,b1=pit.boxes[0].s+14;for(const [a,b] of [[pit.a,b0],[b1,pit.b]])if(b-a>6){const q=[[Math.round((a+road.raw)/road.ds)%n,Math.round((b-a)/road.ds)]];ribbon(steel,O,O,0,1.15,6,false,q);ribbon(fencing,O,O,1.2,4.4,6.4,false,q)}}
  }
  const stripe=mat(0xffffff,canvas(1024,128,c=>{
   for(let x=0;x<4;x++)for(let y=0;y<32;y++){

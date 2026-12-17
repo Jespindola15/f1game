@@ -69,7 +69,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
   const player = entries.find((e) => e.player)
   player.next = fit('hard') === 'hard' && player.car.compound === 'hard' ? 'medium' : fit('hard')
   const S = { mode, laps, entries, player, line, phase: race ? 'grid' : 'run', t: 0, lights: 0, order: [...entries], events: [], best: 0, road, sky, full, must, scale, random }
-  const R = (S.race = createSteward(S, { road, on: race && rules, neutral: safety && !humans?.some((_, i) => i !== me) || (safety && simulateAI), must, random }))
+  const R = (S.race = createSteward(S, { road, on: race && rules, neutral: safety, authority: simulateAI, must, random }))
   const marks = []
   let tuneIn = 8, shift = 0
   const hold = 5.4 + random() * 1.6

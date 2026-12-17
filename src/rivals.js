@@ -3,7 +3,7 @@ import {teams} from './session.js'
 import {CAMBER} from './car.js'
 import {MOVER} from './gfx/layers.js'
 import {reflective} from './gfx/probe.js'
-const MAX=19,WHEELS=['fl','fr','rl','rr']
+const MAX=21,WHEELS=['fl','fr','rl','rr']
 // Rivales instanciados: carrocería y ruedas derivadas del mismo auto, con la librea
 // resuelta en el shader a partir de dos colores por instancia.
 export async function createRivals(scene,assets,quality,level=2){
@@ -46,7 +46,7 @@ export async function createRivals(scene,assets,quality,level=2){
    for(const e of list){
     if(e.player||e.out||e.car.out||k>=MAX)continue
     const a=e.old,b=e.car,mix=f=>a[f]+(b[f]-a[f])*alpha,s=mix('s'),p=road.sample(s,mix('d')),e1=mix('e')
-    root.position.set(p.x,p.y+.009,p.z);root.rotation.set(Math.atan(p.grade),-p.h-e1,Math.atan(p.bank),'YXZ');root.updateMatrix()
+    root.position.set(p.x,p.y+.009+(b.jack||0)*.1,p.z);root.rotation.set(Math.atan(p.grade),-p.h-e1,Math.atan(p.bank),'YXZ');root.updateMatrix()
     const d=cam.position.distanceTo(root.position),l=d<(quality?38:16)?0:1
     if(d>1400)continue
     const shell=shells[l],i=n[l]++

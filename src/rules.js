@@ -10,7 +10,7 @@ export const label = (p) => ({ time5: '5 segundos', time10: '10 segundos', drive
 // Cuántos se van en cada parte de la clasificación: con 22 autos, seis y seis.
 export const cut = (n) => (n > 10 ? Math.ceil((n - 10) / 2) : 0)
 const off = (w) => w.surface !== 'asphalt'
-export function createSteward(S, { road, on = true, neutral = true, must = false, random }) {
+export function createSteward(S, { road, on = true, neutral = true, authority = true, must = false, random }) {
   const R = { flag: 'verde', sector: null, sc: null, vsc: 0, blue: false, strikes: 0, log: [], overtake: false }
   const say = (text, tone = '') => { R.log.unshift({ text, tone, t: S.t }); if (R.log.length > 12) R.log.pop(); S.events.push({ type: 'race', text, tone }) }
   const give = (e, kind, why) => { if (!on || e.finish) return; const p = pen(kind, why); e.pens.push(p); say(`${label(p)} para ${e.player ? 'vos' : e.name}: ${why}`, 'bad') }
@@ -20,7 +20,7 @@ export function createSteward(S, { road, on = true, neutral = true, must = false
   const alive = (e) => !e.retired && !e.out && !e.finish
   // ---------- Neutralizaciones ----------
   function incident(e, hard) {
-    if (!on) return
+    if (!on || !authority) return
     const s = ((e.car.s % raw) + raw) % raw, mine = { s, until: S.t + (hard ? 22 : 11), by: e }
     const onTrack = Math.abs(e.car.d) < road.sample(s, e.car.d).width + 1.5
     if (!R.yellow || R.yellow.until < mine.until) { if (!R.yellow) say(`Bandera amarilla${onTrack ? ' doble' : ''} en el sector ${1 + Math.floor((s / raw) * 3)}`, 'yellow'); R.yellow = { ...mine, double: onTrack } }
@@ -93,11 +93,20 @@ export function createSteward(S, { road, on = true, neutral = true, must = false
     if ((back.blame ?? -99) > S.t - 12) return; back.blame = S.t
     if (back.human || v > 7) give(back, v > 8 ? 'time10' : 'time5', `causar una colisión con ${front.player ? 'vos' : front.name}`)
   }
+  // Estado para la sala: lo decide el anfitrión y los demás lo copian.
+  R.pack = () => (R.sc || R.vsc || R.yellow ? { sc: R.sc && [Math.round(R.sc.s), +R.sc.d.toFixed(1), +R.sc.u.toFixed(1), R.sc.phase], vsc: R.vsc && +R.vsc.toFixed(1), y: R.yellow && [Math.round(R.yellow.s), +R.yellow.until.toFixed(1), R.yellow.double ? 1 : 0] } : null)
+  R.remote = (m) => {
+    if (authority) return; const n = (x) => (Number.isFinite(+x) ? +x : 0)
+    const was = R.sc ? 'sc' : R.vsc ? 'vsc' : R.yellow ? 'y' : ''
+    R.sc = m?.sc ? Object.assign(R.sc || { out: S.t }, { s: n(m.sc[0]), d: n(m.sc[1]), u: n(m.sc[2]), phase: String(m.sc[3]).slice(0, 4) }) : null; R.vsc = m?.vsc ? n(m.vsc) : 0; R.yellow = m?.y ? { s: n(m.y[0]), until: n(m.y[1]), double: !!m.y[2], by: { retired: true, car: { u: 0 } } } : null
+    const is = R.sc ? 'sc' : R.vsc ? 'vsc' : R.yellow ? 'y' : ''
+    if (is !== was) say({ sc: 'Auto de seguridad en pista', vsc: 'Auto de seguridad virtual', y: 'Bandera amarilla' }[is] || 'Bandera verde', is ? 'yellow' : 'green')
+  }
   R.tick = (dt) => {
     if (!on) return
-    if (R.vsc && S.t > R.vsc) { if (!R.ending) { R.ending = S.t + 8; R.vsc += 8; say('Termina el auto de seguridad virtual', 'yellow') } else { R.vsc = 0; R.restart = S.t; say('Bandera verde', 'green') } }
-    if (R.yellow && S.t > R.yellow.until && (R.yellow.by.retired || R.yellow.by.car.u > 8)) { R.yellow = null; if (!R.sc && !R.vsc) say('Pista libre', 'green') }
-    pace(dt)
+    if (authority && R.vsc && S.t > R.vsc) { if (!R.ending) { R.ending = S.t + 8; R.vsc += 8; say('Termina el auto de seguridad virtual', 'yellow') } else { R.vsc = 0; R.restart = S.t; say('Bandera verde', 'green') } }
+    if (authority && R.yellow && S.t > R.yellow.until && (R.yellow.by.retired || R.yellow.by.car.u > 8)) { R.yellow = null; if (!R.sc && !R.vsc) say('Pista libre', 'green') }
+    if (authority) pace(dt)
     for (const e of S.entries) if (alive(e)) drive(e, dt)
     R.flag = S.phase === 'flag' ? 'cuadros' : R.sc ? 'sc' : R.vsc ? 'vsc' : R.yellow ? 'amarilla' : R.blue ? 'azul' : 'verde'
     // Modo adelantamiento: se mide la diferencia en una línea antes de la última curva.

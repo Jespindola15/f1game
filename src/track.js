@@ -23,5 +23,10 @@ export function track({rows,length,pit:spec}){
   const surface=r<=width||lane?'asphalt':col(3)>col(2)*.99&&r>=col(2)&&r<=col(3)?'kerb':paved?'runoff':r>=col(4)?'gravel':'grass'
   return {x:mix('x')+Math.cos(h)*d,z:mix('z')+Math.sin(h)*d,y:mix('y')+bank*(Math.abs(bank)>.06?Math.max(-width-3,Math.min(width+3,d)):d)+lift,h,grade:mix('grade'),k:mix('k'),width,wall,bank,surface,reach,inner,lane}
  }
- return {pts,ds,raw:length,sample,pit}
+ // Primer lugar libre a un costado: detrás de la defensa o, en boxes, detrás de los garajes.
+ const outer=(s,side)=>{const w=sample(s,side).wall;if(!pit||side!==pit.side)return w;const q=pit.at(s);if(!q)return w;return q.sep?pit.out+(q.s>pit.boxes.at(-1).s-16&&q.s<pit.boxes[0].s+16?14:.5):Math.max(w,q.out)}
+ // Zonas de modo recta: tramos largos y casi derechos. En Mónaco no hay.
+ const free=new Uint8Array(n);{const bend=i=>Math.abs(pts[((i%n)+n)%n].k),min=Math.round(260/ds);let a=0;while(a<n&&bend(a)<.0024)a++;for(let i=0;i<n;){const q=a+i;if(bend(q)>=.0024){i++;continue}let k=0;while(k<n&&bend(q+k)<.0024)k++;if(k>=min&&spec?.limit!==60)for(let j=Math.round(45/ds);j<k-Math.round(20/ds);j++)free[(q+j)%n]=1;i+=k}}
+ const zone=s=>!!free[Math.floor(((s%length)+length)%length/ds)%n]
+ return {pts,ds,raw:length,sample,pit,outer,zone}
 }

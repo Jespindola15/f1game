@@ -5,6 +5,8 @@ import '@fontsource/barlow-condensed/600.css'
 import '@fontsource/barlow-condensed/700.css'
 import '@fontsource/barlow-condensed/700-italic.css'
 import { compounds } from './physics.js'
+import { fullLaps, label } from './rules.js'
+import { standings, teamStandings, finished } from './season.js'
 import { teams } from './session.js'
 import { outlinePath } from './outline.js'
 import { THEMES } from './world/themes.js'
@@ -15,7 +17,7 @@ const text = (el, s) => { if (el.textContent !== s) el.textContent = s }
 const node = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 
 // ---------- Menú ----------
-const prefs = ['assist', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'name', 'team']
+const prefs = ['aids', 'pitassist', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team']
 export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, onResume, onRestart, onQuit, gfx, onGraphics, onAgain, onMenu }) {
   const value = (k) => ($(k).type === 'checkbox' ? $(k).checked : $(k).value)
   teams.forEach((t, i) => $('team').add(new Option(t.name, i)))
@@ -25,7 +27,7 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   const hud = () => $('hud').style.setProperty('--s', $('hudsize').value / 100)
   const pilot = () => text($('pilot'), ($('name').value || 'Vos') + ', con neumático ' + compounds[compound].name.toLowerCase())
   graphics(gfx, onGraphics)
-  for (const [id, c] of Object.entries(compounds)) {
+  for (const [id, c] of Object.entries(compounds).filter(([, c]) => !c.rain)) {
     const i = node('i'); i.style.setProperty('--c', c.color)
     const input = node('input', { type: 'radio', name: 'compound', value: id, checked: id === compound })
     input.onchange = () => { compound = id; info(); save(); onPanel('compound') }
@@ -33,6 +35,8 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   }
   const info = () => text($('compoundinfo'), { soft: 'Agarra más y se gasta rápido. Ideal para una vuelta.', medium: 'Equilibrio entre ritmo y duración.', hard: 'Aguanta carreras largas, tarda en dar ritmo.' }[compound])
   info(); hud(); pilot()
+  const full = fullLaps(venue.id, venue.length), far = () => { const n = Number($('laps').value) || 1; text($('distance'), `${Math.round((n / full) * 100)} % de la distancia oficial (${full} vueltas).${n >= 8 ? ' Dos compuestos obligatorios.' : ' Desde 8 vueltas, dos compuestos obligatorios.'}`) }
+  far(); $('laps').oninput = far
   const colors = THEMES[venue.id].kerb; ['--k1', '--k2', '--k3'].forEach((k, i) => document.documentElement.style.setProperty(k, colors[i % colors.length]))
   text($('trackname'), venue.name); text($('trackinfo'), `${venue.country}, ${(venue.length / 1000).toFixed(3).replace('.', ',')} km${THEMES[venue.id].night ? ', carrera nocturna' : ''}`)
   for (const v of venues) {
@@ -44,7 +48,7 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   let open = null
   function panel(id) {
     open = id === open ? null : id
-    for (const s of ['tracks', 'race', 'rooms', 'garage', 'settings', 'keys']) $(s).hidden = s !== open
+    for (const s of ['tracks', 'race', 'season', 'rooms', 'garage', 'settings', 'keys']) $(s).hidden = s !== open
     document.querySelectorAll('[data-panel]').forEach((b) => b.setAttribute('aria-expanded', b.dataset.panel === open))
     onPanel(open)
   }
@@ -90,26 +94,46 @@ function graphics(gfx, apply) {
 }
 
 // ---------- Información en pista ----------
-const heat = (t) => (t < 72 ? '#5cb8ff' : t < 108 ? '#14c46b' : t < 122 ? '#ffd21f' : '#ff4b3e')
+const heat = (t, c) => (t < c.low ? '#5cb8ff' : t < c.high ? '#14c46b' : t < c.high + 14 ? '#ffd21f' : '#ff4b3e')
+const FLAGS = { amarilla: ['Bandera amarilla: prohibido adelantar', '#ffd21f', '#14181d'], sc: ['Auto de seguridad', '#ffd21f', '#14181d'], vsc: ['Auto de seguridad virtual', '#ffd21f', '#14181d'], azul: ['Bandera azul: dejá pasar', '#1d6fe0', '#fff'], cuadros: ['Final', '#fff', '#111'], verde: ['Bandera verde', '#12a85c', '#fff'] }
 export function createHud(track) {
   const map = $('map').getContext('2d'), { at, d } = outlinePath(track.pts), line = new Path2D(d), leds = $('leds'), lights = [...$('lights').children], tyres = [...$('tyres').querySelectorAll('span')], sectors = [...$('sectors').children]
   for (let i = 0; i < 15; i++) leds.append(node('i'))
   const ledColor = (i) => (i < 5 ? '#14c46b' : i < 10 ? '#ff4b3e' : '#a259ff')
-  let until = 0, lastTower = ''
+  const chips = Object.fromEntries(Object.entries(compounds).map(([k, c]) => { const i = node('i', { textContent: c.tag }); i.style.setProperty('--t', c.color); $('boxtyres').append(i); return [k, i] }))
+  let until = 0, lastTower = '', green = 0, was = 'verde', logged = null
   const damageColor = (x) => (x < 0.06 ? '#6f7c88' : x < 0.35 ? '#ffd21f' : x < 0.7 ? '#ff9233' : '#ff3b30')
+  const minutes = (s) => (s < 60 ? `${s} s` : `${Math.round(s / 60)} min`)
+  function flags(R) {
+    const f = R.flag; if (f === 'verde' && was !== 'verde' && was !== 'azul') green = performance.now() + 3500; was = f
+    const show = f !== 'verde' ? f : performance.now() < green ? 'verde' : null, bar = $('flagbar'); bar.hidden = !show; if (!show) return
+    const [t, bg, ink] = FLAGS[show]; bar.dataset.f = show; text(bar, show === 'sc' && R.sc?.phase === 'in' ? 'El auto de seguridad vuelve a boxes' : show === 'amarilla' && R.yellow?.double ? 'Doble amarilla: peligro en pista' : t); bar.style.setProperty('--f', bg); bar.style.setProperty('--i', ink)
+  }
+  function weather(sky) {
+    text($('skynow'), sky.rain > 0.55 ? 'Lluvia fuerte' : sky.rain > 0.04 ? 'Llueve' : sky.wet > 0.17 ? 'Pista mojada' : sky.wet > 0.05 ? 'Pista húmeda' : sky.cloud > 0.6 ? 'Nublado' : 'Seco')
+    const f = sky.forecast?.(); text($('skynext'), f ? (f.rain ? `Lluvia en ${minutes(f.in)}` : `Para en ${minutes(f.in)}`) : `Pista ${Math.round(sky.track)}°`); $('water').style.width = sky.wet * 100 + '%'
+  }
+  function box(S, e) {
+    const race = S.mode === 'race', p = e.pit; $('box').hidden = !race; if (!race) return
+    $('box').classList.toggle('on', !!e.boxIn || !!p); const pend = e.pens.filter((q) => !q.done)
+    text($('boxstate'), p?.stopped && !p.done ? (p.t < p.hold ? `Penalización ${Math.max(0, p.hold - p.t).toFixed(1)} s` : `Cambio ${Math.max(0, p.t - p.hold).toFixed(1)} s`) : p ? (p.done ? 'Salida de boxes' : 'En boxes') : e.boxIn ? 'Entrás en esta vuelta' : 'Boxes'); text($('boxkey'), p ? '' : e.boxIn ? 'P cancela' : 'P para entrar')
+    for (const [k, el] of Object.entries(chips)) { el.classList.toggle('on', e.next === k); el.classList.toggle('none', !e.sets.some((q) => q.kind === k && !q.used)) }
+    const c = e.car, wing = Math.max(c.damage.wl, c.damage.wr) > 0.12, need = S.must && e.used.size < 2 && ![...e.used].some((k) => k === 'inter' || k === 'wet')
+    text($('boxinfo'), [...pend.map((q) => `${label(q)}: ${q.why}`), wing ? 'Cambia el alerón delantero' : '', need ? 'Falta usar otro compuesto' : '', S.race.strikes ? `Límites de pista: ${S.race.strikes}` : ''].filter(Boolean).slice(0, 3).join('\n'))
+  }
   return {
     note(s, ms = 1700, flag = false) { text($('notice'), s); $('notice').classList.toggle('flag', flag); until = performance.now() + ms },
     lights(n, show) { $('lights').hidden = !show; lights.forEach((l, i) => l.classList.toggle('on', i < n)) },
-    update(S, input, now, road, player) {
-      const e = S.player, c = e.car, k = e.clock, race = S.mode === 'race'
+    update(S, input, now, road) {
+      const e = S.player, c = e.car, k = e.clock, race = S.mode === 'race', kind = compounds[c.compound]
       if (now > until) text($('notice'), '')
-      $('speed').innerHTML = `<b>${c.u < -0.3 ? 'R' : c.gear}</b>${Math.abs(Math.round(c.u * 3.6))} <small>km/h</small>`
+      $('speed').innerHTML = `<b>${c.u < -0.3 ? 'R' : c.gear}</b>${Math.abs(Math.round(c.u * 3.6))} <small>${c.limiter ? 'límite' : 'km/h'}</small>`
       const lit = Math.max(0, Math.round(((c.rpm - 8600) / 5200) * 15));[...leds.children].forEach((l, i) => (l.style.background = i < lit ? ledColor(i) : ''))
       $('ers').style.width = c.ers + '%'; $('ers').style.background = c.boost ? '#fff' : ''
-      $('drs').classList.toggle('on', c.drs); $('gas').style.height = (input.gas || 0) * 100 + '%'; $('brake').style.height = (input.brake || 0) * 100 + '%'
-      text($('lap'), race ? `Vuelta ${Math.min(S.laps, e.done + 1)} de ${S.laps}` : 'Vuelta ' + k.lap)
-      text($('position'), race ? `P${e.pos} de ${S.entries.length}` : k.invalid ? 'No cuenta' : '')
-      text($('time'), fmt(k.time)); $('time').classList.toggle('bad', k.invalid)
+      $('drs').classList.toggle('on', c.drs); $('over').classList.toggle('on', !!c.over); $('gas').style.height = (input.gas || 0) * 100 + '%'; $('brake').style.height = (input.brake || 0) * 100 + '%'
+      text($('lap'), race ? `Vuelta ${Math.min(S.laps, e.done + 1)} de ${S.laps}` : S.quali ? `Q${S.quali.part}` : 'Vuelta ' + k.lap)
+      text($('position'), race ? `P${e.pos} de ${S.entries.length}` : S.quali ? (S.quali.left === 1 ? 'Último intento' : `${S.quali.left} intentos`) : k.invalid ? 'No cuenta' : '')
+      text($('time'), S.quali && c.s < 0 ? 'Lanzada' : fmt(k.time)); $('time').classList.toggle('bad', k.invalid)
       const D = k.live ?? (k.best ? k.delta : null), bar = $('delta').firstChild
       text($('delta').lastChild, D == null ? '' : (D >= 0 ? '+' : '−') + Math.abs(D).toFixed(3))
       if (D != null) { const w = Math.min(50, Math.abs(D) * 40); bar.style.width = w + '%'; bar.style.left = D > 0 ? '50%' : 50 - w + '%'; bar.style.right = 'auto'; bar.style.background = D > 0 ? '#c22a22' : '#0c9a52' }
@@ -119,33 +143,68 @@ export function createHud(track) {
         text(el, t ? t.toFixed(2) : 'S' + (i + 1)); el.className = t ? (!b || t <= b + 1e-6 ? 'best' : t < b * 1.004 ? 'up' : 'down') : i === done.length ? 'now' : ''
       })
       text($('best'), k.best ? 'Mejor ' + fmt(k.best) : 'Sin mejor vuelta'); text($('lastlap'), k.last ? 'Última ' + fmt(k.last) : '')
-      c.wheels.forEach((w, i) => { const h = `${Math.round(w.temp)}°<small>${Math.round(100 - w.wear * 100)} %</small>`; if (tyres[i].dataset.h !== h) { tyres[i].innerHTML = h; tyres[i].dataset.h = h; tyres[i].style.setProperty('--t', heat(w.temp)) } })
-      $('dwl').style.fill = damageColor(c.damage.wl); $('dwr').style.fill = damageColor(c.damage.wr); for (let i = 0; i < 4; i++) { const w = $('dw' + i), x = c.damage['w' + i]; w.style.fill = damageColor(x); w.style.opacity = x >= 1 ? 0.15 : 1 } $('dtail').style.fill = damageColor(Math.max(c.damage.rear, c.damage.engine)); $('dleft').style.fill = damageColor(c.damage.left * 0.8); $('dright').style.fill = damageColor(c.damage.right * 0.8)
+      c.wheels.forEach((w, i) => { const t = w.core * 0.6 + w.temp * 0.4, h = `${Math.round(t)}°<small>${Math.round(100 - w.wear * 100)} %</small>`; if (tyres[i].dataset.h !== h) { tyres[i].innerHTML = h; tyres[i].dataset.h = h; tyres[i].style.setProperty('--t', heat(t, kind)) } })
+      $('dwl').style.fill = damageColor(c.damage.wl); $('dwr').style.fill = damageColor(c.damage.wr); for (let i = 0; i < 4; i++) { const w = $('dw' + i), x = c.damage['w' + i]; w.style.fill = x < 0.06 ? kind.color : damageColor(x); w.style.opacity = x >= 1 ? 0.15 : 1 } $('dtail').style.fill = damageColor(Math.max(c.damage.rear, c.damage.engine)); $('dleft').style.fill = damageColor(c.damage.left * 0.8); $('dright').style.fill = damageColor(c.damage.right * 0.8)
+      flags(S.race); weather(S.sky); box(S, e)
+      const top = S.race.log[0]; if (top !== logged || S.race.log.length === 0) { logged = top; $('control').replaceChildren() }
+      const recent = S.race.log.filter((q) => S.t - q.t < 11).slice(0, 3), key = recent.map((q) => q.text).join(); if ($('control').dataset.k !== key) { $('control').dataset.k = key; $('control').replaceChildren(...recent.map((q) => node('li', { className: q.tone, textContent: q.text }))) }
       // Autos al costado que no se ven en los espejos.
       let L = 0, R = 0
-      for (const o of S.entries) { if (o === e || o.out) continue; let g = o.car.s - c.s; g -= Math.round(g / road.raw) * road.raw; const q = o.car.d - c.d; if (Math.abs(g) < 7 && Math.abs(q) < 5.5) q < 0 ? (L = 1) : (R = 1) }
+      for (const o of S.entries) { if (o === e || o.out || o.car.out) continue; let g = o.car.s - c.s; g -= Math.round(g / road.raw) * road.raw; const q = o.car.d - c.d; if (Math.abs(g) < 7 && Math.abs(q) < 5.5) q < 0 ? (L = 1) : (R = 1) }
       $('sideL').style.opacity = L; $('sideR').style.opacity = R
-      map.clearRect(0, 0, 430, 215); map.lineJoin = 'round'; map.lineWidth = 9; map.strokeStyle = '#10161dcc'; map.stroke(line); map.lineWidth = 5; map.strokeStyle = '#fff'; map.stroke(line)
+      map.clearRect(0, 0, 430, 215); map.lineJoin = 'round'; map.lineWidth = 9; map.strokeStyle = '#10161dcc'; map.stroke(line); map.lineWidth = 5; map.strokeStyle = S.race.sc || S.race.vsc ? '#ffd21f' : '#fff'; map.stroke(line)
+      if (S.race.yellow) { map.beginPath(); for (let q = -240; q <= 60; q += 20) { const p = road.sample(S.race.yellow.s + q), [x, y] = at(p.x, p.z); q === -240 ? map.moveTo(x, y) : map.lineTo(x, y) } map.strokeStyle = '#ffd21f'; map.lineWidth = 8; map.stroke() }
       const dot = (o, r, color) => { const p = road.sample(o.s, o.d), [x, y] = at(p.x, p.z); map.beginPath(); map.arc(x, y, r, 0, 7); map.fillStyle = color; map.fill(); map.lineWidth = 2; map.strokeStyle = '#10161d'; map.stroke() }
-      for (const o of S.entries) if (o !== e && !o.out) dot(o.car, 6, teams[o.team % 10].colors[0])
+      for (const o of S.entries) if (o !== e && !o.out && !o.car.out) dot(o.car, 6, teams[o.team % teams.length].colors[0])
+      if (S.race.sc) dot(S.race.sc, 7, '#ff9d1f')
       dot(c, 9, '#ffd21f')
     },
     tower(S) {
-      const show = S.mode === 'race'; $('tower').hidden = !show
+      const show = S.mode === 'race' || !!S.quali; $('tower').hidden = !show
       if (!show) return
-      const rows = S.order.filter((e) => !e.out).map((e, i) => [e.pos, e.name, i ? (e.finish ? 'Llegó' : '+' + e.gap.toFixed(1)) : e.finish ? 'Llegó' : 'Líder', teams[e.team % 10].colors[0], e.player]), key = JSON.stringify(rows)
+      const rows = S.quali ? S.quali.board().map((e, i) => [i + 1, e.name, e.time ? (i ? '+' + (e.time - S.quali.board()[0].time).toFixed(3) : fmt(e.time)) : '', teams[e.team % teams.length].colors[0], e.me, null, i === S.quali.limit()])
+        : S.order.filter((e) => !e.out).map((e, i) => [e.pos, e.name, e.retired ? 'DNF' : e.dsq ? 'DSQ' : e.pit ? 'Boxes' : i ? (e.finish ? 'Llegó' : '+' + e.gap.toFixed(1)) : e.finish ? 'Llegó' : 'Líder', teams[e.team % teams.length].colors[0], e.player, compounds[e.car.compound].color, false, e.retired]), key = JSON.stringify(rows)
       if (key === lastTower) return rows
       lastTower = key
-      $('tower').replaceChildren(...rows.map(([p, n, g, c, me]) => { const i = node('i'); i.style.setProperty('--c', c); return node('li', { className: me ? 'me' : '' }, String(p), i, node('span', { textContent: n }), node('span', { textContent: g })) }))
+      const mine = rows.findIndex((r) => r[4]), shown = rows.length > 14 ? rows.filter((_, i) => i < 5 || Math.abs(i - mine) < 5 || i > rows.length - 1 - Math.max(0, 14 - 5 - 9)) : rows
+      $('tower').replaceChildren(...shown.map(([p, n, g, c, me, t, cut, out]) => { const i = node('i'), dot = node('em'); i.style.setProperty('--c', c); t ? dot.style.setProperty('--t', t) : (dot.style.visibility = 'hidden'); const li = node('li', { className: [me ? 'me' : '', out ? 'in' : ''].join(' ') }, String(p), i, node('span', { textContent: n }), dot, node('span', { textContent: g })); if (cut) li.style.borderTop = '3px solid #ff3b30'; return li }))
       return rows
     },
   }
 }
-export function showResults(S, room) {
-  const list = S.order.filter((e) => !e.out), first = list[0]?.finish, me = S.player
-  text($('resulttitle'), me.pos === 1 ? 'Ganaste la carrera' : `Terminaste ${me.pos}.º`)
-  $('results').querySelector('tbody').replaceChildren(...list.map((e) => node('tr', { className: e.player ? 'me' : '' }, ...[e.pos, e.name, e.finish ? (e.pos === 1 || !first ? fmt(e.finish) : '+' + (e.finish - first).toFixed(3)) + (e.penalty ? ` (+${e.penalty} s)` : '') : 'En pista', e.clock.best ? fmt(e.clock.best) : ''].map((v) => node('td', { textContent: v })))))
-  $('again').textContent = room ? 'Volver a la sala' : 'Correr otra vez'; $('results').hidden = false
+const cells = (tag, list) => list.map((v) => node(tag, { textContent: v }))
+export const raceTime = (e, first) => (e.dsq ? 'Descalificado' : e.retired ? 'DNF' : e.finish ? (e.pos === 1 || !first ? fmt(e.finish) : '+' + (e.finish - first).toFixed(3)) + (e.penalty ? ` (+${e.penalty} s)` : '') : 'En pista')
+export function showResults(S, { room, season, points, me = 'me', next } = {}) {
+  const list = S.order.filter((e) => !e.out), first = list[0]?.finish, mine = S.player
+  text($('resulttitle'), mine.dsq ? 'Descalificado: ' + mine.dsq : mine.retired ? 'Abandono' : mine.pos === 1 ? 'Ganaste la carrera' : `Terminaste ${mine.pos}.º`)
+  $('resulthead').replaceChildren(...cells('th', ['Pos.', 'Piloto', 'Tiempo', 'Mejor vuelta', 'Paradas', ...(points ? ['Puntos'] : [])]))
+  $('results').querySelector('tbody').replaceChildren(...list.map((e) => node('tr', { className: e.player ? 'me' : '' }, ...cells('td', [e.retired ? '' : e.pos, e.name, raceTime(e, first), e.bestLap ? fmt(e.bestLap) : '', e.stops || '', ...(points ? [points[e.id] || ''] : [])]))))
+  $('resultseason').replaceChildren(...(season ? [node('h3', { textContent: finished(season) ? `${standings(season)[0].name} es campeón` : `Campeonato, fecha ${season.at} de ${season.rounds.length}` }), table(season, me, 8)] : []))
+  buttons(next, room ? 'Volver a la sala' : 'Correr otra vez', !!season && !room)
+}
+function buttons(next, again, hide = false) { $('nextstep').hidden = !next; if (next) { $('nextstep').textContent = next[0]; $('nextstep').onclick = next[1] } $('again').hidden = hide || !again; $('again').textContent = again || ''; $('results').hidden = false }
+export function showQuali(Q, board, keep, next) {
+  const mine = board.findIndex((r) => r.me), first = board[0]?.time
+  text($('resulttitle'), Q.part === 3 || Q.over ? (Q.order[0] === board[mine]?.id ? 'Pole position' : `Largás ${Q.order.indexOf(board[mine].id) + 1}.º`) : `Q${Q.part}: pasaste a la siguiente parte`)
+  $('resulthead').replaceChildren(...cells('th', ['Pos.', 'Piloto', 'Tiempo', 'Diferencia']))
+  $('results').querySelector('tbody').replaceChildren(...board.map((r, i) => node('tr', { className: [r.me ? 'me' : '', i === keep ? 'cut' : ''].join(' ') }, ...cells('td', [i + 1, r.name, r.time ? fmt(r.time) : 'Sin tiempo', r.time && i ? '+' + (r.time - first).toFixed(3) : '']))))
+  $('resultseason').replaceChildren(); buttons(next, null)
+}
+// ---------- Campeonato ----------
+export function table(season, me, limit = 99) {
+  const rows = standings(season), list = rows.filter((d, i) => i < limit || d.id === me)
+  return node('table', {}, node('thead', {}, node('tr', {}, ...cells('th', ['Pos.', 'Piloto', 'Victorias', 'Podios', 'Puntos']))), node('tbody', {}, ...list.map((d) => node('tr', { className: d.id === me ? 'me' : '' }, ...cells('td', [rows.indexOf(d) + 1, d.name, d.wins, d.pods, d.pts])))))
+}
+export function seasonView({ venues, onCreate, onGo, onDrop }) {
+  $('createseason').onclick = () => onCreate({ rounds: Number($('seasonrounds').value), part: Number($('seasondist').value), level: $('seasonlevel').value }); $('goseason').onclick = onGo; $('dropseason').onclick = onDrop
+  const name = (id) => venues.find((v) => v.id === id)?.name || id
+  return (s) => {
+    $('newseason').hidden = !!s; $('runseason').hidden = !s; if (!s) return
+    const over = finished(s), top = standings(s); text($('seasonnext'), over ? `${top[0]?.name} es campeón con ${top[0]?.pts} puntos.` : `Fecha ${s.at + 1} de ${s.rounds.length}: ${name(s.rounds[s.at])}.`); $('goseason').hidden = over; text($('goseason'), over ? '' : 'Ir a la clasificación')
+    const rounds = node('div', { className: 'rounds' }, ...s.rounds.map((r, i) => node('i', { className: i < s.at ? 'past' : i === s.at ? 'now' : '', textContent: name(r) })))
+    const t = teamStandings(s), box = node('table', {}, node('thead', {}, node('tr', {}, ...cells('th', ['Pos.', 'Equipo', 'Victorias', 'Puntos']))), node('tbody', {}, ...t.map((q, i) => node('tr', {}, ...cells('td', [i + 1, teams[q.team].name, q.wins, q.pts])))))
+    $('seasontables').replaceChildren(rounds, ...(top.length ? [node('h3', { textContent: 'Pilotos' }), table(s, 'me'), node('h3', { textContent: 'Equipos' }), box] : []))
+  }
 }
 
 // ---------- Salas ----------
@@ -168,9 +227,9 @@ export function lobbyView({ onCreate, onJoin, onReady, onLeave, onConfig, onChat
       $('browse').hidden = !!room; $('lobby').hidden = !room
       if (!room) return
       const { state } = room, host = room.isHost(), me = room.me()
-      text($('lobbyname'), state.config.name); text($('copycode'), state.code)
-      $('players').replaceChildren(...state.players.map((p) => { const i = node('i'); i.style.setProperty('--c', teams[p.team].colors[0]); return node('li', {}, i, node('span', {}, p.name + ' ', node('small', { textContent: teams[p.team].name })), node('small', { className: p.ready || p.id === state.host ? 'ok' : '', textContent: p.id === state.host ? 'Anfitrión' : p.ready ? 'Listo' : 'Esperando' })) }))
-      document.querySelectorAll('[data-cfg]').forEach((el) => { el.disabled = !host; const v = state.config[el.dataset.cfg]; if (document.activeElement !== el) el.type === 'checkbox' ? (el.checked = v) : (el.value = v) })
+      $('roomseason').replaceChildren(...(state.season ? [node('h3', { textContent: finished(state.season) ? 'Campeonato terminado' : `Campeonato, fecha ${state.season.at + 1} de ${state.season.rounds.length}` }), ...(state.season.at ? [table(state.season, me.id, 12)] : [])] : [])); text($('lobbyname'), state.config.name); text($('copycode'), state.code)
+      $('players').replaceChildren(...state.players.map((p) => { const i = node('i'); i.style.setProperty('--c', teams[p.team % teams.length].colors[0]); return node('li', {}, i, node('span', {}, p.name + ' ', node('small', { textContent: teams[p.team % teams.length].name })), node('small', { className: p.ready || p.id === state.host ? 'ok' : '', textContent: p.id === state.host ? 'Anfitrión' : p.ready ? 'Listo' : 'Esperando' })) }))
+      document.querySelectorAll('[data-cfg]').forEach((el) => { el.disabled = !host || (!!state.season && /track|season/.test(el.dataset.cfg)); const v = state.config[el.dataset.cfg]; if (document.activeElement !== el) el.type === 'checkbox' ? (el.checked = v) : (el.value = v) })
       $('ready').textContent = host ? 'Largar carrera' : me.ready ? 'No estoy listo' : 'Estoy listo'; $('ready').disabled = host && !room.canStart()
       $('chat').querySelector('ol').replaceChildren(...room.chat.map((m) => node('li', {}, node('b', { textContent: m.name + ': ' }), m.text))); $('chat').querySelector('ol').scrollTop = 1e6
     },

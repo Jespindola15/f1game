@@ -64,13 +64,13 @@ export function solar(kind) {
   return { dir: new T.Vector3(Math.cos(b) * r, y, Math.sin(b) * r), turn: a - b, flat }
 }
 // Cúpula: medio cielo en 4K, horizonte fundido con la niebla y el disco solar en HDR.
-export function createSky(scene, kind, texture, sun, turn, fog) {
+export function createSky(scene, kind, texture, sun, turn, fog, second = null) {
   const night = kind === 'night'
   const m = new T.ShaderMaterial({
     side: T.BackSide, depthWrite: false, fog: false, toneMapped: false,
-    uniforms: { map: { value: texture }, turn: { value: turn }, sun: { value: sun }, disc: { value: 1 }, fogTone: { value: fog }, sunTint: { value: new T.Vector3(...(MOODS[kind].tint)) } },
+    uniforms: { map: { value: texture }, map2: { value: second }, cloudy: { value: 0 }, gloom: { value: 0 }, turn: { value: turn }, sun: { value: sun }, disc: { value: 1 }, fogTone: { value: fog }, sunTint: { value: new T.Vector3(...(MOODS[kind].tint)) } },
     vertexShader: 'varying vec3 ray;void main(){ray=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);p.z=p.w*.99999;gl_Position=p;}',
-    fragmentShader: `varying vec3 ray;uniform sampler2D map;uniform float turn,disc;uniform vec3 sun,fogTone,sunTint;
+    fragmentShader: `varying vec3 ray;uniform sampler2D map,map2;uniform float turn,disc,cloudy,gloom;uniform vec3 sun,fogTone,sunTint;
     float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
     void main(){vec3 d=normalize(ray),c;float h=max(d.y,0.);
     ${night ? `c=mix(vec3(.011,.014,.028),vec3(.0022,.0034,.0085),smoothstep(0.,.55,h))+vec3(.05,.036,.026)*exp(-h*13.);
@@ -78,6 +78,7 @@ export function createSky(scene, kind, texture, sun, turn, fog) {
     : `float a=atan(d.z,d.x)+turn;vec2 uv=vec2(fract(a/6.2831853+.5),asin(clamp(h,0.,1.))/1.5707963);
       vec3 t=textureLod(map,uv,0.).rgb;t+=(hash(gl_FragCoord.xy)-.5)/255.;t=pow(clamp(t,0.,.985),vec3(2.2));c=t/(1.-t);
       ${kind === 'dusk' || kind === 'overcast' ? '' : 'float q=dot(d,sun);c+=sunTint*(smoothstep(.99985,.99996,q)*90.+pow(max(q,0.),900.)*3.);'}`}
+      ${night ? 'c=mix(c,fogTone*(.5+.6*h),cloudy*.9);' : `if(cloudy>.003){vec3 o=textureLod(map2,uv,0.).rgb;o+=(hash(gl_FragCoord.xy+3.)-.5)/255.;o=pow(clamp(o,0.,.985),vec3(2.2));o=o/(1.-o)*mix(vec3(1.),vec3(.62,.66,.72),gloom);c=mix(c,o,cloudy);}`}
       c=mix(fogTone,c,smoothstep(-.004,${night ? '.05' : '.085'},d.y));
       gl_FragColor=vec4(min(c,vec3(disc>.5?80.:7.)),1.);}`,
   })

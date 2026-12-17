@@ -1,15 +1,17 @@
 // Opciones gráficas. Los perfiles son puntos de partida; cada ajuste se puede cambiar por separado.
 export const PROFILES = {
-  Rendimiento: { reflect: 0, faces: 1, mirrors: 0, shadow: 512, range: 45, ao: 0, aa: 'fxaa', materials: 0, vegetation: 0, distance: 0, scale: 0.75, bloom: false, blur: 0, exposure: 1 },
-  Equilibrado: { reflect: 128, faces: 1, mirrors: 15, shadow: 1024, range: 70, ao: 1, aa: 'fxaa', materials: 1, vegetation: 1, distance: 1, scale: 0.9, bloom: true, blur: 0, exposure: 1 },
-  Alto: { reflect: 256, faces: 1, mirrors: 30, shadow: 2048, range: 100, ao: 2, aa: 'msaa4', materials: 2, vegetation: 2, distance: 1, scale: 1, bloom: true, blur: 0.35, exposure: 1 },
-  Ultra: { reflect: 512, faces: 2, mirrors: 60, shadow: 4096, range: 150, ao: 3, aa: 'msaa4', materials: 3, vegetation: 2, distance: 2, scale: 1, bloom: true, blur: 0.5, exposure: 1 },
+  Rendimiento: { reflect: 0, faces: 1, mirrors: 0, rear: 30, road: 0, shadow: 512, range: 45, ao: 0, aa: 'fxaa', materials: 0, vegetation: 0, distance: 0, scale: 0.75, bloom: false, blur: 0, exposure: 1 },
+  Equilibrado: { reflect: 128, faces: 1, mirrors: 15, rear: 30, road: 0.33, shadow: 1024, range: 70, ao: 1, aa: 'fxaa', materials: 1, vegetation: 1, distance: 1, scale: 0.9, bloom: true, blur: 0, exposure: 1 },
+  Alto: { reflect: 256, faces: 1, mirrors: 30, rear: 60, road: 0.5, shadow: 2048, range: 100, ao: 2, aa: 'msaa4', materials: 2, vegetation: 2, distance: 1, scale: 1, bloom: true, blur: 0.35, exposure: 1 },
+  Ultra: { reflect: 512, faces: 2, mirrors: 60, rear: 60, road: 0.75, shadow: 4096, range: 150, ao: 3, aa: 'msaa4', materials: 3, vegetation: 2, distance: 2, scale: 1, bloom: true, blur: 0.5, exposure: 1 },
 }
 // [clave, rótulo, opciones [valor, texto], necesita recargar]
 export const FIELDS = [
   ['reflect', 'Reflejos del auto', [[0, 'Sólo cielo'], [128, '128 px'], [256, '256 px'], [512, '512 px']]],
   ['faces', 'Frecuencia de reflejos', [[1, '1 cara por cuadro'], [2, '2 caras por cuadro'], [3, '3 caras por cuadro']]],
-  ['mirrors', 'Retrovisores', [[0, 'Apagados'], [15, '15 Hz'], [30, '30 Hz'], [60, '60 Hz']]],
+  ['road', 'Reflejos en la pista', [[0, 'Sólo cielo'], [0.33, 'Con agua'], [0.5, 'Siempre'], [0.75, 'Siempre, alta']]],
+  ['rear', 'Retrovisor superior', [[0, 'No'], [15, '15 Hz'], [30, '30 Hz'], [60, '60 Hz']]],
+  ['mirrors', 'Espejos del auto', [[0, 'Apagados'], [15, '15 Hz'], [30, '30 Hz'], [60, '60 Hz']]],
   ['shadow', 'Calidad de sombras', [[0, 'Sin sombras'], [512, '512'], [1024, '1024'], [2048, '2048'], [4096, '4096']]],
   ['range', 'Distancia de sombras', [[45, '45 m'], [70, '70 m'], [100, '100 m'], [150, '150 m']]],
   ['ao', 'Oclusión ambiental', [[0, 'No'], [1, 'Baja'], [2, 'Media'], [3, 'Alta']]],
