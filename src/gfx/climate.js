@@ -17,7 +17,7 @@ export function createClimate({ scene, dome, sunlight, kind, quality, env, hemi 
       hemi.color.copy(h0).lerp(night ? h0 : hG, shown).multiplyScalar(1 - 0.22 * sky.rain); hemi.groundColor.copy(g0).lerp(night ? g0 : gG, shown)
       scene.fog.color.copy(fog0).lerp(fogGrey, shown).multiplyScalar(1 - 0.18 * sky.rain); scene.fog.density = dens * (1 + 0.5 * shown + 3.4 * sky.rain)
       dome.material.uniforms.fogTone.value.copy(scene.fog.color)
-      U.skyTone.value.copy(scene.fog.color).lerp(hemi.color, 0.2)
+      U.skyTone.value.copy(scene.fog.color).lerp(hemi.color, 0.2).multiplyScalar(night ? 0.3 : 1)
       // El entorno de los materiales cambia cuando el cielo ya se parece: el salto no se nota.
       const want = !night && env && shown > 0.5 ? env : clear; if (scene.environment !== want) scene.environment = want
       scene.environmentIntensity = envI * (night ? 1 : 1 - 0.18 * sky.rain)

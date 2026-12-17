@@ -82,3 +82,24 @@ test('wheels spin true and broken parts come off', async ({ page }) => {
   expect(r.hidden).toBe(true); expect(r.loose).toBeGreaterThanOrEqual(3)
   expect(errors).toEqual([])
 })
+
+test('rain, pit stop, flags and championship panel', async ({ page }, info) => {
+  const errors = watch(page)
+  await page.goto('/?track=monza&test=1&still=1')
+  await page.waitForFunction('window.apex', null, { timeout: 150000 })
+  const r = await page.evaluate(() => {
+    const A = window.apex, out = {}
+    A.setSession({ mode: 'race', laps: 4, rivals: 5, weather: 'heavy', seed: 5, start: 5, compound: 'medium', pitAssist: true }); A.drive(); A.autopilot(true)
+    out.start = A.S.player.car.compound; A.S.pickTyre('inter'); A.S.callBox()
+    A.skip(240, (S) => S.player.pit?.stopped); out.stopped = !!A.S.player.pit?.stopped; out.limit = A.S.player.car.u
+    A.skip(60, (S) => !S.player.pit); out.stops = A.S.player.stops; out.after = A.S.player.car.compound
+    A.S.race.deploy(); A.advance(0.05); out.flag = document.querySelector('#flagbar').textContent; out.water = document.querySelector('#skynow').textContent
+    return out
+  })
+  console.log(JSON.stringify(r))
+  expect(r).toMatchObject({ stopped: true, stops: 1, after: 'inter', flag: 'Auto de seguridad' }); expect(['inter', 'wet']).toContain(r.start); expect(r.water).toMatch(/Lluvia|Llueve|mojada/)
+  await page.screenshot({ path: info.outputPath('rain.jpg'), quality: 88, timeout: 60000 })
+  await page.goto('/?track=monza'); await expect(page.locator('#play')).toBeVisible({ timeout: 110000 })
+  await tap(page, '[data-panel=season]'); await tap(page, '#createseason'); await expect(page.locator('#seasonnext')).toContainText('Fecha 1 de 6'); await tap(page, '#dropseason'); await expect(page.locator('#createseason')).toBeVisible()
+  expect(errors).toEqual([])
+})

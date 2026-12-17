@@ -1,6 +1,8 @@
 # APEX
 
-[Jugar en Netlify](https://f1-game-inibag.netlify.app/). Requiere WebGL 2. Los 24 circuitos del calendario, seis de ellos nocturnos, contrarreloj con fantasma, carreras contra IA y salas para jugar con otros.
+[Jugar en Netlify](https://f1-game-inibag.netlify.app/). Requiere WebGL 2. Los 24 circuitos del calendario, seis de ellos nocturnos, contrarreloj con fantasma, carreras con boxes, lluvia y reglamento 2026, clasificación, campeonato y salas para jugar con otros.
+
+![Lluvia, boxes, auto de seguridad y noche mojada](docs/season-update.jpg)
 
 ![Reflejos y ambiente, antes y después](docs/reflection-update.jpg)
 
@@ -19,8 +21,11 @@ Con Node 22: `npm ci` y `npm run dev`. Para producción, `npm run build` y `npx 
 | Acelerar, frenar | W y S o flechas | RT y LT |
 | Marcha atrás | Detenerse, soltar el freno y volver a pisarlo | Igual, con LT |
 | Dirección | A y D o flechas | Stick izquierdo |
-| DRS en recta | E | RB |
-| ERS | Shift | A |
+| Alerones en recta, sólo sin ayudas | E | RB |
+| Potencia eléctrica y adelantamiento | Shift | A |
+| Pedir o cancelar boxes | P | Cruceta arriba |
+| Neumático para la parada | 1 a 5 | Cruceta a los costados |
+| Limitador de boxes, sólo sin ayuda | L | Cruceta abajo |
 | Cámara, mirar atrás | C, B | Y, LB |
 | Reiniciar vuelta, o volver a pista en carrera (5 s) | R | X |
 | Pausa, diagnóstico | Escape, F2 | Start |
@@ -34,6 +39,10 @@ Con Node 22: `npm ci` y `npm run dev`. Para producción, `npm run build` y `npx 
 | `src/ai.js` | Trazada de mínima curvatura, perfil de velocidad y pilotos con carácter propio: eligen carril, adelantan, se defienden, administran el ERS, se equivocan y abandonan si rompen |
 | `src/debris.js` | Alerones, ruedas y esquirlas que se desprenden y siguen su propia física |
 | `src/calendar.js` | Trazado, ancho, muros, escapes y desnivel de cada circuito |
+| `src/pit.js`, `src/pitstop.js` | Calle de boxes de cada circuito y detención: límite, puesto por equipo, cambio, alerón, penalización y salida segura |
+| `src/rules.js` | Comisarios: banderas, auto de seguridad real y virtual, límites de pista, penalizaciones y compuestos obligatorios |
+| `src/weather.js` | Clima por circuito: nubes, lluvia, agua en pista, huella seca y pronóstico |
+| `src/season.js` | Clasificación Q1, Q2 y Q3, puntos y tablas del campeonato |
 | `src/session.js` | Contrarreloj y carrera: parrilla, semáforo, intervalos, bandera y clasificación |
 | `server` | Servidor de salas para internet (Cloudflare) |
 | `src/net` | Salas: transporte, protocolo, estado autoritativo del anfitrión e interpolación |
@@ -52,11 +61,15 @@ Cada jugador simula su propio auto y el anfitrión también la IA. El servidor n
 
 ### Modelos externos
 
-`public/world` contiene 141 modelos y 21 personas procesados. Cada circuito descarga sólo los tipos que usa y cada sector los pide al acercarse. Para regenerarlos: `cd tools/world && npm i && node fetch.mjs fuentes && node process.mjs manifest.json fuentes ../../public/world`. Las personas se convierten con `people.py` (módulo `bpy`) y `people.mjs`, y los impostores con `bake.html`. Procedencia, autor y licencia de cada uno en [CREDITS.md](CREDITS.md).
+`public/world` contiene 155 modelos y 21 personas procesados. Cada circuito descarga sólo los tipos que usa y cada sector los pide al acercarse. Para regenerarlos: `cd tools/world && npm i && node fetch.mjs fuentes && node process.mjs manifest.json fuentes ../../public/world`. Las personas se convierten con `people.py` (módulo `bpy`) y `people.mjs`, y los impostores con `bake.html`. Procedencia, autor y licencia de cada uno en [CREDITS.md](CREDITS.md).
+
+### Reglamento y simulación
+
+Qué reglas se aplican, cuáles se simplifican y cómo se mide el manejo: [docs/carrera-2026.md](docs/carrera-2026.md).
 
 ### Gráficos
 
-Cuatro perfiles (Rendimiento, Equilibrado, Alto y Ultra) y catorce ajustes sueltos en Ajustes, Gráficos avanzados. Se guardan en el navegador y casi todos se aplican sin recargar. F2 muestra CPU y GPU por pase, P95, P99, 1 % bajo y las llamadas sumadas de todos los pases. Técnicas, mediciones y límites en [docs/reflejos-y-ambiente.md](docs/reflejos-y-ambiente.md).
+Cuatro perfiles (Rendimiento, Equilibrado, Alto y Ultra) y dieciséis ajustes sueltos en Ajustes, Gráficos avanzados. Se guardan en el navegador y casi todos se aplican sin recargar. F2 muestra CPU y GPU por pase, P95, P99, 1 % bajo y las llamadas sumadas de todos los pases. Técnicas, mediciones y límites en [docs/reflejos-y-ambiente.md](docs/reflejos-y-ambiente.md).
 
 Si el equipo no llega a 60 FPS, la resolución interna baja de a pasos hasta 65 %.
 
