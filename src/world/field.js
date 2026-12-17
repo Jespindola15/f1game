@@ -9,7 +9,7 @@ export function createField(scene,assets,quality,treeSheet,dye=null,far=1,road=n
  const types=new Map(),blocked=road?.pit?laneMap(road):null,o=new T.Object3D(),reach=[.62,1,1.3][quality]*[.75,1,1.35][far]
  const stats={instances:0,visible:0,models:0}
  function add(name,x,y,z,yaw=0,scale=1,color=null,pitch=0){
-  if(TREES[name]&&blocked?.(x,z,4))return
+  if(TREES[name]&&blocked?.(x,z,7))return
   const info=catalog.models[name];if(!info)throw Error('Sin catálogo: '+name)
   let t=types.get(name)
   if(!t){
