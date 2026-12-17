@@ -25,6 +25,7 @@ import { vec } from './art.js'
 import { $, fmt, createMenu, createHud, showResults, showQuali, seasonView, lobbyView } from './ui.js'
 import { loadDetails } from './gfx/ground.js'
 import { createArms } from './driver.js'
+import { BODIES } from './bodies.js'
 import { createGuide } from './gfx/guide.js'
 import { createClimate } from './gfx/climate.js'
 import { MOVER } from './gfx/layers.js'
@@ -305,7 +306,7 @@ function place(alpha, elapsed, now) {
     cam.position.copy(root.localToWorld(offset.copy(focus.p).applyAxisAngle(T.Object3D.DEFAULT_UP, orbit))); cam.lookAt(root.localToWorld(target.copy(focus.t))); cam.fov = focus.f
   } else {
     cam.clearViewOffset()
-    const [, x, y, z, fov, pitch] = views[camIndex], motion = menu.num('motion') / 100
+    const tv = camIndex === 0 && BODIES[car.body].tv, [, x, y, z, fov, pitch] = tv ? ['', 0, tv[0], tv[1], views[0][4], tv[2]] : views[camIndex], motion = menu.num('motion') / 100
     dx += (c.ay - dx) * (1 - Math.exp(-7 * elapsed)); dy += (c.ax - dy) * (1 - Math.exp(-9 * elapsed))
     shake += (c.wheels.reduce((sum, w) => sum + w.travel, 0) * 0.25 - shake) * (1 - Math.exp(-18 * elapsed))
     const jolt = c.impact * motion

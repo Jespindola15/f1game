@@ -164,11 +164,12 @@ export function createCar(scene,{rb,parts}){
    o.geometry.setIndex(sets[0])}
  }
  // ---------- Carrocería elegida ----------
+ const RB_SEAT={wheel:[0,.591,-.773],elbow:[.235,.43,-.36],head:[0,.775,-.25]}
  let dashboard=null,alt=null,arms=null,want='rb22',inside=true
  const shown=()=>alt&&alt.name===want&&!inside?alt:null
  const helmet=mesh(chassis,helmetGeometry(),helmetMaterial(),0,.775,-.25);helmet.visible=false
  for(const k of ['tintA','tintB'])helmet.geometry.setAttribute(k,new T.BufferAttribute(new Float32Array(helmet.geometry.attributes.position.count*3),3))
- function arrange(){const a=shown();rb.visible=!a;if(alt)alt.group.visible=!!a;helmet.visible=!inside;if(dashboard)dashboard.visible=!a;arms?.show(!a)}
+ function arrange(){const a=shown();rb.visible=!a;if(alt)alt.group.visible=!!a;helmet.visible=!inside;const seat=a?BODIES[a.name].seat:RB_SEAT,on=seat||RB_SEAT;helmet.position.fromArray(on.head);if(dashboard){dashboard.visible=!!seat;dashboard.position.fromArray(on.wheel)}arms?.show(!!seat,on.elbow)}
  // Al mirar desde adentro se usa siempre el habitáculo del RB22, pintado con los colores del equipo.
  function view(inner){if(inner===inside)return;inside=inner;arrange()}
  async function dress(team,choice,assets){

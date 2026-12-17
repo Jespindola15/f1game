@@ -3,7 +3,8 @@ import { reflective } from './gfx/probe.js'
 import { LIVERY, LIVERY_WIDE, liveryText, linear } from './livery.js'
 import { teams } from './teams.js'
 // Carrocerías alternativas. Comparten ejes, ruedas, física y daños con el RB22: cambia sólo la cáscara.
-export const BODIES = { rb22: { name: 'RB22' }, theo: { name: 'Fórmula 2022', model: 'car_theo' }, amr23: { name: 'AMR23', model: 'car_amr23', own: 4 }, a523: { name: 'A523', model: 'car_a523', own: 5 } }
+export const BODIES = { rb22: { name: 'RB22' }, theo: { name: 'Fórmula 2022', model: 'car_theo' }, amr23: { name: 'AMR23', model: 'car_amr23', own: 4 }, a523: { name: 'A523', model: 'car_a523', own: 5, seat: { wheel: [0, 0.615, -0.7], elbow: [0.145, 0.53, -0.33], head: [0, 0.78, -0.3] }, tv: [1.32, 0.05, 0.29] } }
+// seat: volante, codos y casco dentro de ese habitáculo. tv: altura, posición y ángulo de la cámara de TV.
 // own: escudería que lleva la pintura original del modelo; las demás lo pintan con sus colores.
 export const bodyOf = (choice, team) => (BODIES[choice] ? choice : teams[team % teams.length].body)
 const TWILL = `vec3 bd_twill(vec3 p,vec3 n,out float fade){vec3 a=abs(n);vec2 q=a.z>a.x&&a.z>a.y?p.xy:a.x>a.y?p.yz:p.xz;q=mat2(.7071,-.7071,.7071,.7071)*q*240.;vec2 w=fwidth(q);fade=clamp(1.25-max(w.x,w.y)*1.6,0.,1.);vec2 i=floor(q),f=fract(q)-.5;float over=step(2.,mod(i.x+i.y,4.));return vec3(mix(vec2(f.x*1.5,f.y*.35),vec2(f.x*.35,f.y*1.5),over),over);}
