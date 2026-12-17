@@ -5,7 +5,7 @@ import { vehicle, step, dt } from '../src/physics.js'
 import { hurt, LOOSE } from '../src/collision.js'
 import { createSession } from '../src/session.js'
 import { track } from '../src/track.js'
-import { venues, layout } from '../src/calendar.js'
+import { venues, layout ,roadOf} from '../src/calendar.js'
 import { road } from './run.js'
 test('a corner hit breaks that side first and parts let go', () => {
   const c = vehicle()
@@ -22,7 +22,7 @@ test('losing a wheel ruins grip but stays finite', () => {
 test('every venue of the calendar can be raced by the AI', () => {
   assert.equal(venues.length, 24)
   for (const v of venues.filter((x) => /monaco|baku|jeddah|spa$/.test(x.id))) {
-    const r = track(layout(v, JSON.parse(fs.readFileSync('public/layouts/' + v.file + '.geojson'))))
+    const r = roadOf(v, JSON.parse(fs.readFileSync('public/layouts/' + v.file + '.geojson')))
     const S = createSession(r, { mode: 'race', laps: 1, rivals: 6, seed: 4, start: 6 })
     S.player.car.out = true; S.player.retired = true
     while (S.t < 150 && S.entries.some((e) => e.ai && !e.finish)) S.tick({ brake: 1 })

@@ -1,8 +1,8 @@
 import * as T from 'three'
-import { venues, layout } from './calendar.js'
+import { venues, roadOf } from './calendar.js'
 import { loadModels } from './models.js'
 import { step, dt } from './physics.js'
-import { track, clamp } from './track.js'
+import { clamp } from './track.js'
 import { world } from './world.js'
 import { createCar } from './car.js'
 import { createRivals, createGhost } from './rivals.js'
@@ -277,7 +277,7 @@ let measuring = null
 function resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); pipe.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 1.5) * pipe.options.scale * scale) }
 
 async function init() {
-  const get = async (v) => { const r = await fetch(v.file ? '/layouts/' + v.file + '.geojson' : '/contact.json'); if (!r.ok) throw Error('No se pudo leer el trazado de ' + v.name); const data = await r.json(); return track(v.file ? layout(v, data) : data) }
+  const get = async (v) => { const r = await fetch(v.file ? '/layouts/' + v.file + '.geojson' : '/contact.json'); if (!r.ok) throw Error('No se pudo leer el trazado de ' + v.name); const data = await r.json(); return roadOf(v, data) }
   const pending = get(venue)
   const paths = $('loadmap').querySelectorAll('path'); paths.forEach((p) => p.setAttribute('d', outlines[venue.id]))
   const length = paths[1].getTotalLength(); paths[1].style.strokeDasharray = length

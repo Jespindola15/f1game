@@ -1,13 +1,13 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
-import { venues, layout } from '../src/calendar.js'
+import { venues, layout ,roadOf} from '../src/calendar.js'
 import { track } from '../src/track.js'
 import { vehicle, step, dt } from '../src/physics.js'
 import { collide, body, hitWall } from '../src/collision.js'
 import { createSession } from '../src/session.js'
 import { driver } from '../src/ai.js'
-const load = (v) => track(v.file ? layout(v, JSON.parse(fs.readFileSync('public/layouts/' + v.file + '.geojson'))) : JSON.parse(fs.readFileSync('public/contact.json')))
+const load = (v) => roadOf(v, JSON.parse(fs.readFileSync(v.file ? 'public/layouts/' + v.file + '.geojson' : 'public/contact.json')))
 const flat = { raw: 5000, sample: (s) => ({ k: 0, h: 0, wall: 12, width: 6, bank: 0, grade: 0, x: s, y: 0, z: 0, surface: 'asphalt' }) }
 const energy = (c) => 0.5 * body.mass * (c.u ** 2 + c.v ** 2) + 0.5 * body.inertia * c.r ** 2
 const momentum = (c) => [c.u * Math.cos(c.e) - c.v * Math.sin(c.e), c.u * Math.sin(c.e) + c.v * Math.cos(c.e)]

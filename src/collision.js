@@ -46,7 +46,7 @@ function push(c, jt, jn, rt, rn) {
 
 // Absorción según el tipo de defensa: los neumáticos y TecPro devuelven menos que el guardarraíl.
 export function hitWall(c, p, restitution = 0.16, friction = 0.5) {
-  if (Math.abs(c.d) < p.wall - 3.1) return 0
+  if (Math.abs(c.d) < p.wall - 3.1 && !(p.inner && Math.abs(c.d) < p.inner + 3.1)) return 0
   let worst = 0
   // Dos pasadas: la esquina delantera puede hacer girar el auto contra la trasera.
   for (let pass = 0; pass < 2; pass++)
@@ -54,8 +54,10 @@ export function hitWall(c, p, restitution = 0.16, friction = 0.5) {
       const rt = z * Math.cos(c.e) - x * Math.sin(c.e),
         rn = x * Math.cos(c.e) + z * Math.sin(c.e),
         at = c.d + rn,
-        side = Math.sign(at),
-        depth = Math.abs(at) - p.wall
+        outer = Math.abs(at) - p.wall,
+        within = p.inner ? p.inner - Math.abs(at) : -1,
+        side = within > 0 ? -Math.sign(at) : Math.sign(at),
+        depth = Math.max(outer, within)
       if (depth <= 0) continue
       c.d -= side * depth
       const [vt, vn] = toTrack(c, c.u - c.r * x, c.v + c.r * z),
