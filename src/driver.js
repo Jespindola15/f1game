@@ -42,7 +42,8 @@ export async function createArms({ chassis, wheel, kit, base = '/driver/' }) {
   const at = new T.Vector3(), x = new T.Vector3(), y = new T.Vector3(), z = new T.Vector3(), M = new T.Matrix4()
   return {
     parts,
-    show(on) { for (const m of parts) m.visible = on },
+    // elbow: posición de los codos cuando la carrocería tiene otro habitáculo.
+    show(on, elbow = ELBOW.der) { for (const m of parts) m.visible = on; for (const s of sleeves) s.elbow.set(s.side * elbow[0], elbow[1], elbow[2]) },
     update() {
       wheel.updateMatrix()
       for (const s of sleeves) {
