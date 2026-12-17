@@ -70,7 +70,7 @@ export function driver(line, { skill = 0.97, seed = 1, character = traits(seed) 
     const broken = dmg.w0 >= 1 || dmg.w1 >= 1 || dmg.w2 >= 1 || dmg.w3 >= 1 || dmg.engine > 0.95
     limit *= 1 - (0.08 + 0.17 * Math.min(1, u / 70)) * Math.max(dmg.front, dmg.rear) - 0.05 * (dmg.front + dmg.rear) - 6 * Math.abs(dmg.steer)
     // Gomas frías y pelotón apretado: la primera vuelta se corre con más cuidado.
-    if (c.s < 2600) limit *= 0.9 + 0.1 * clamp(c.s / 2600, 0, 1)
+    if (c.s < 2600 && !c.warm) limit *= 0.9 + 0.1 * clamp(c.s / 2600, 0, 1)
     // Con agua o goma gastada baja el ritmo en la misma proporción que el agarre.
     const rub = wearGrip(c.wheels.reduce((a, w) => a + w.wear, 0) / 4)
     limit *= Math.sqrt((c.hold ?? 1) * rub)
@@ -90,7 +90,7 @@ export function driver(line, { skill = 0.97, seed = 1, character = traits(seed) 
       // Pared virtual: nunca se cierra sobre alguien que está a la par.
       if (Math.abs(g) < LONG + Math.abs(o.u - u) * 0.25) { if (q < 0) boxL = Math.max(boxL, o.d + SIDE + 0.35); else boxR = Math.min(boxR, o.d - SIDE - 0.35) }
     }
-    const opening = c.s < 1100 ? 1 : 0
+    const opening = c.s < 1100 && !c.warm ? 1 : 0
 
     // ---- Elección de carril, diez veces por segundo ----
     if ((next -= dt) <= 0) {

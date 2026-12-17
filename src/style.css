@@ -186,5 +186,8 @@ h1 { font: 700 clamp(48px, 6.2vw, 104px)/.86 var(--num); color: #fff; text-shado
 #season .rounds { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 } #season .rounds i { padding: 3px 8px; background: #e7ebee; font: 600 15px/1.2 var(--num) } #season .rounds .past { opacity: .5 } #season .rounds .now { background: var(--ink); color: #fff }
 #results .cut { border-top: 3px solid var(--red) }
 #results .sheet { overflow: auto }
+/* Esperando a los demás: la tabla se corre y deja ver la pista. */
+#results.aside { place-items: center end; background: none; padding-right: 2vw } #results.aside .sheet { width: min(500px, 94vw); max-height: 92vh; padding-bottom: 0 } #results.aside td { font-size: 18px; padding-block: 5px } #results.aside .actions { position: sticky; bottom: 0; padding: 10px 0 16px; background: #fff } #results.aside .actions::before { content: none }
+@media (max-width: 760px) { #results.aside { place-items: end center; padding: 0 } #results.aside .sheet { max-height: 56vh } }
 @media (max-width: 1100px) { #timing { width: 210px } #box, #dash { width: 236px } #speed { font-size: 50px } #tower { width: 206px } }
 @media (max-width: 760px) { #tower, #tyres, #control { display: none } #flagbar { min-width: 0 } }

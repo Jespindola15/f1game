@@ -12,7 +12,7 @@ Las reglas salen del Reglamento Deportivo de la FIA 2026, Sección B, edición 7
 | Neutralizaciones | Amarilla, doble amarilla, auto de seguridad y virtual. Sin adelantar | Sin bandera roja |
 | Modo adelantamiento | Menos de 1 s en la línea de detección. No con auto de seguridad ni pista mojada | |
 | Modo recta | Alerones planos en zonas largas. No hay en Mónaco | Las zonas se calculan por curvatura |
-| Clasificación | Con 22 autos: seis afuera en Q1 y seis en Q2. Dos intentos por parte | Los tiempos de la IA se calculan a partir de su ritmo. En salas es una sola parte |
+| Clasificación | Con 22 autos: seis afuera en Q1 y seis en Q2. Todos salen de la calle de boxes a la misma pista, hacen la vuelta de salida y tienen dos intentos por parte. Con una vuelta completa se puede dejar el auto y esperar | Los tiempos son de vueltas realmente recorridas. Si quedás afuera, el resto se completa con el ritmo que mostró cada uno. En salas es una sola parte |
 | Puntos | 25, 18, 15, 12, 10, 8, 6, 4, 2 y 1. Sin punto por vuelta rápida | |
 
 Sin una rueda o con el motor roto el auto abandona, vuelve al garaje y la carrera se termina de correr sin él.

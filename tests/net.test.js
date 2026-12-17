@@ -3,7 +3,11 @@ import assert from 'node:assert/strict'
 import { memoryHub } from '../src/net/transport.js'
 import { createRoom, browseRooms } from '../src/net/room.js'
 import { linkRace } from '../src/net/sync.js'
+import fs from 'node:fs'
 import { createSession } from '../src/session.js'
+import { createQuali } from '../src/season.js'
+import { driver } from '../src/ai.js'
+import { venues, roadOf } from '../src/calendar.js'
 import { cleanConfig, validCar } from '../src/net/protocol.js'
 const flat = { raw: 4000, sample: () => ({ k: 0, h: 0, wall: 12, width: 6, bank: 0, grade: 0, x: 0, y: 0, z: 0, surface: 'asphalt' }) }
 const run = (hub, rooms, ms, step = 100) => { for (let t = 0; t < ms; t += step) { hub.advance(step); rooms.forEach((r) => r.update()) } }
@@ -43,14 +47,26 @@ test('everyone loads before the shared start', () => {
   b.patch({ loaded: true }); run(hub, [a, b], 300)
   assert.equal(go.length, 2); assert.equal(go[0][1], go[1][1])
 })
-test('qualifying times build the shared grid', () => {
-  const { hub, a, b } = pair(), go = []
-  a.grid = () => a.state.players.map((p) => [p.id, p.qt]).sort((x, y) => x[1] - y[1]).map((x) => x[0])
-  b.on((t, m) => t === 'go' && go.push(m.order)); b.patch({ ready: true }); run(hub, [a, b], 200); a.start(); run(hub, [a, b], 200)
-  assert.deepEqual(b.state.players.map((p) => p.qt), [null, null])
-  a.patch({ qt: 91.5, loaded: true }); run(hub, [a, b], 300); assert.equal(go.length, 0)
-  b.patch({ qt: 90.2, loaded: true }); run(hub, [a, b], 400); assert.deepEqual(go[0], ['b', 'a'])
+test('qualifying starts together, then the times build the grid', () => {
+  const { hub, a, b } = pair(), go = []; let over = false
+  a.grid = () => over && a.state.players.map((p) => [p.id, p.qt]).sort((x, y) => x[1] - y[1]).map((x) => x[0])
+  b.on((t, m) => t === 'go' && go.push(m)); b.patch({ ready: true }); run(hub, [a, b], 200); a.start(); run(hub, [a, b], 200)
+  a.patch({ loaded: true }); run(hub, [a, b], 300); assert.equal(go.length, 0)
+  b.patch({ loaded: true }); run(hub, [a, b], 300); assert.equal(go[0].quali, true); assert.equal(b.state.phase, 'quali'); assert.deepEqual(b.state.players.map((p) => p.qt), [null, null])
+  a.patch({ qt: 91.5 }); run(hub, [a, b], 1500); assert.equal(go.length, 1)
+  b.patch({ qt: 90.2 }); run(hub, [a, b], 1500); assert.equal(go.length, 1, 'espera a la IA')
+  over = true; run(hub, [a, b], 1500); assert.deepEqual(go[1].order, ['b', 'a']); assert.equal(b.state.phase, 'race')
   a.lobby(); run(hub, [a, b], 200); assert.equal(b.state.players[1].qt, null)
+})
+test('in qualifying everyone sees the same cars and times, and a new host keeps the AI moving', () => {
+  const v = venues.find((q) => q.id === 'spielberg'), road = roadOf(v, JSON.parse(fs.readFileSync(`public/layouts/${v.file}.geojson`)))
+  const hub = memoryHub(), T = ['x', 'y'].map((id) => hub.create(id)), A = createRoom(T[0], { host: true, code: 'QUALY', player: { name: 'A' } }), B = createRoom(T[1], { code: 'QUALY', player: { name: 'B' } }); run(hub, [A, B], 1500)
+  const make = (me, ai) => { const q = createQuali({ me, road, single: true, field: [...A.state.players.map((p) => ({ id: p.id, name: p.name, team: p.team, skill: 1, guest: p.id !== me })), { id: 'ai0', name: 'ai', team: 3, skill: 0.95 }] }); return createSession(road, { mode: 'quali', quali: q, simulateAI: ai, seed: 4 }) }
+  const sa = make('x', true), sb = make('y', false), la = linkRace(A, sa, T[0]), lb = linkRace(B, sb, T[1]), ga = driver(sa.line, { skill: 0.94, seed: 5 }), gb = driver(sb.line, { skill: 0.93, seed: 6 })
+  const go = (sec, both = true) => { for (let i = 0; i < 120 * sec; i++) { if (both) sa.tick(ga(sa.player.car, sa.entries.map((e) => e.car), road, 1 / 120)); sb.tick(gb(sb.player.car, sb.entries.map((e) => e.car), road, 1 / 120)); if (i % 6 === 0) { hub.advance(50); if (both) la.update(); lb.update() } } }
+  go(180)
+  for (const id of ['x', 'y', 'ai0']) { const p = sa.entries.find((e) => e.id === id), q = sb.entries.find((e) => e.id === id); assert.ok(Math.abs(p.car.s - q.car.s) < 30, id + ' ' + p.car.s + ' ' + q.car.s); assert.ok(sa.quali.times[id] > 65 && Math.abs(sa.quali.times[id] - sb.quali.times[id]) < 0.01, id) }
+  la.stop(); sb.takeover(); const ai = sb.entries.find((e) => e.id === 'ai0'), s0 = ai.car.s; go(5, false); assert.ok(ai.car.s - s0 > 60)
 })
 test('season and race control travel from host to guests', () => {
   const { hub, a, b } = pair()
