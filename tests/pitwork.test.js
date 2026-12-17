@@ -43,6 +43,6 @@ test('the pit lane is marked as occupied along its whole length on every circuit
 test('every team has its own name, number, colours and a valid body', () => {
   assert.equal(new Set(teams.map((t) => t.number)).size, teams.length)
   assert.equal(new Set(teams.map((t) => t.colors.join())).size, teams.length)
-  for (const [i, t] of teams.entries()) { assert.ok(BODIES[t.body]); assert.equal(bodyOf('team', i), t.body); assert.equal(bodyOf('base', i), 'base') }
+  for (const [i, t] of teams.entries()) { assert.ok(BODIES[t.body]); assert.equal(bodyOf('team', i), t.body); assert.equal(bodyOf('theo', i), 'theo') }
   assert.ok(new Set(teams.map((t) => t.body)).size > 1)
 })

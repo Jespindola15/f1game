@@ -223,12 +223,12 @@ Los 21 avatares y las 12 animaciones (aplaudir, festejar, saludar, conversar, tr
 
 `rival_body` y `rival_wheel_*` se derivan del RB22 que ya estaba en `assets/rb22.glb`, sin calcomanías y con colores ficticios. Las ruedas del jugador ahora son las originales de ese mismo archivo.
 
-Carrocerías alternativas. Se les cambió la escala y la posición para usar las ruedas, la suspensión y los daños del juego; la pintura, los números y los nombres de equipo son ficticios y se dibujan por código.
+Carrocerías alternativas. Se les cambió la escala y la posición para usar las ruedas, la suspensión y los daños del juego; la pintura, los números y los nombres de equipo son ficticios y se dibujan por código. La excepción es British Verde, que usa la pintura original del AMR23. Las marcas que aparecen en esa pintura son de sus dueños y la licencia del modelo no las cubre.
 
 | Modelo | Original | Autor | Licencia | Triángulos |
 |---|---|---|---|---|
-| car_vista | [Formula1](https://sketchfab.com/3d-models/bdd6eb82428741c78117c606d3c4322b) | Vistra- | CC BY 4.0 | 188082 → 78000 |
-| car_base | [Formula Car](https://sketchfab.com/3d-models/c2a67fc6bd414ae4888e06d229e5a8f6) | carvalhoyan | CC BY 4.0 | 355008 → 64000 |
+| car_theo | [Gulf Mclaren F1 2022 Car](https://sketchfab.com/3d-models/dabbf81921e94065bfadbb5fd1b2ee5b) | chwashere123, sobre el modelo de TheoDevF1 | CC BY 4.0 | 1050630 → 130000 |
+| car_amr23 | [Aston Martin F1 AMR23 2023](https://sketchfab.com/3d-models/f6ba825a43b146a9b669934a4e1fd529) | Redgrund | CC BY 4.0 | 644736 → 130000 |
 
 ## Texturas de suelo
 

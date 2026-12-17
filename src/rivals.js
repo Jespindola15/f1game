@@ -5,12 +5,12 @@ import {CAMBER} from './car.js'
 import {MOVER} from './gfx/layers.js'
 import {reflective} from './gfx/probe.js'
 import {LIVERY_RB as LIVERY,liveryText} from './livery.js'
-import {shellMaterial,helmetGeometry,helmetMaterial} from './bodies.js'
+import {BODIES,shellMaterial,helmetGeometry,helmetMaterial} from './bodies.js'
 const MAX=21,WHEELS=['fl','fr','rl','rr']
 // Rivales instanciados: carrocería y ruedas derivadas del mismo auto, con la librea
 // resuelta en el shader a partir de dos colores por instancia.
 export async function createRivals(scene,assets,quality,level=2){
- const [body,other,...wheels]=await Promise.all(['rival_body','car_vista',...WHEELS.map(w=>'rival_wheel_'+w)].map(assets.model))
+ const kinds=[...new Set(teams.map(t=>t.body))].filter(b=>b!=='rb22'),got=await Promise.all(['rival_body',...WHEELS.map(w=>'rival_wheel_'+w),...kinds.map(b=>BODIES[b].model)].map(assets.model)),body=got[0],wheels=got.slice(1,5)
  if(!body||wheels.some(w=>!w))return null
  const c1=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3),c2=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3)
  const own=body.material,paint=new T.MeshPhysicalMaterial({map:own.map,normalMap:own.normalMap,roughnessMap:own.roughnessMap,metalnessMap:own.metalnessMap,metalness:1,roughness:.95,side:T.DoubleSide,clearcoat:level?1:0,clearcoatRoughness:.05})
@@ -28,9 +28,9 @@ export async function createRivals(scene,assets,quality,level=2){
   s.fragmentShader=s.fragmentShader.replace(/}\s*$/,'gl_FragColor.a=0.;}')
  }
  const make=(g,m,n,shadow)=>{const o=new T.InstancedMesh(g,m,n);o.count=0;o.frustumCulled=false;o.castShadow=shadow;o.layers.set(MOVER);o.receiveShadow=true;o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);return o}
- // Dos carrocerías distintas según la escudería; la segunda tiene un nivel extra para verla de cerca.
+ // Una carrocería por tipo según la escudería; las nuevas tienen un nivel extra para verlas de cerca.
  const shape=(asset,mat,lods)=>lods.map((g,l)=>{const h=g.clone(),at=(n,k)=>{const q=new T.InstancedBufferAttribute(new Float32Array(MAX*k),k).setUsage(T.DynamicDrawUsage);h.setAttribute(n,q);return q},a=at('tintA',3),b=at('tintB',3),harm=at('harm',4),crew=at('crew',1),m=make(h,mat,MAX,l<lods.length-1);m.userData={a,b,harm,crew};return m})
- const shapes=[{shells:shape(body,paint,body.lods),near:[quality?38:16]}];if(other)shapes.push({shells:shape(other,shellMaterial(other,{instanced:true,level,cut:true}),quality?other.lods:other.lods.slice(1)),near:quality?[quality>1?11:7,40]:[16]})
+ const shapes=[{shells:shape(body,paint,body.lods),near:[quality?38:16]}];const kindOf={rb22:0};kinds.forEach((b,i)=>{const q=got[5+i];if(q){kindOf[b]=shapes.length;shapes.push({shells:shape(q,shellMaterial(q,{instanced:true,level,cut:true,own:BODIES[b].own}),quality?q.lods:q.lods.slice(1)),near:quality?[quality>1?10:5,quality>1?38:28]:[16]})}})
  const heads=make(helmetGeometry(),helmetMaterial(level),MAX,false);heads.userData={a:new T.InstancedBufferAttribute(new Float32Array(MAX*3),3),b:new T.InstancedBufferAttribute(new Float32Array(MAX*3),3)};heads.geometry.setAttribute('tintA',heads.userData.a);heads.geometry.setAttribute('tintB',heads.userData.b)
  // La banda roja del neumático toma el color del compuesto de cada auto.
  const still=m=>{const k=m.clone();k.onBeforeCompile=s=>{s.vertexShader='attribute vec3 ring;varying vec3 vRing;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRing=ring;');s.fragmentShader='varying vec3 vRing;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat red=diffuseColor.r-max(diffuseColor.g,diffuseColor.b);diffuseColor.rgb=mix(diffuseColor.rgb,vRing*diffuseColor.r,smoothstep(.015,.06,red));').replace(/}\s*$/,'gl_FragColor.a=0.;}')};k.customProgramCacheKey=()=>'nitido';return k}
@@ -54,7 +54,7 @@ export async function createRivals(scene,assets,quality,level=2){
     root.position.set(p.x,p.y+.009+(b.jack||0)*.1,p.z);root.rotation.set(Math.atan(p.grade),-p.h-e1,Math.atan(p.bank),'YXZ');root.updateMatrix()
     const d=cam.position.distanceTo(root.position),l=d<(quality?38:16)?0:1
     if(d>1400)continue
-    const crew=e.team%teams.length,kind=shapes[1]&&teams[crew].body!=='rb22'?1:0,S=shapes[kind];let v=S.near.findIndex(q=>d<q);if(v<0)v=S.shells.length-1;const shell=S.shells[v],j0=ns[kind][v]++,i=n[l]++
+    const crew=e.team%teams.length,kind=kindOf[teams[crew].body]??0,S=shapes[kind];let v=S.near.findIndex(q=>d<q);if(v<0)v=S.shells.length-1;const shell=S.shells[v],j0=ns[kind][v]++,i=n[l]++
     shell.setMatrixAt(j0,root.matrix);const tone=tones[b.compound]||tones.medium;const [ca,cb]=colors[e.team%colors.length];ca.toArray(shell.userData.a.array,j0*3);cb.toArray(shell.userData.b.array,j0*3);shell.userData.crew.array[j0]=crew;if(d<90){ca.toArray(heads.userData.a.array,nh*3);cb.toArray(heads.userData.b.array,nh*3);heads.setMatrixAt(nh++,M.copy(root.matrix).multiply(part.matrix.makeTranslation(0,.775,-.25)))}const q=b.damage;shell.userData.harm.array.set([q.wl,q.wr,q.rear,Math.max(q.left,q.right)],j0*4)
     blob.setMatrixAt(k,M.copy(root.matrix).multiply(part.matrix.makeTranslation(0,.02,0)))
     hubs.forEach(([x,y,z],j)=>{part.position.set(x,y,z);const q=b.wheels[j],r=a.wheels[j];const fast=Math.abs(q.omega)>105,off=b.damage['w'+j]>=1;part.rotation.set(fast?0:-(r.spin+(q.spin-r.spin)*alpha),-q.angle,j<2?(j%2?CAMBER:-CAMBER):0,'YZX');part.scale.setScalar(off?0:1);part.updateMatrix();M.multiplyMatrices(root.matrix,part.matrix);if(fast){tone.toArray(spun[j].geometry.attributes.ring.array,nb[j]*3);spun[j].setMatrixAt(nb[j]++,M);M.makeScale(0,0,0)}{const w=rims[j][Math.min(l,rims[j].length-1)];tone.toArray(w.geometry.attributes.ring.array,i*3);w.setMatrixAt(i,M)}})

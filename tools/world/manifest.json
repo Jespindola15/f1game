@@ -2035,58 +2035,6 @@
   "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-023/0dbc0ad6c0e5447cb817711f2167f76f.glb"
  },
  {
-  "name": "car_vista",
-  "uid": "bdd6eb82428741c78117c606d3c4322b",
-  "dim": "n0",
-  "tris": 78000,
-  "cat": "vehicle",
-  "title": "Formula1",
-  "author": "Vistra-",
-  "license": "CC BY 4.0",
-  "url": "https://sketchfab.com/3d-models/bdd6eb82428741c78117c606d3c4322b",
-  "src": "new/prep_vista.glb",
-  "prep": "cars.mjs",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-133/bdd6eb82428741c78117c606d3c4322b.glb",
-  "pivot": [
-   0,
-   0,
-   0
-  ],
-  "steps": [
-   1,
-   0.3,
-   0.085
-  ],
-  "atlas": 2048,
-  "err": 0.01
- },
- {
-  "name": "car_base",
-  "uid": "c2a67fc6bd414ae4888e06d229e5a8f6",
-  "dim": "n0",
-  "tris": 64000,
-  "cat": "vehicle",
-  "title": "Formula Car",
-  "author": "carvalhoyan",
-  "license": "CC BY 4.0",
-  "url": "https://sketchfab.com/3d-models/c2a67fc6bd414ae4888e06d229e5a8f6",
-  "src": "new/prep_base.glb",
-  "prep": "cars.mjs",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-038/c2a67fc6bd414ae4888e06d229e5a8f6.glb",
-  "pivot": [
-   0,
-   0,
-   0
-  ],
-  "steps": [
-   1,
-   0.3,
-   0.1
-  ],
-  "atlas": 2048,
-  "err": 0.01
- },
- {
   "name": "telehandler",
   "uid": "94144b0a51fd409380ecc20503e02973",
   "dim": "h2.5",
@@ -2162,5 +2110,56 @@
   "url": "https://sketchfab.com/3d-models/1986239266ee44c788fd6effe4055704",
   "src": "new/n_flatbed.glb",
   "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-157/1986239266ee44c788fd6effe4055704.glb"
+ },
+ {
+  "name": "car_amr23",
+  "uid": "f6ba825a43b146a9b669934a4e1fd529",
+  "dim": "n0",
+  "cat": "vehicle",
+  "license": "CC BY 4.0",
+  "prep": "cars.py",
+  "pivot": [
+   0,
+   0,
+   0
+  ],
+  "tris": 130000,
+  "title": "Aston Martin F1 AMR23 2023",
+  "author": "Redgrund",
+  "url": "https://sketchfab.com/3d-models/f6ba825a43b146a9b669934a4e1fd529",
+  "src": "new/prep_amr23.glb",
+  "steps": [
+   1,
+   0.16,
+   0.05
+  ],
+  "atlas": 4096,
+  "alpha": true,
+  "err": 0.008
+ },
+ {
+  "name": "car_theo",
+  "uid": "dabbf81921e94065bfadbb5fd1b2ee5b",
+  "dim": "n0",
+  "cat": "vehicle",
+  "license": "CC BY 4.0",
+  "prep": "cars.py",
+  "pivot": [
+   0,
+   0,
+   0
+  ],
+  "tris": 130000,
+  "title": "Gulf Mclaren F1 2022 Car",
+  "author": "chwashere123 (forma de TheoDevF1)",
+  "url": "https://sketchfab.com/3d-models/dabbf81921e94065bfadbb5fd1b2ee5b",
+  "src": "new/prep_theo.glb",
+  "steps": [
+   1,
+   0.16,
+   0.05
+  ],
+  "atlas": 2048,
+  "err": 0.008
  }
 ]

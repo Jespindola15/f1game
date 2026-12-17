@@ -101,11 +101,11 @@ function reduce(v,target,slop=.06){
   const q=MeshoptSimplifier.simplifySloppy(J,P,3,null,Math.floor(target)*3,.05);const s=q[0];if(s.length>600)r=s}
  return r
 }
-async function cellImage(tex,info,g,size,fallback){
+async function cellImage(tex,info,g,size,res=1024){
  // Muestra la región UV usada (hasta 4 repeticiones) en una celda del atlas.
  const [u0,v0,u1,v1]=g.box
  if(!tex)return null
- const {data,info:{width:w,height:h}}=await sharp(Buffer.from(tex.getImage()),{limitInputPixels:false}).resize(1024,1024,{fit:'inside',withoutEnlargement:true}).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+ const {data,info:{width:w,height:h}}=await sharp(Buffer.from(tex.getImage()),{limitInputPixels:false}).resize(res,res,{fit:'inside',withoutEnlargement:true}).ensureAlpha().raw().toBuffer({resolveWithObject:true})
  const full=sharp(data,{raw:{width:w,height:h,channels:4}})
  const unit=u0>=-1e-3&&v0>=-1e-3&&u1<=1.001&&v1<=1.001
  if(unit){
@@ -166,7 +166,7 @@ async function one(m){
   const g=groups[gi],size=want[gi],cell=morton;morton+=(size/16)**2
   let X=0,Y=0;for(let b=0;b<16;b++){X|=(cell>>(2*b)&1)<<b;Y|=(cell>>(2*b+1)&1)<<b}X*=16;Y*=16
   const pad=size>=256?8:size>=64?4:2,inner=size-pad*2,mat=g.mat
-  const col=g.tex?await cellImage(g.map,null,g,inner):null
+  const col=g.tex?await cellImage(g.map,null,g,inner,m.atlas>2048?4096:1024):null
   const mr=g.tex&&mat.getMetallicRoughnessTexture()?await cellImage(mat.getMetallicRoughnessTexture(),null,g,inner):null
   const nm=g.tex&&size>=128&&mat.getNormalTexture()&&!foliage?await cellImage(mat.getNormalTexture(),null,g,inner):null;if(nm)hasN=true
   if(col&&g.cut){ // sangrado de color bajo el alfa y cobertura estable en los mipmaps
@@ -177,7 +177,7 @@ async function one(m){
   const F=g.color,mt=g.matte&&F[0]<.1,solidC=g.glass?[18,24,30]:F.slice(0,3).map(srgb),R=g.glass?.07:mt?.6:g.sg?.62:mat?.getRoughnessFactor()??.7,Me=g.glass||g.sg||mt?0:mat?.getMetallicFactor()??0
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
    const i=((Y+y)*A+X+x)*4,q=(clamp(y-pad,0,inner-1)*inner+clamp(x-pad,0,inner-1))*4
-   if(col){for(let k=0;k<3;k++)img[i+k]=clamp(F[k]===1?col[q+k]:srgb(F[k]*((col[q+k]/255)**2.2)),0,255);img[i+3]=g.cut?col[q+3]:255}else{for(let k=0;k<3;k++)img[i+k]=solidC[k];img[i+3]=255}
+   if(col){for(let k=0;k<3;k++)img[i+k]=clamp(F[k]===1?col[q+k]:srgb(F[k]*((col[q+k]/255)**2.2)),0,255);img[i+3]=g.cut||m.alpha?col[q+3]:255}else{for(let k=0;k<3;k++)img[i+k]=solidC[k];img[i+3]=255}
    orm[i+1]=clamp(255*R*(mr?mr[q+1]/255:1),12,255);orm[i+2]=255*Me*(mr?mr[q+2]/255:1);orm[i]=255
    if(nm)for(let k=0;k<3;k++)nor[i+k]=nm[q+k]
   }
@@ -202,7 +202,7 @@ async function one(m){
  const D=new Document();D.createBuffer();const scene=D.createScene('world')
  const basis=D.createExtension(KHRTextureBasisu).setRequired(true)
  const tex=async(raw,name,sr,size)=>{const px=size===A?raw:await sharp(raw,{raw:{width:A,height:A,channels:4}}).resize(size,size).raw().toBuffer();return D.createTexture(name).setMimeType('image/ktx2').setImage(await ktx(px,size,size,sr))}
- const material=D.createMaterial(m.name).setBaseColorTexture(await tex(img,'color',true,A)).setMetallicRoughnessTexture(await tex(orm,'orm',false,A/4)).setRoughnessFactor(1).setMetallicFactor(1).setDoubleSided(true)
+ const material=D.createMaterial(m.name).setBaseColorTexture(await tex(img,'color',true,Math.min(A,3456))).setMetallicRoughnessTexture(await tex(orm,'orm',false,A/4)).setRoughnessFactor(1).setMetallicFactor(1).setDoubleSided(true)
  if(hasN)material.setNormalTexture(await tex(nor,'normal',false,A/2))
  if(groups.some(g=>g.cut))material.setAlphaMode('MASK').setAlphaCutoff(.42)
  const counts=[]
