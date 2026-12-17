@@ -18,7 +18,7 @@ const text = (el, s) => { if (el.textContent !== s) el.textContent = s }
 const node = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 
 // ---------- Menú ----------
-const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team']
+const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team', 'body']
 export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, onResume, onRestart, onQuit, gfx, onGraphics, onAgain, onMenu }) {
   const value = (k) => ($(k).type === 'checkbox' ? $(k).checked : $(k).value)
   teams.forEach((t, i) => $('team').add(new Option(t.name, i)))
@@ -58,7 +58,7 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   $('startrace').onclick = () => { save(); onRace() }
   $('resume').onclick = onResume; $('restart').onclick = onRestart; $('quit').onclick = onQuit; $('again').onclick = onAgain; $('tomenu').onclick = onMenu
   $('apply').onclick = () => { save(); panel(null) }
-  $('name').onchange = $('team').onchange = () => { save(); onPanel('identity') }
+  $('name').onchange = $('team').onchange = $('body').onchange = () => { save(); onPanel('identity') }
   // Navegación con mando: cruceta para moverse, A para elegir, B para volver.
   const held = {}
   function pad(gp) {

@@ -2033,5 +2033,57 @@
   "url": "https://sketchfab.com/3d-models/0dbc0ad6c0e5447cb817711f2167f76f",
   "src": "new/chapel.glb",
   "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-023/0dbc0ad6c0e5447cb817711f2167f76f.glb"
+ },
+ {
+  "name": "car_vista",
+  "uid": "bdd6eb82428741c78117c606d3c4322b",
+  "dim": "n0",
+  "tris": 78000,
+  "cat": "vehicle",
+  "title": "Formula1",
+  "author": "Vistra-",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/bdd6eb82428741c78117c606d3c4322b",
+  "src": "new/prep_vista.glb",
+  "prep": "cars.mjs",
+  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-133/bdd6eb82428741c78117c606d3c4322b.glb",
+  "pivot": [
+   0,
+   0,
+   0
+  ],
+  "steps": [
+   1,
+   0.3,
+   0.085
+  ],
+  "atlas": 2048,
+  "err": 0.01
+ },
+ {
+  "name": "car_base",
+  "uid": "c2a67fc6bd414ae4888e06d229e5a8f6",
+  "dim": "n0",
+  "tris": 64000,
+  "cat": "vehicle",
+  "title": "Formula Car",
+  "author": "carvalhoyan",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/c2a67fc6bd414ae4888e06d229e5a8f6",
+  "src": "new/prep_base.glb",
+  "prep": "cars.mjs",
+  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-038/c2a67fc6bd414ae4888e06d229e5a8f6.glb",
+  "pivot": [
+   0,
+   0,
+   0
+  ],
+  "steps": [
+   1,
+   0.3,
+   0.1
+  ],
+  "atlas": 2048,
+  "err": 0.01
  }
 ]

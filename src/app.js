@@ -130,7 +130,7 @@ const lobbyActions = {
 
 // ---------- Sesión ----------
 function setSession(options) {
-  S = createSession(road, { venue, name: menu.value('name').trim() || 'Vos', team: menu.num('team'), ...options }); pole = options.order?.[0] || null; dressing.entries = S.entries; scored = false; raced = room?.state.season?.races.length || 0; $('nextstep').hidden = true
+  S = createSession(road, { venue, name: menu.value('name').trim() || 'Vos', team: menu.num('team'), ...options }); pole = options.order?.[0] || null; dressing.entries = S.entries; repaint(); scored = false; raced = room?.state.season?.races.length || 0; $('nextstep').hidden = true
   const k = S.player.clock
   k.best = Number(localStorage.getItem(record + '.best')) || 0; k.bestSplits = read(record + '.splits') || []
   lap = []; shown = false; acc = 0; link?.stop(); link = null
@@ -241,6 +241,9 @@ function controls() {
 }
 
 // ---------- Cuadro ----------
+// El auto toma la carrocería y los colores de la escudería elegida.
+let shelf = null
+const repaint = () => car && shelf && car.dress(room && S ? S.player.team : menu?.num('team') || 0, menu?.value('body'), shelf)
 let dx = 0, dy = 0, shake = 0, orbit = 0
 const spots = { garage: [2.5, 0.75, -3.1, 0.75, 0.35, -1.7, 32], null: [4.3, 1.35, -6.4, 0.2, 0.42, 0.2, 35] }
 const focus = { p: vec(4.3, 1.35, -6.4), t: vec(0.2, 0.42, 0.2), f: 35 }
@@ -251,7 +254,7 @@ function place(alpha, elapsed, now) {
   const p = road.sample(visual.s, visual.d), root = car.root
   root.position.set(p.x, p.y + 0.009 + (c.jack || 0) * 0.1, p.z); root.rotation.set(Math.atan(p.grade), -p.h - visual.e, Math.atan(p.bank), 'YXZ')
   if (worn !== c.compound) { worn = c.compound; car.setCompound(worn) }
-  car.animate(visual); crowd = scenery.tick(root.position, now, visual.s)
+  car.view(playing && camIndex > 0 && camIndex < 3 && !input.back); car.animate(visual); crowd = scenery.tick(root.position, now, visual.s)
   if (!playing) {
     const [x, y, z, a, b, g, f] = spots[menu?.open] || spots.null, k = elapsed ? 1 - Math.exp(-4 * elapsed) : 1
     // El panel blanco ocupa la izquierda: la escena se corre para dejar el auto a la vista.
@@ -395,8 +398,9 @@ async function init() {
   climate = createClimate({ scene, dome: scenery.dome, sunlight: scenery.sunlight, kind: sky, quality, env: scenery.env2, hemi: scenery.hemi })
   report(72, 'Armando el paddock y las tribunas'); await frame()
   const assets = createAssets(renderer)
+  shelf = assets; repaint()
   ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, distance: gfx.values.distance, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality, gfx.values.materials), createGhost(scene, assets)])
-  menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, gfx, onGraphics: (values) => { scale = 1; pipe.apply(values); resize() }, onPanel: (p) => { if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
+  menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, gfx, onGraphics: (values) => { scale = 1; pipe.apply(values); resize() }, onPanel: (p) => { if (p === 'identity') repaint(); if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
   wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)
   hud = createHud(road); seasonPanel = seasonView({ venues, onCreate: newSeason, onGo: goSeason, onDrop: () => { season = null; saveSeason(null); seasonPanel(null) } }); seasonPanel(season); lobby = lobbyView({ ...lobbyActions, online: transport.online }); trial()
   place(1, 0, 0)

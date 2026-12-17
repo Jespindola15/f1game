@@ -193,7 +193,7 @@ async function one(m){
  const build=(v,target)=>({v,I:reduce(v,target,m.err??.06)})
  const solidV=solid.length?merge(solid):null,cardV=cards.length?merge(cards):null
  const lods=[]
- for(const f of m.cat==='vehicle'||m.tris>=3000?[1,.22]:[1]){
+ for(const f of m.steps||(m.cat==='vehicle'||m.tris>=3000?[1,.22]:[1])){
   const parts=[]
   if(solidV)parts.push(build(solidV,Math.max(150,(m.tris-ct*(foliage?1:0))*f)))
   if(cardV){if(f===1)parts.push({v:cardV,I:new Uint32Array(cardV.idx)});else{const c={pos:[...cardV.pos],nrm:cardV.nrm,uv:cardV.uv,idx:[...cardV.idx]};prune(c,ct*f);parts.push({v:c,I:new Uint32Array(c.idx)})}}

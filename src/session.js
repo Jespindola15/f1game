@@ -7,19 +7,8 @@ import { pitControl, inLane, boxOf, startingSets } from './pitstop.js'
 import { createSteward, fullLaps } from './rules.js'
 import { clamp } from './clamp.js'
 
-export const teams = [
-  { id: 'bulls', name: 'Oracle RB', colors: ['#0d1b4c', '#e8202c'] },
-  { id: 'scuderia', name: 'Scuderia Rossa', colors: ['#c8101c', '#f6d33c'] },
-  { id: 'argento', name: 'Argento GP', colors: ['#b9c2c6', '#00b8a5'] },
-  { id: 'papaya', name: 'Papaya Racing', colors: ['#f2750f', '#15181d'] },
-  { id: 'verde', name: 'British Verde', colors: ['#0b5c4a', '#c9e24a'] },
-  { id: 'azur', name: 'Azur Alpine', colors: ['#1466c9', '#f08ac0'] },
-  { id: 'grove', name: 'Grove 1977', colors: ['#12357d', '#49c3f2'] },
-  { id: 'nordwand', name: 'Nordwand', colors: ['#15181c', '#3ee06a'] },
-  { id: 'kanto', name: 'Kanto Works', colors: ['#eef1f4', '#d3172e'] },
-  { id: 'pampa', name: 'Pampa Motorsport', colors: ['#7cc4ee', '#f7f7f2'] },
-  { id: 'dorado', name: 'Dorado Grand Prix', colors: ['#c9a44a', '#16181c'] },
-]
+export { teams } from './teams.js'
+import { teams } from './teams.js'
 // Pilotos ficticios.
 const names = ['M. Arrieta', 'L. Conti', 'J. Whitlock', 'K. Tanabe', 'S. Brandt', 'D. Okafor', 'P. Lacroix', 'N. Salvi', 'E. Haugen', 'R. Duarte', 'T. Moreau', 'B. Kessler', 'I. Novak', 'G. Sato', 'A. Ferreyra', 'O. Lindqvist', 'C. Villalba', 'H. Nakano', 'W. Doyle', 'V. Petrescu', 'Z. Bakker']
 export const rivalName = (i) => names[i % names.length]

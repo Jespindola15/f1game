@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {LOOSE} from './collision.js'
 import {vec,mesh,group,canvas} from './art.js'
+import {LIVERY,liveryText,linear} from './livery.js'
+import {BODIES,bodyOf,shellMaterial,helmetGeometry,helmetMaterial} from './bodies.js'
 function baked(o){
  const g=o.geometry.clone().applyMatrix4(o.matrixWorld)
  g.computeBoundingBox()
@@ -55,6 +57,8 @@ function spunFace(cut,side,radius){
 }
 export function createCar(scene,{rb,parts}){
  const wreck={value:new T.Vector4()},scars={value:new T.Vector4()}
+ // Colores de la escudería: los comparten el RB22 pintado y las otras carrocerías.
+ const kit={tintA:{value:new T.Color()},tintB:{value:new T.Color()},crew:{value:0},dressed:{value:0}}
  const root=group(scene,'RB22'),chassis=group(root,'Chassis')
  chassis.add(rb);rb.rotation.y=Math.PI;rb.position.set(0,.027,-.10)
  // Apply the yaw above the original GLB's X conversion, not on its mesh.
@@ -71,8 +75,9 @@ export function createCar(scene,{rb,parts}){
   // Los alerones se doblan según el daño (ejes locales del GLB: y adelante, -z arriba).
   const paintwork=/paint|decals|number|carbon|detail/.test(m.name)
   m.onBeforeCompile=s=>{
-   s.uniforms.wreck=wreck;s.uniforms.scars=scars
-   s.vertexShader='uniform vec4 wreck,scars; varying vec3 vBody;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;vBody=position;
+   s.uniforms.wreck=wreck;s.uniforms.scars=scars;Object.assign(s.uniforms,kit)
+   const painted=/paint/.test(m.name);if(painted)s.uniforms.liveryText={value:liveryText()}
+   s.vertexShader='uniform vec4 wreck,scars; varying vec3 vBody,vBodyN;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;vBody=position;vBodyN=normal;
     float half_=position.x>0.?wreck.x:wreck.y;
     float nose=smoothstep(1.95,2.75,position.y)*half_;
     transformed.z+=nose*(.1+.34*abs(position.x));transformed.y-=nose*.3*abs(position.x);transformed.x+=nose*.06*sin(position.y*9.);
@@ -82,7 +87,8 @@ export function createCar(scene,{rb,parts}){
     float flank=smoothstep(.28,.5,abs(position.x))*(1.-smoothstep(1.5,2.2,abs(position.y)))*(position.x>0.?scars.z:scars.w);
     float lump=sin(position.y*7.3+1.)*sin(position.z*11.+position.y*3.)*.5+.5;
     transformed.x-=sign(position.x)*flank*lump*.075;transformed.z+=flank*lump*.02;`)
-   if(paintwork)s.fragmentShader='uniform vec4 wreck,scars; varying vec3 vBody;\n'+NOISE+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+   if(paintwork)s.fragmentShader='uniform vec4 wreck,scars;uniform vec3 tintA,tintB;uniform float crew,dressed;varying vec3 vBody,vBodyN;\n'+(painted?LIVERY:'')+NOISE+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    ${painted?'if(dressed>.5)diffuseColor.rgb=livery(vec3(-vBody.x,-vBody.z+.027,-vBody.y-.10),normalize(vec3(-vBodyN.x,-vBodyN.z,-vBodyN.y)),crew,tintA,tintB);':/decals|number/.test(m.name)?'if(dressed>.5)discard;':''}
     float at=max(max(smoothstep(1.2,2.6,vBody.y)*(vBody.x>0.?scars.x:scars.y),smoothstep(-1.2,-2.2,vBody.y)*wreck.w),smoothstep(.2,.55,abs(vBody.x))*(vBody.x>0.?scars.z:scars.w));
     at=clamp(at*1.15,0.,1.);
     float scrape=noise3(vec3(vBody.x*16.,vBody.y*3.2,vBody.z*95.))*.66+noise3(vBody*vec3(70.,40.,70.))*.34;
@@ -157,10 +163,31 @@ export function createCar(scene,{rb,parts}){
    for(const k of [1,2,3]){if(!sets[k].length)continue;const g=new T.BufferGeometry();for(const n in o.geometry.attributes)g.setAttribute(n,o.geometry.attributes[n]);g.setIndex(sets[k]);const part=new T.Mesh(g,o.material);part.castShadow=part.receiveShadow=true;part.position.copy(o.position);part.quaternion.copy(o.quaternion);part.scale.copy(o.scale);o.parent.add(part);loose[k].push(part)}
    o.geometry.setIndex(sets[0])}
  }
+ // ---------- Carrocería elegida ----------
+ let dashboard=null,alt=null,want='rb22',inside=true
+ const shown=()=>alt&&alt.name===want&&!inside?alt:null
+ const helmet=mesh(chassis,helmetGeometry(),helmetMaterial(),0,.80,-.25);helmet.visible=false
+ for(const k of ['tintA','tintB'])helmet.geometry.setAttribute(k,new T.BufferAttribute(new Float32Array(helmet.geometry.attributes.position.count*3),3))
+ function arrange(){const a=shown();rb.visible=!a;if(alt)alt.group.visible=!!a;helmet.visible=!inside;if(dashboard)dashboard.visible=!a}
+ // Al mirar desde adentro se usa siempre el habitáculo del RB22, pintado con los colores del equipo.
+ function view(inner){if(inner===inside)return;inside=inner;arrange()}
+ async function dress(team,choice,assets){
+  const t=team%linear.length,name=bodyOf(choice,t);kit.tintA.value.copy(linear[t][0]);kit.tintB.value.copy(linear[t][1]);kit.crew.value=t;kit.dressed.value=t?1:0;want=name
+  for(const [k,q] of [['tintA',linear[t][0]],['tintB',linear[t][1]]]){const a=helmet.geometry.attributes[k];for(let i=0;i<a.count;i++)a.setXYZ(i,q.r,q.g,q.b);a.needsUpdate=true}
+  arrange();if(name==='rb22'||alt?.name===name)return
+  const asset=await assets.model(BODIES[name].model);if(!asset||want!==name)return
+  if(alt){alt.group.removeFromParent()}
+  const g=asset.lods[0],p=g.attributes.position,I=g.index,R=new Uint8Array(p.count),sets=[[],[],[],[]],material=shellMaterial(asset,{uniforms:{...kit,wreck,scars}})
+  for(let i=0;i<p.count;i++){const z=p.getZ(i),y=p.getY(i),x=p.getX(i);R[i]=z<-2.2&&y<.5&&Math.abs(x)>.13?(x<0?1:2):z>1.98&&y>.5?3:0}
+  for(let i=0;i<I.count;i+=3){const a=I.getX(i),b=I.getX(i+1),c=I.getX(i+2);sets[R[a]===R[b]||R[a]===R[c]?R[a]:R[b]].push(a,b,c)}
+  const box=group(chassis,'Carroceria'),pieces={1:[],2:[],3:[]}
+  sets.forEach((list,k)=>{if(!list.length)return;const h=new T.BufferGeometry();for(const n in g.attributes)h.setAttribute(n,g.attributes[n]);h.setIndex(list);const o=mesh(box,h,material);o.castShadow=o.receiveShadow=true;if(k){pieces[k].push(o);o.visible=!gone[k]}})
+  alt={name,group:box,loose:pieces};arrange()
+ }
  const gone={1:false,2:false,3:false,w0:false,w1:false,w2:false,w3:false},shed=[]
  // Copia una pieza en coordenadas del mundo para que siga sola.
  function detach(key){
-  const src=typeof key==='number'?loose[key]:[axle[+key[1]].spin],g=new T.Group(),box=new T.Box3();root.updateMatrixWorld(true)
+  const src=typeof key==='number'?(shown()?.loose||loose)[key]:[axle[+key[1]].spin],g=new T.Group(),box=new T.Box3();root.updateMatrixWorld(true)
   for(const o of src){const c=o.clone(true);c.applyMatrix4(new T.Matrix4());o.matrixWorld.decompose(c.position,c.quaternion,c.scale);g.add(c)}
   if(typeof key==='number'){for(const o of src)if(o.geometry.index.count){const p=o.geometry.attributes.position,I=o.geometry.index,v=vec();for(let i=0;i<I.count;i+=9)box.expandByPoint(v.fromBufferAttribute(p,I.getX(i)).applyMatrix4(o.matrixWorld))}}else box.setFromCenterAndSize(axle[+key[1]].hub.getWorldPosition(vec()),vec(.4,.7,.7))
   const mid=box.getCenter(vec());for(const c of g.children)c.position.sub(mid);g.position.copy(mid)
@@ -168,7 +195,7 @@ export function createCar(scene,{rb,parts}){
  }
  const art=rubber[0]?.map,bandCache={}
  function setCompound(name){if(!art?.image)return;bandCache[name]??=name==='soft'?art:bandTexture(art,bands[name]);for(const m of rubber)m.map=bandCache[name];for(const a of axle)a.face?.()}
- const dashboard=group(chassis,'W11',0,.591,-.773)
+ dashboard=group(chassis,'W11',0,.591,-.773)
  const wheel=steering.geometry
  wheel.rotateX(Math.PI/2);wheel.computeBoundingBox()
  const mid=wheel.boundingBox.getCenter(vec()),scale=.284/wheel.boundingBox.getSize(vec()).x
@@ -187,7 +214,7 @@ export function createCar(scene,{rb,parts}){
    const now={1:d.wl>=LOOSE.wing,2:d.wr>=LOOSE.wing,3:d.rear>=LOOSE.rear};for(let i=0;i<4;i++)now['w'+i]=d['w'+i]>=LOOSE.wheel
    for(const k in now){if(now[k]===gone[k])continue;const key=k.length===1?+k:k
     if(now[k]&&native)shed.push(detach(key))
-    gone[k]=now[k];if(key in loose)for(const o of loose[key])o.visible=!now[k];else if(axle[+k[1]].tilt)axle[+k[1]].tilt.visible=!now[k]}
+    gone[k]=now[k];if(key in loose){for(const o of loose[key])o.visible=!now[k];if(alt)for(const o of alt.loose[key])o.visible=!now[k]}else if(axle[+k[1]].tilt)axle[+k[1]].tilt.visible=!now[k]}
   }
   dashboard.rotation.z=-Math.atan(c.steer*7)*1.4
   chassis.rotation.x=-c.ax*.00076;chassis.rotation.z=c.ay*.0007
@@ -209,5 +236,5 @@ export function createCar(scene,{rb,parts}){
   ctx.fillStyle='white';ctx.font='bold 146px Arial';ctx.fillText(c.gear,14,155);ctx.font='bold 84px Arial';ctx.fillText(km,130,112)
   ctx.fillStyle='#60ffdf';ctx.font='bold 32px Arial';ctx.fillText(rpm*100+' RPM',134,167);screen.needsUpdate=true
  }
- return {root,axle,dashboard,animate,setCompound,shed}
+ return {root,axle,dashboard,animate,setCompound,shed,dress,view,get body(){return shown()?.name||'rb22'}}
 }
