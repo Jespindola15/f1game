@@ -1,6 +1,6 @@
 # APEX
 
-[Jugar en Netlify](https://f1-game-inibag.netlify.app/). Requiere WebGL 2. Los 24 circuitos del calendario, seis de ellos nocturnos, contrarreloj con fantasma, carreras contra IA y salas locales.
+[Jugar en Netlify](https://f1-game-inibag.netlify.app/). Requiere WebGL 2. Los 24 circuitos del calendario, seis de ellos nocturnos, contrarreloj con fantasma, carreras contra IA y salas para jugar con otros.
 
 ![Circuitos y daños](docs/calendar-update.jpg)
 
@@ -33,14 +33,19 @@ Con Node 22: `npm ci` y `npm run dev`. Para producción, `npm run build` y `npx 
 | `src/debris.js` | Alerones, ruedas y esquirlas que se desprenden y siguen su propia física |
 | `src/calendar.js` | Trazado, ancho, muros, escapes y desnivel de cada circuito |
 | `src/session.js` | Contrarreloj y carrera: parrilla, semáforo, intervalos, bandera y clasificación |
+| `server` | Servidor de salas para internet (Cloudflare) |
 | `src/net` | Salas: transporte, protocolo, estado autoritativo del anfitrión e interpolación |
 | `src/world/themes.js` | Identidad visual por sede: bioma, horario, agua, edificios, colores y banderas |
 | `src/world` | Modelos, LOD, impostores, público, personas animadas, terreno y colocación por circuito |
 | `src/ui.js` | Menú, información en pista, resultados y salas |
 
-### Pasar las salas a internet
+### Salas por internet
 
-Las salas hoy usan `BroadcastChannel`: conectan ventanas del mismo navegador y no envían datos afuera. Para jugar por internet hay que escribir una clase con el contrato documentado en `src/net/transport.js` (`open`, `leave`, `send`, `on`, `now`, `close`) sobre WebSocket o WebRTC y devolverla en `createTransport`. El resto no cambia. Antes de abrirlas al público faltan un servidor que valide resultados, la corrección de reloj en `now()` y límites de mensajes.
+El servidor está en `server`: un Worker de Cloudflare con un Durable Object por sala, que sólo reparte mensajes. Comprueba la identidad de cada jugador, que sólo el anfitrión cambie la sala, el origen de la página, el tamaño y la cantidad de mensajes. El juego se conecta si al compilar existe `VITE_ROOMS_URL` con la dirección pública del Worker; sin ella, las salas unen ventanas del mismo navegador.
+
+Publicarlo desde el panel de Cloudflare: Workers & Pages, crear aplicación, elegir este repositorio de GitHub, nombre `apex-salas` y carpeta raíz `server`. Por consola: `cd server && npm i && npx wrangler login && npx wrangler deploy`. Para probar en la computadora: `npx wrangler dev --port 8799` en `server` y `VITE_ROOMS_URL=http://localhost:8799 npm run dev` en la raíz. Si cambia el dominio del juego hay que sumarlo a `ORIGINS` en `server/wrangler.jsonc`.
+
+Cada jugador simula su propio auto y el anfitrión también la IA. El servidor no valida tiempos: alcanza para jugar entre conocidos, no para una tabla pública de récords.
 
 ### Modelos externos
 

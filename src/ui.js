@@ -128,11 +128,14 @@ export function showResults(S, room) {
 }
 
 // ---------- Salas ----------
-export function lobbyView({ onCreate, onJoin, onReady, onLeave, onConfig, onChat }) {
+export function lobbyView({ onCreate, onJoin, onReady, onLeave, onConfig, onChat, online }) {
   $('createroom').onclick = () => onCreate($('roomname').value)
   $('joinform').onsubmit = (e) => { e.preventDefault(); onJoin($('roomcode').value) }
   $('ready').onclick = onReady; $('leaveroom').onclick = onLeave
+  const copy = (b, value, done) => navigator.clipboard?.writeText(value).then(() => { const was = b.textContent; if (was === done) return; b.textContent = done; setTimeout(() => { if (b.textContent === done) b.textContent = was }, 1400) }).catch(() => {})
   $('copycode').onclick = () => navigator.clipboard?.writeText($('copycode').textContent).catch(() => {})
+  $('copylink').hidden = !online; $('copylink').onclick = () => copy($('copylink'), `${location.origin}/?sala=${$('copycode').textContent}`, 'Enlace copiado')
+  if (online) text($('roomhelp'), 'Creá una sala y mandales el enlace a tus amigos, o entrá con un código.')
   $('chat').querySelector('form').onsubmit = (e) => { e.preventDefault(); const i = e.target.querySelector('input'); if (i.value.trim()) onChat(i.value); i.value = '' }
   document.querySelectorAll('[data-cfg]').forEach((el) => (el.onchange = () => onConfig({ [el.dataset.cfg]: el.type === 'checkbox' ? el.checked : el.value })))
   return {

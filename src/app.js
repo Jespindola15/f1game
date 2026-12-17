@@ -36,13 +36,12 @@ const isReady = () => ready && $('loading').hidden
 
 // ---------- Salas ----------
 const saved = (() => { try { return JSON.parse(sessionStorage.getItem('apex.room')) } catch { return null } })()
-const transport = createTransport(sessionStorage.getItem('apex.id') || undefined)
-sessionStorage.setItem('apex.id', transport.id)
+const transport = createTransport(sessionStorage)
 let room = null, link = null, startAt = 0, browser = null, lobby
 const keep = () => room && sessionStorage.setItem('apex.room', JSON.stringify(room.state))
-const identity = () => ({ name: menu.value('name'), team: menu.num('team'), compound: menu.compound })
+const identity = () => ({ name: transport.online && /^vos$/i.test(menu.value('name').trim()) ? 'Piloto ' + transport.id.slice(0, 3).toUpperCase() : menu.value('name'), team: menu.num('team'), compound: menu.compound })
 function attach(r) {
-  room = r; browser?.stop(); browser = null; lobby.error(); keep()
+  room = r; heartbeat(true); browser?.stop(); browser = null; lobby.error(); keep()
   r.on((type, data) => {
     if (type === 'state') { keep(); lobby.show(r) }
     if (type === 'chat') lobby.show(r)
@@ -67,12 +66,34 @@ function begin({ at, seed }) {
   S.t = (transport.now() - at) / 1000
   startAt = at; link = linkRace(room, S, transport); drive()
 }
-function leave() { room?.leave(); room = null; sessionStorage.removeItem('apex.room'); lobby.show(null); browse() }
-function browse() { if (!room && !browser) browser = browseRooms(transport, (l) => lobby.rooms(l, names)); browser?.ask() }
+// El navegador frena los cuadros de una pestaña oculta. Un reloj aparte mantiene viva la sala
+// (y la carrera) mientras, por ejemplo, se pasa el código por chat.
+let metronome = null
+function heartbeat(on) {
+  if (!on) { metronome?.terminate(); metronome = null; return }
+  if (metronome) return
+  metronome = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' })))
+  metronome.onmessage = () => {
+    if (!document.hidden) return
+    room?.update(); if (!playing) return
+    const now = performance.now(), gap = Math.min(0.25, (now - prev) / 1000); prev = now; keys.clear(); simulate(gap)
+  }
+}
+async function connect() {
+  if (transport.online) lobby.error('Conectando…')
+  try { await transport.sync(); lobby.error(); return !room } catch (e) { lobby.error(e.message); return false }
+}
+transport.onfail = (channel, why) => { if (room?.code !== channel) return; const racing = playing || S.mode === 'race'; leave(); if (racing) finishRace(); openLobby(); lobby.error(why) }
+function leave() { heartbeat(false); room?.leave(); room = null; sessionStorage.removeItem('apex.room'); lobby.show(null); browse() }
+function browse() {
+  if (room) return
+  if (browser) return browser.ask()
+  transport.sync().then(() => { if (!room && !browser) browser = browseRooms(transport, (l) => lobby.rooms(l, names)) }).catch((e) => lobby.error(e.message))
+}
 function openLobby() { if (menu.open !== 'rooms') menu.panel('rooms') }
 const lobbyActions = {
-  onCreate: (name) => attach(createRoom(transport, { host: true, config: { name, track: venue.id, laps: menu.num('laps'), rivals: Math.min(11, menu.num('rivals')), level: menu.value('level'), damage: menu.value('damage') }, player: identity() })),
-  onJoin: (code) => { if (String(code).trim().length !== 5) return lobby.error('El código tiene 5 letras o números.'); attach(createRoom(transport, { code, player: identity() })); const r = room; setTimeout(() => { if (room === r && !r.state.players.length) { leave(); lobby.error('No encontramos esa sala. Revisá el código y que la otra ventana siga abierta.') } }, 3500) },
+  onCreate: async (name) => (await connect()) && attach(createRoom(transport, { host: true, config: { name, track: venue.id, laps: menu.num('laps'), rivals: Math.min(11, menu.num('rivals')), level: menu.value('level'), damage: menu.value('damage') }, player: identity() })),
+  onJoin: async (code) => { if (String(code).trim().length !== 5) return lobby.error('El código tiene 5 letras o números.'); if (!(await connect())) return; attach(createRoom(transport, { code, player: identity() })); const r = room; setTimeout(() => { if (room === r && !r.state.players.length) { leave(); lobby.error('No encontramos esa sala. Revisá el código y que el anfitrión siga conectado.') } }, transport.online ? 7000 : 3500) },
   onReady: () => (room.isHost() ? room.start() : room.patch({ ready: !room.me().ready })),
   onLeave: () => leave(), onConfig: (c) => room.configure(c, venues.map((v) => v.id)), onChat: (t) => room.say(t),
 }
@@ -199,19 +220,20 @@ function telemetry() {
   k.live = null
   if (ghostLap && k.time > 1 && k.best) { let a = 0, b = ghostLap.length - 1; while (b - a > 1) { const m = (a + b) >> 1; ghostLap[m][0] < at ? (a = m) : (b = m) } const p = ghostLap[a], q = ghostLap[b], f = q[0] > p[0] ? (at - p[0]) / (q[0] - p[0]) : 0; k.live = k.time - (a + clamp(f, 0, 1)) / 10 }
 }
+function simulate(elapsed) {
+  const t = performance.now()
+  acc += elapsed
+  if (room && S.phase === 'grid') S.t = Math.max(S.t, (transport.now() - startAt) / 1000)
+  while (acc >= dt) { S.tick(input); acc -= dt; if (S.player.car.hit > 1.4) effects.hit(car.root, S.player.car, S.player.car.hit) }
+  simMs += performance.now() - t
+  link?.update(); events(); telemetry(); sound.update(S.player.car, input.gas, menu.num('volume') / 100, crowd)
+}
 let since = 0, frames = 0, simMs = 0, ui = 0, slow = 0, board = 0, scale = 1
 function animate(now) {
   requestAnimationFrame(animate)
   const gap = now - prev, elapsed = Math.min(0.1, gap * 0.001); prev = now
   controls(); room?.update(); if (browser && menu.open === 'rooms' && now - ui > 1500) { ui = now; browser.ask() }
-  if (playing) {
-    const t = performance.now()
-    acc += elapsed
-    if (room && S.phase === 'grid') S.t = Math.max(S.t, (transport.now() - startAt) / 1000)
-    while (acc >= dt) { S.tick(input); acc -= dt; if (S.player.car.hit > 1.4) effects.hit(car.root, S.player.car, S.player.car.hit) }
-    simMs += performance.now() - t
-    link?.update(); events(); telemetry(); sound.update(S.player.car, input.gas, menu.num('volume') / 100, crowd)
-  }
+  if (playing) simulate(elapsed)
   place(playing ? acc / dt : 1, elapsed, now)
   if (playing) { effects.wheels(car.root, S.player.car, car.axle); wreckage.update(S.entries, road, car, elapsed) }
   effects.update(elapsed, renderer.domElement.height); rivals?.update(S.entries, road, cam, playing ? acc / dt : 1)
@@ -249,7 +271,7 @@ async function init() {
   ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality), createGhost(scene, assets)])
   menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, onQuality: () => location.reload(), onPanel: (p) => { if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
   wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)
-  hud = createHud(road); lobby = lobbyView(lobbyActions); trial()
+  hud = createHud(road); lobby = lobbyView({ ...lobbyActions, online: transport.online }); trial()
   place(1, 0, 0)
   // Primer sector: se esperan los modelos visibles; el resto llega mientras se maneja.
   const t0 = performance.now(); let most = 1
@@ -259,7 +281,10 @@ async function init() {
   renderer.render(scene, cam); report(100); await frame()
   ready = true; $('loading').hidden = true; $('menu').hidden = false; since = prev = performance.now()
   // Vuelve a la sala si el cambio de circuito recargó la página.
-  if (saved?.players?.some((p) => p.id === transport.id)) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
+  const invite = query.get('sala')
+  if (invite) history.replaceState(null, '', '?track=' + venue.id)
+  if (saved?.players?.some((p) => p.id === transport.id) && (openLobby(), await connect())) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
+  else if (invite) { openLobby(); lobbyActions.onJoin(invite.toUpperCase()) }
   // Acceso de prueba para las capturas automáticas.
   if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, road, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); renderer.render(scene, cam) } }
   if (!query.has('still')) requestAnimationFrame(animate)

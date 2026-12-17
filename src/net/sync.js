@@ -1,14 +1,23 @@
 import { packCar, validCar } from './protocol.js'
-const DELAY = 120
-// Interpola estados remotos 120 ms en el pasado y extrapola poco si falta un paquete.
+const DELAY = 120, MOST = 400
+// Muestra a los demás un poco en el pasado para tener siempre dos estados entre los que
+// interpolar. El retraso se ajusta solo a lo que tardan en llegar los paquetes.
 export function remoteCar(car, raw) {
   const buf = []
+  let delay = DELAY, want = DELAY
   return {
-    push(t, a) { if (!validCar(a) || (buf.length && t <= buf.at(-1).t)) return; buf.push({ t, a }); if (buf.length > 12) buf.shift() },
+    push(t, a, now = t) {
+      if (!Number.isFinite(t) || t > now + 2000 || !validCar(a) || (buf.length && t <= buf.at(-1).t)) return
+      // Sube enseguida con un paquete lento y baja de a poco.
+      const need = Math.min(MOST, Math.max(DELAY, now - t + 65)); want = need > want ? need : want + (need - want) * 0.01
+      buf.push({ t, a }); if (buf.length > 16) buf.shift()
+    },
+    get delay() { return delay },
     stale: (now) => !buf.length || now - buf.at(-1).t > 3000,
     apply(now, dt) {
       if (!buf.length) return
-      const t = now - DELAY
+      delay += Math.max(-dt * 60, Math.min(dt * 150, want - delay))
+      const t = now - delay
       while (buf.length > 2 && buf[1].t <= t) buf.shift()
       const A = buf[0], B = buf[1] || A, span = B.t - A.t
       const f = span ? Math.max(0, (t - A.t) / span) : 0, g = Math.min(f, 1), late = Math.min(0.25, Math.max(0, t - B.t) / 1000)
@@ -25,7 +34,7 @@ export function linkRace(room, session, transport) {
   for (const e of session.entries) if (e.remote) { const r = remoteCar(e.car, session.road.raw); links.set(e.id, r); e.sync = (dt) => r.apply(transport.now(), dt) }
   let next = 0
   const off = room.on((type, m) => {
-    if (type === 'snap') for (const [id, a] of Object.entries(m.cars || {})) if (id === m.from || (id.startsWith('ai') && m.from === room.state.host)) links.get(id)?.push(m.at, a)
+    if (type === 'snap') for (const [id, a] of Object.entries(m.cars || {})) if (id === m.from || (id.startsWith('ai') && m.from === room.state.host)) links.get(id)?.push(m.at, a, transport.now())
     if (type === 'left') { const e = session.entries.find((x) => x.id === m.id); if (e) e.out = true }
   })
   return {

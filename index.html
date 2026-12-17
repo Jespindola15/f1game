@@ -58,7 +58,7 @@
       <section id="rooms" class="sheet" hidden>
         <div id="browse">
           <h2>Salas</h2>
-          <p>Por ahora las salas conectan ventanas de este mismo navegador. Abrí APEX en otra ventana, ponelas lado a lado y entrá con el código.</p>
+          <p id="roomhelp">Por ahora las salas conectan ventanas de este mismo navegador. Abrí APEX en otra ventana, ponelas lado a lado y entrá con el código.</p>
           <label>Nombre de la sala<input id="roomname" maxlength="18" value="Sala de APEX" /></label>
           <button id="createroom" class="go">Crear sala</button>
           <form id="joinform"><input id="roomcode" maxlength="5" placeholder="Código" aria-label="Código de la sala" autocomplete="off" /><button>Entrar</button></form>
@@ -68,7 +68,7 @@
         </div>
         <div id="lobby" hidden>
           <h2 id="lobbyname"></h2>
-          <p>Código para entrar <button id="copycode" class="code" title="Copiar código"></button></p>
+          <p>Código para entrar <button id="copycode" class="code" title="Copiar código"></button> <button id="copylink" hidden>Copiar enlace de invitación</button></p>
           <ul id="players"></ul>
           <div id="roomconfig">
             <label>Circuito<select data-cfg="track" id="roomtrack"></select></label>
