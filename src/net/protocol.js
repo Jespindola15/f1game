@@ -1,5 +1,5 @@
 // Versión del protocolo: dos clientes con versiones distintas no se mezclan.
-export const VERSION = 3
+export const VERSION = 4
 export const MAX_PLAYERS = 8
 const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 export const makeCode = (random = Math.random) => Array.from({ length: 5 }, () => letters[Math.floor(random() * letters.length)]).join('')

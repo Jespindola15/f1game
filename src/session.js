@@ -25,16 +25,16 @@ export function seats(people, n) {
 export const gridMax = teams.length * 2
 
 // Una sesión contiene a todos los autos. "trial" corre solo, "quali" busca tiempo y "race" larga con semáforo.
-export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, level = 'Profesional', start = null, compound = 'medium', humans = null, me = 0, simulateAI = true, damage = true, seed = 7, venue = null, weather = 'dry', rules = true, safety = true, pitAssist = true, order = null, wear = 'auto', air = null, quali = null, name = 'Vos', team = 0 } = {}) {
-  const race = mode === 'race', entries = [], pit = road.pit, raw = road.raw
-  const line = (race && rivals && simulateAI) || race ? racingLine(road, 1) : null
+export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, level = 'Profesional', start = null, compound = 'medium', humans = null, me = 0, simulateAI = true, damage = true, seed = 7, venue = null, weather = 'dry', rules = true, safety = true, pitAssist = true, order = null, wear = 'auto', air = null, quali = null, carry = null, name = 'Vos', team = 0 } = {}) {
+  const race = mode === 'race', timed = mode === 'quali', entries = [], pit = road.pit, raw = road.raw
+  const line = race || timed ? racingLine(road, 1) : null
   let rnd = seed
   const random = () => ((rnd = (Math.imul(1664525, rnd) + 1013904223) | 0) >>> 0) / 4294967296
   const full = fullLaps(venue?.id, raw), must = race && rules && !!pit && laps >= 8
   // En carreras cortas la goma y el combustible se gastan en proporción a una carrera completa.
   const scale = mode === 'trial' || wear === 'no' ? (wear === 'no' ? 0 : 1) : wear === 'real' || mode === 'quali' ? 1 : must ? full / laps : Math.min(full / laps, 145000 / (raw * laps * 1.2))
   const fuel = race ? 70 * Math.min(1, laps / full) : mode === 'quali' ? 8 : 12, burn = race ? fuel / ((laps * raw) / 62 * 0.66) : 0
-  const sky = createWeather({ mode: weather, seed, venue: venue?.id, length: (laps * raw) / 62 })
+  const sky = carry?.sky || createWeather({ mode: weather, seed, venue: venue?.id, length: (laps * raw) / 62 })
   road.best = line ? (s) => line.d(s) : null
   function outfit(c) { c.fuel = fuel; c.burn = burn; c.wearRate = scale }
   function enter(e) {
@@ -47,7 +47,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
     return entry
   }
   const wetStart = bestFor(sky.wet), fit = (k) => (wetStart === 'dry' ? k || 'medium' : wetStart)
-  const people = humans || [{ id: 'me', name, team }]
+  const people = timed ? [] : humans || [{ id: 'me', name, team }]
   people.forEach((h, i) => enter({ ...h, human: true, player: i === me, remote: i !== me, compound: fit(i === me ? compound : h.compound), auto: i === me && pitAssist }))
   const places = seats(people, race ? rivals : 0)
   for (let i = 0; i < (race ? rivals : 0); i++) {
@@ -55,9 +55,14 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
     const e = enter({ id: 'ai' + i, name: names[i % names.length], team: places[i], ai: true, skill, remote: !simulateAI, compound: fit(['soft', 'medium', 'hard'][Math.floor(random() * 3)]), think: simulateAI ? driver(line, { skill, seed: i + 1 }) : null })
     e.plan = 0.6 + random() * 0.09
   }
+  // En clasificación los participantes vienen dados: una persona acá, quizás otras en la sala, y la IA.
+  if (timed) quali.field().forEach((f, i) => {
+    const mine = f.id === quali.me, ai = !mine && !f.guest
+    enter({ id: f.id, name: f.name, team: f.team, human: !ai, player: mine, ai, remote: ai ? !simulateAI : !mine, skill: f.skill, compound: fit('soft'), auto: mine && pitAssist, think: ai && simulateAI ? driver(line, { skill: f.skill, seed: i + 1 }) : null })
+  })
   const player = entries.find((e) => e.player)
   player.next = fit('hard') === 'hard' && player.car.compound === 'hard' ? 'medium' : fit('hard')
-  const S = { mode, laps, entries, player, line, phase: race ? 'grid' : 'run', t: 0, lights: 0, order: [...entries], events: [], best: 0, road, sky, full, must, scale, random }
+  const S = { mode, laps, entries, player, line, phase: race ? 'grid' : 'run', t: carry?.t || 0, lights: 0, order: [...entries], events: [], best: 0, road, sky, full, must, scale, random }
   const R = (S.race = createSteward(S, { road, on: race && rules, neutral: safety, authority: simulateAI, must, random }))
   const marks = []
   let tuneIn = 8, shift = 0
@@ -75,13 +80,18 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
     const c = player.car, best = player.clock
     const clean = vehicle()
     clean.compound = fit(compound); clean.noDamage = c.noDamage; outfit(clean)
-    if (mode === 'quali') { clean.s = -Math.min(420, raw * 0.12); clean.d = line_d(clean.s); clean.u = 48; clean.gear = 5; clean.ers = 100; clean.wheels.forEach((w) => { w.omega = 48 / 0.355; w.temp = w.core = compounds[clean.compound].low + 8 }) }
-    copy(c, clean); copy(player.old, c); player.pit = null; player.boxIn = false; c.limiter = 0; c.jack = 0
+    copy(c, clean); c.out = false; player.retired = player.dead = false; copy(player.old, c); player.pit = null; player.boxIn = false; c.limiter = 0; c.jack = 0
     c.wheels.forEach((w, i) => Object.assign(w, clean.wheels[i]))
     player.clock = timer(raw)
     Object.assign(player.clock, { best: best.best, bestSplits: best.bestSplits })
+    if (timed) lineUp(player, 0, S.t + 1.5)
   }
-  const line_d = () => 0
+  // Fila en la calle de boxes, con la salida escalonada. La vuelta de salida corre de −raw a 0: ahí recién arranca el reloj.
+  function lineUp(e, i, leave) {
+    const c = e.car, n = entries.length, gap = pit ? clamp((pit.hi - pit.lo - 14) / n, 6.6, 8.5) : 9, at = (pit ? pit.hi - 8 : -30) - i * gap
+    Object.assign(c, { s: at - raw, d: pit ? pit.side * pit.at(at).d : 0, e: 0, u: 0, ers: 100, warm: true }); for (const w of c.wheels) w.temp = w.core = compounds[c.compound].low + 2
+    e.leave = leave; e.outlap = false; e.pit = pit && !e.remote ? { stop: false, t: 0, manual: e.human && !e.auto, exit: true } : null; copy(e.old, c)
+  }
   // Vuelve a la pista sin borrar el tiempo de carrera: cuesta 5 s de penalización en carrera.
   S.recover = () => {
     const c = player.car
@@ -90,9 +100,19 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
     Object.assign(c.damage, freshDamage())
     copy(player.old, c)
     if (race) player.penalty = (player.penalty || 0) + 5
+    if (timed && c.s >= 0) player.clock.invalid = true
   }
   // ---------- Clasificación ----------
-  if (mode === 'quali') { S.quali = quali; quali.attach(S); S.reset() }
+  if (timed) {
+    S.quali = quali; quali.attach(S)
+    // Los más rápidos salen primero; las personas, detrás de los dos primeros autos de la IA.
+    const ai = entries.filter((e) => e.ai).sort((a, b) => b.skill - a.skill); ai.splice(Math.min(2, ai.length), 0, ...entries.filter((e) => e.human))
+    let wait = S.t + 4; ai.forEach((e, i) => { lineUp(e, i, wait); wait += e.human ? 2.5 : 3 }); S.order = ai; S.green = S.t + 4
+  }
+  // Si se va el anfitrión, quien lo reemplaza sigue manejando los autos de la IA desde donde estaban.
+  S.takeover = () => { entries.forEach((e, i) => { if (!e.ai || !e.remote) return; e.remote = e.car.remote = false; e.sync = null; e.pit = null; e.think = driver(line, { skill: e.skill, seed: i + 1 }) }) }
+  // Guarda el auto: deja de estar en pista.
+  S.park = (e) => { e.retired = e.car.out = true; e.pit = null; e.car.u = e.car.v = e.car.r = 0 }
   // ---------- Boxes ----------
   S.callBox = (on = !player.boxIn) => { player.boxIn = on && !player.finish; return player.boxIn }
   const order5 = ['soft', 'medium', 'hard', 'inter', 'wet']
@@ -114,7 +134,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
     return false
   }
   function boxes(e, input) {
-    if (!pit || (!race && mode !== 'trial')) return null
+    if (!pit) return null
     const c = e.car, s = pit.local(c.s)
     if (!e.pit) {
       if (e.ai && race && !e.finish && s > pit.from - 430 && s < pit.from - 120 && e.asked !== e.done) { e.asked = e.done; e.boxIn = S.phase === 'race' && strategy(e) }
@@ -124,21 +144,29 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
       else return null
     }
     const p = e.pit
+    if (timed && S.t < (e.leave || 0)) { c.u = c.v = c.r = 0; return { freeze: true } }
     if (s > pit.to - 10 || s < pit.from - 130 || (s > pit.b + 30 && Math.abs(c.d) < road.sample(c.s, c.d).width - 0.5)) { e.pit = null; c.limiter = 0; c.jack = 0; return null }
     const near = entries.filter((o) => o !== e && !o.retired && !o.out && Math.abs(pit.local(o.car.s) - s) < 60).map((o) => o.car)
     // Dos autos del mismo equipo: el segundo espera detrás.
     if (!p.manual) return pitControl(e, road, near, S.events, random, S.t)
-    const B = boxOf(road, e); c.limiter = input.limiter ? pit.limit - 0.1 : 0
-    if (!p.stopped && Math.abs(s - B.s) < 1.9 && Math.abs(c.d - B.d) < 1.7 && c.u < 0.7) return pitControl(Object.assign(e, { pit: Object.assign(p, { stop: true }) }), road, near, S.events, random, S.t)
+    const B = boxOf(road, e); c.limiter = input.limiter || (p.exit && s < pit.hi) ? pit.limit - 0.1 : 0
+    if (!p.exit && !p.stopped && Math.abs(s - B.s) < 1.9 && Math.abs(c.d - B.d) < 1.7 && c.u < 0.7) return pitControl(Object.assign(e, { pit: Object.assign(p, { stop: true }) }), road, near, S.events, random, S.t)
     if (p.stopped && !p.done) return pitControl(e, road, near, S.events, random, S.t)
     return input
+  }
+  // Ritmo de la IA en clasificación: cuida la vuelta de salida, va a fondo en el intento y al terminar se corre y guarda el auto.
+  function quick(e) {
+    const c = e.car, over = quali.done[e.id], slow = over || c.s < -450
+    c.cap = over ? Math.max(14, line.v(c.s) * 0.72) : slow ? line.v(c.s) * e.skill * 0.9 : undefined
+    c.yield = slow && entries.some((o) => { if (o === e || o.retired || o.car.out || o.pit || o.car.s < 0 || quali.done[o.id]) return false; const g = c.s - o.car.s, q = g - Math.round(g / raw) * raw; return q > 0 && q < 160 && o.car.u > c.u - 4 })
+    if (over) { const s = pit?.local(c.s); e.boxIn = !!pit && !e.pit && s > pit.from - 430 && s < pit.from - 20; if (!pit || e.pit?.stopped || S.t - (e.over ??= S.t) > 240) S.park(e) }
   }
   // Completa la carrera sin dibujar, cuando el jugador ya terminó o abandonó.
   S.resolve = (steps = 4000) => { for (let i = 0; i < steps && !S.over(); i++) { S.tick({}); S.events.length = 0 } return S.over() }
   S.over = () => entries.every((e) => e.finish || e.retired || e.out)
   S.tick = (input) => {
     S.t += dt
-    if (S.phase !== 'grid' || !S.skyAt) { S.skyAt = 1; sky.tick(S.t) }
+    if (S.phase !== 'grid' || !S.skyAt) { S.skyAt = 1; sky.tick(Math.max(0, S.t)) }
     if (S.phase === 'grid') {
       const lit = Math.min(5, Math.floor(S.t))
       if (lit !== S.lights) { S.lights = lit; S.events.push({ type: 'light', n: lit }) }
@@ -159,7 +187,8 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
         if (race && (c.u < 0.6 && S.t - e.dead > 2.5 || S.t - e.dead > 9)) { e.retired = true; e.car.out = true; S.events.push({ type: 'out', entry: e }); R.incident(e, true) }
         continue
       }
-      if (e.ai && race && S.phase !== 'grid') { e.stuck = c.u < 2.5 && !e.pit ? (e.stuck || 0) + dt : 0; if (e.stuck > 16) { e.retired = c.out = true; S.events.push({ type: 'retire', name: e.name }); R.incident(e, true); continue } }
+      if (e.ai && (race ? S.phase !== 'grid' : timed)) { e.stuck = c.u < 2.5 && !e.pit ? (e.stuck || 0) + dt : 0; if (e.stuck > 16) { e.retired = c.out = true; S.events.push({ type: 'retire', name: e.name }); if (race) R.incident(e, true); continue } }
+      if (timed && e.ai) quick(e)
       let cmd = boxes(e, input)
       if (cmd?.freeze) continue
       if (!cmd) {
@@ -176,7 +205,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
       }
       step(c, cmd, road, sky)
     }
-    for (const e of entries) if (e.ai && e.think?.retired && !e.retired) { e.retired = e.car.out = true; S.events.push({ type: 'retire', name: e.name }); R.incident(e, true) }
+    for (const e of entries) if (e.ai && e.think?.retired && !e.retired) { e.retired = e.car.out = true; S.events.push({ type: 'retire', name: e.name }); if (race) R.incident(e, true) }
     if (level === 'Adaptable' && S.phase === 'race' && (tuneIn -= dt) < 0) {
       // Busca que la carrera se pelee: mide contra el rival que va a mitad del pelotón.
       tuneIn = 4
@@ -204,7 +233,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
           if (S.phase === 'race') { S.phase = 'flag'; S.events.push({ type: 'flag', name: e.name }) }
           if (e.player) S.events.push({ type: 'finish' })
         }
-      } else if (!race && e.clock.lap !== lap) { S.events.push({ type: 'lap', entry: e }); S.quali?.lap(e) }
+      } else if (!race && e.clock.lap !== lap) { const counts = S.quali ? S.quali.lap(e) : true; if (counts) S.events.push({ type: 'lap', entry: e }) }
     }
     if (race) {
       S.order.sort((a, b) => (!!a.retired - !!b.retired) || (!!a.dsq - !!b.dsq) || (a.finish && b.finish ? (b.done - a.done) || a.finish - b.finish : a.finish ? -1 : b.finish ? 1 : b.car.s - a.car.s))

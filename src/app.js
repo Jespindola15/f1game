@@ -57,11 +57,17 @@ const identity = () => ({ name: transport.online && /^vos$/i.test(menu.value('na
 function attach(r) {
   room = r; heartbeat(true); browser?.stop(); browser = null; lobby.error(); keep()
   r.on((type, data) => {
-    if (type === 'state') { keep(); lobby.show(r); if (S.quali?.over && S.quali.room === r && r.state.phase === 'loading') qualiWait() }
+    if (type === 'state') { keep(); lobby.show(r); if (S.quali?.room === r) { for (const p of r.state.players) if (p.qt != null) S.quali.mark(p.id, p.qt, 1, true) } }
     if (type === 'chat') lobby.show(r)
     if (type === 'phase' && data === 'loading') prepare()
     if (type === 'phase' && data === 'lobby') { finishRace(); openLobby() }
-    if (type === 'go') begin(data)
+    if (type === 'host' && S.quali?.room === r && !S.quali.over) S.takeover()
+    if (type === 'go') {
+      if (data.quali) return roomQualify(data)
+      // Antes de la carrera queda a la vista la parrilla que dejó la clasificación.
+      const wait = data.at - transport.now() - 1600; if (wait < 100) return begin(data)
+      showGrid(data.order); setTimeout(() => { if (room === r && r.state.phase === 'race') begin(data) }, wait)
+    }
     if (type === 'refused' || type === 'kicked') { leave(); lobby.error(data || 'Saliste de la sala') }
     if (type === 'left' && playing) hud.note(data.name + ' salió de la sala')
     if (type === 'finish') { const e = S.entries.find((x) => x.id === data.from); if (e) { if (data.dnf) e.told = e.retired = e.car.out = true; else { e.told = true; e.finish = data.time; e.done = S.laps; if (data.dsq) e.dsq = String(data.dsq).slice(0, 60) } } }
@@ -72,23 +78,37 @@ function prepare() {
   keep()
   if (room.state.config.track !== venue.id) return location.assign('?track=' + room.state.config.track + (query.has('test') ? '&test=1' : ''))
   if (!ready) return
-  if (room.state.config.quali) return roomQualify()
   room.patch({ loaded: true })
 }
 const roll = (n) => { let a = n >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
-// Clasificación de la sala: cada uno sale solo a pista, con la misma lluvia y los mismos tiempos de la IA.
-function roomQualify() {
-  if (S.quali && S.quali.room === room && !S.quali.over) return
-  const { config, players, code, season: s } = room.state, seed = [...code].reduce((a, c) => a * 31 + c.charCodeAt(0), 7 + (s?.at || 0)) % 1e6, mine = room.me().id, team = seats(players, config.rivals)
+// Clasificación de la sala: todos en la misma pista. Cada uno simula su auto y el anfitrión, la IA.
+function roomQualify({ at, seed }) {
+  const { config, players } = room.state, mine = room.me().id, team = seats(players, config.rivals)
   const field = [...players.map((p) => ({ id: p.id, name: p.name, team: p.team, skill: 1, guest: p.id !== mine })), ...team.map((t, i) => ({ id: 'ai' + i, name: rivalName(i), team: t, skill: (levels[config.level] ?? 0.955) * (1 - 0.0022 * i) }))]
   const quali = createQuali({ field, me: mine, road, random: roll(seed), single: true }); quali.room = room
-  setSession({ mode: 'quali', quali, weather: config.weather, seed: seed + 7, damage: config.damage, compound: 'soft' }); quali.limitTime = quali.base * 4.5
-  room.grid = () => { const t = { ...quali.times }; for (const p of room.state.players) t[p.id] = p.qt || 0; return quali.over ? Object.keys(t).concat(field.map((f) => f.id)).filter((id, i, a) => a.indexOf(id) === i).sort((a, b) => (t[a] || 1e9) - (t[b] || 1e9)) : null }
-  drive(); hud.note('Clasificación: dos intentos', 3000, true)
+  setSession({ mode: 'quali', quali, weather: config.weather, seed, damage: config.damage, simulateAI: room.isHost(), pitAssist: menu.value('pitassist') })
+  S.t = (transport.now() - at) / 1000; startAt = at; link = linkRace(room, S, transport)
+  room.grid = () => (quali.over ? quali.order : null); drive(); hud.note('Clasificación: dos intentos', 3000, true)
 }
-function qualiWait() { const Q = S.quali; if (!Q?.room || !Q.over) return; for (const p of room.state.players) Q.mark(p.id, p.qt); showQuali(Q, Q.board(), 99, null); const left = room.state.players.filter((p) => p.qt == null && p.id !== room.me().id).length; $('resulttitle').textContent = left ? `Faltan clasificar ${left}` : 'Se arma la parrilla' }
+// Mientras los demás siguen en pista: tiempos en vivo y la cámara detrás de otro auto.
+function qualiWait() {
+  const Q = S.quali; if (!Q || Q.phase !== 'run') return
+  const left = Q.waiting(), mine = Q.board().findIndex((r) => r.me) + 1
+  showQuali(Q, Q.board(), Q.part < 3 ? Q.limit() : 99, room ? null : [rush ? 'Adelantando…' : 'Adelantar', () => { rush = true; qualiWait() }])
+  $('resulttitle').textContent = `Vas ${mine}.º` + (left ? `. ${left === 1 ? 'Falta' : 'Faltan'} ${left} en pista` : ''); $('results').classList.add('aside')
+}
+function showGrid(order) {
+  const Q = S.quali; if (!Q) return
+  if (Q.phase === 'run') { for (const r of Q.board()) if (!r.done) Q.mark(r.id, r.time, r.laps, true); Q.finish(); S.events.length = 0 }
+  if (Array.isArray(order)) Q.order = order.map(String); stopDriving(); waiting = true
+  showQuali(Q, Q.results.slice().sort((a, b) => Q.order.indexOf(a.id) - Q.order.indexOf(b.id)), 99, null); $('resulttitle').textContent += '. La carrera larga enseguida'; $('results').classList.add('aside')
+}
+// Guarda el auto y pasa a esperar a los demás.
+function leaveTrack() {
+  if (!S.quali || S.quali.phase !== 'run') return
+  if (!S.quali.leave()) return hud.note('Primero completá una vuelta', 3500); menu.paused(false)
+}
 function begin({ at, seed, order: grid }) {
-  $('results').hidden = true
   const { config, players } = room.state, me = players.findIndex((p) => p.id === room.me().id)
   const s = room.state.season, order = Array.isArray(grid) ? grid.map(String).slice(0, 24) : null
   setSession({ mode: 'race', laps: config.laps, rivals: config.rivals, level: config.level, damage: config.damage, humans: players, me, simulateAI: room.isHost(), seed, start: Math.ceil(config.rivals / 2), compound: menu.compound, weather: config.weather, order, pitAssist: menu.value('pitassist') })
@@ -106,8 +126,8 @@ function heartbeat(on) {
   metronome.onmessage = () => {
     // Chrome también frena los cuadros de una ventana tapada por otra, sin marcarla como oculta.
     if (!document.hidden && performance.now() - prev < 400) return
-    room?.update(); if (!playing) return
-    const now = performance.now(), gap = Math.min(0.25, (now - prev) / 1000); prev = now; keys.clear(); simulate(gap)
+    room?.update(); if (!playing && !waiting) return
+    const now = performance.now(), gap = Math.min(0.25, (now - prev) / 1000); prev = now; keys.clear(); playing ? simulate(gap) : idle(gap)
   }
 }
 async function connect() {
@@ -134,7 +154,7 @@ function setSession(options) {
   S = createSession(road, { venue, name: menu.value('name').trim() || 'Vos', team: menu.num('team'), ...options }); pole = options.order?.[0] || null; dressing.entries = S.entries; repaint(); scored = false; raced = room?.state.season?.races.length || 0; $('nextstep').hidden = true
   const k = S.player.clock
   k.best = Number(localStorage.getItem(record + '.best')) || 0; k.bestSplits = read(record + '.splits') || []
-  lap = []; shown = false; acc = 0; link?.stop(); link = null
+  lap = []; shown = waiting = rush = false; watched = null; acc = 0; $('results').classList.remove('aside'); link?.stop(); link = null
   $('results').hidden = true; ghost?.hide(); wreckage?.reset(); if (car.shed) car.shed.length = 0; hud.lights(0, S.mode === 'race')
 }
 const ayudas = () => ({ full: { assist: true, tc: 2, abs: 2, stab: 1 }, mid: { assist: true, tc: 1, abs: 1, stab: 0.5 }, none: { assist: false, tc: 0, abs: 0, stab: 0 } })[menu.value('aids')]
@@ -150,12 +170,17 @@ function launch(order = null) { setSession({ mode: 'race', ...event_, order, com
 function qualify() {
   const me = people(), team = seats(me, event_.rivals), field = [{ ...me[0], skill: 1 }, ...team.map((t, i) => ({ id: 'ai' + i, name: rivalName(i), team: t, skill: (levels[event_.level] ?? 0.955) * (1 - 0.0022 * i) }))]
   hud.note('Calculando el ritmo de la pista'); const quali = createQuali({ field, me: 'me', road })
-  setSession({ mode: 'quali', quali, weather: event_.weather, seed: event_.seed + 7, damage: event_.damage, compound: 'soft' }); drive(); hud.note('Q' + quali.part + ': dos intentos', 3000, true)
+  qualiStart(quali)
+}
+// Cada parte arranca con los que siguen, en la calle de boxes y con el mismo clima que venía.
+function qualiStart(quali, carry = null) {
+  setSession({ mode: 'quali', quali, carry, weather: event_.weather, seed: event_.seed + 7, damage: event_.damage, pitAssist: menu.value('pitassist') }); drive(); hud.note(quali.label() + ': dos intentos', 3000, true)
 }
 function qualiPart(e) {
-  stopDriving(); const Q = S.quali; if (Q.room && room) { const t = Q.times[room.me().id] || 0; qualiWait(); return room.patch({ qt: t, loaded: true }) }
-  const go = () => { $('results').hidden = true; if (Q.over) return launch(Q.order); Q.next(); drive(); hud.note('Q' + Q.part + ': dos intentos', 3000, true) }
-  showQuali(Q, e.board, e.keep, [Q.over ? 'Ir a la parrilla' : `Seguir a Q${Q.part + 1}`, go])
+  stopDriving(); rush = false; const Q = S.quali
+  if (Q.room && room) { room.patch({ qt: Q.times[room.me().id] || 0 }); waiting = true; showQuali(Q, e.board, 99, null); $('resulttitle').textContent += '. Se arma la parrilla'; $('results').classList.add('aside'); return }
+  waiting = true; const go = () => { $('results').hidden = true; if (Q.over) return launch(Q.order); Q.next(); qualiStart(Q, { sky: S.sky, t: S.t }) }
+  $('results').classList.add('aside'); showQuali(Q, e.board, e.keep, [Q.over ? 'Ir a la parrilla' : `Seguir a Q${Q.part + 1}`, go])
 }
 // ---------- Campeonato ----------
 const official = venues.map((v) => v.id)
@@ -190,20 +215,22 @@ function drive() {
 }
 function pause() {
   if (!playing) return
-  playing = false; sound?.stop(); $('menu').hidden = false; $('hud').hidden = true; menu.paused(true); $('resume').focus()
+  // En una sala los demás siguen: el auto frena solo y la pista no se detiene.
+  playing = false; waiting = !!room; $('restart').textContent = S.quali ? 'Dejar el auto y esperar' : 'Reiniciar'; $('restart').disabled = !!S.quali && !S.quali.canLeave(); sound?.stop(); $('menu').hidden = false; $('hud').hidden = true; menu.paused(true); $('resume').focus()
 }
-function resume() { if (S.mode === 'race' || S.player.clock.time || S.player.car.u) menu.paused(false); drive() }
-function finishRace() { playing = false; sound?.stop(); $('hud').hidden = true; $('menu').hidden = false; $('results').hidden = true; menu.paused(false); link?.stop(); link = null; trial() }
-function restart() { menu.paused(false); if (room) return drive(); if (S.mode === 'race') return event_ ? launch() : race(); if (S.quali) return hud.note('La clasificación no se reinicia'); S.reset(); lap = []; drive(); hud.note('Vuelta reiniciada') }
+function resume() { waiting = false; if (S.mode === 'race' || S.player.clock.time || S.player.car.u) menu.paused(false); drive() }
+function finishRace() { playing = waiting = false; sound?.stop(); $('hud').hidden = true; $('menu').hidden = false; $('results').hidden = true; menu.paused(false); link?.stop(); link = null; trial() }
+function restart() { if (S.quali) { resume(); return leaveTrack() } menu.paused(false); if (room) return resume(); if (S.mode === 'race') return event_ ? launch() : race(); S.reset(); lap = []; drive(); hud.note('Vuelta reiniciada') }
 function again() { if (event_?.season && !room) return goSeason(); if (room) { if (room.isHost()) { room.lobby(); const s = room.state.season; if (s && !finished(s)) room.configure({ track: s.rounds[s.at] }, official) } else { finishRace(); openLobby() } } else race() }
 function quit() { if (room) leave(); finishRace() }
-function recover() { if (S.player.dead || S.player.pit) return; if (S.quali) { S.reset(); return hud.note('Intento reiniciado') } if (car.shed) car.shed.length = 0; if (S.mode === 'race') { S.recover(); hud.note('De vuelta en pista: 5 s de penalización') } else { S.reset(); lap = []; hud.note('Vuelta reiniciada') } }
+function recover() { if (S.player.dead || S.player.pit) return; if (S.quali) { if (car.shed) car.shed.length = 0; S.recover(); return hud.note('De vuelta en pista: la vuelta no cuenta') } if (car.shed) car.shed.length = 0; if (S.mode === 'race') { S.recover(); hud.note('De vuelta en pista: 5 s de penalización') } else { S.reset(); lap = []; hud.note('Vuelta reiniciada') } }
 
 // ---------- Entrada ----------
 const typing = (e) => /INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)
 addEventListener('keydown', (e) => {
   if (e.repeat || !isReady() || typing(e)) return
   keys.add(e.code); if (playing) sound?.start()
+  if (!playing && waiting && e.code === 'KeyC' && S.quali) { const on = S.entries.filter((x) => !x.player && !x.out && !x.retired && !x.car.out); watched = on[(on.indexOf(watched) + 1) % on.length] || null }
   if (e.code === 'Escape') { if (playing) pause(); else if (!$('paused').hidden) resume() }
   if (!playing) return
   if (e.code === 'KeyC') change()
@@ -220,7 +247,7 @@ addEventListener('blur', () => { keys.clear(); if (playing && !room) pause() })
 addEventListener('pagehide', () => { keep(); transport.close() })
 function change() { camIndex = (camIndex + 1) % views.length; hud.note(views[camIndex][0]) }
 let armed = false, limiter = false, flat = false
-function callBox() { if (S.mode === 'quali' || S.player.pit) return; hud.note(S.callBox() ? `Boxes en esta vuelta: entrada por la ${road.pit.side > 0 ? 'derecha' : 'izquierda'}` : 'Parada cancelada') }
+function callBox() { if (S.mode === 'quali') return leaveTrack(); if (S.player.pit) return; hud.note(S.callBox() ? `Boxes en esta vuelta: entrada por la ${road.pit.side > 0 ? 'derecha' : 'izquierda'}` : 'Parada cancelada') }
 function pickTyre(k) { if (S.mode !== 'quali') S.pickTyre(k) }
 function controls() {
   const pad = Array.from(navigator.getGamepads?.() || []).find(Boolean), button = (i) => pad?.buttons[i]?.value || 0
@@ -256,7 +283,15 @@ function place(alpha, elapsed, now) {
   root.position.set(p.x, p.y + 0.009 + (c.jack || 0) * 0.1, p.z); root.rotation.set(Math.atan(p.grade), -p.h - visual.e, Math.atan(p.bank), 'YXZ')
   if (worn !== c.compound) { worn = c.compound; car.setCompound(worn) }
   car.view(playing && camIndex > 0 && camIndex < 3 && !input.back); car.animate(visual); crowd = scenery.tick(root.position, now, visual.s)
-  if (!playing) {
+  const seen = !playing && waiting && S.player.retired && follow()
+  if (seen) {
+    const a = seen.old, b = seen.car, m = (f) => a[f] + (b[f] - a[f]) * alpha, q = road.sample(m('s'), m('d')), h = q.h + m('e') * 0.6; cam.clearViewOffset()
+    offset.set(q.x - Math.sin(h) * 7.4, q.y + 2.5, q.z + Math.cos(h) * 7.4)
+    // Al cambiar de auto salta; siguiendo al mismo, acompaña con suavidad.
+    if (cam.position.distanceTo(offset) > 25) cam.position.copy(offset); else cam.position.lerp(offset, 1 - Math.exp(-12 * elapsed))
+    cam.lookAt(q.x + Math.sin(h) * 5, q.y + 0.75, q.z - Math.cos(h) * 5); cam.fov = 58
+    if (innerWidth > 760) cam.setViewOffset(innerWidth, innerHeight, 250, 0, innerWidth, innerHeight)
+  } else if (!playing) {
     const [x, y, z, a, b, g, f] = spots[menu?.open] || spots.null, k = elapsed ? 1 - Math.exp(-4 * elapsed) : 1
     // El panel blanco ocupa la izquierda: la escena se corre para dejar el auto a la vista.
     const left = $('menu').hidden || innerWidth < 760 ? 0 : 300 + (menu?.open ? 460 : 0)
@@ -286,8 +321,9 @@ function events() {
     if (e.type === 'pit' && e.entry.player) hud.note(e.entry.pit.manual ? `Boxes: límite ${road.pit.kmh} km/h` : 'El equipo toma el control', 2200)
     if (e.type === 'released' && e.entry.player) hud.note(`Parada de ${e.time.toFixed(1)} s`, 3000, true)
     if (e.type === 'dnf' && e.entry.player) hud.note('Abandono: ' + e.why, 5000, true)
-    if (e.type === 'dnf' && e.entry.player && S.mode !== 'race') setTimeout(() => { if (S.mode !== 'race') { S.player.dead = 0; S.reset(); if (car.shed) car.shed.length = 0 } }, 3200)
-    if (e.type === 'out' && e.entry.player) { if (room) room.finish({ dnf: true }); stopDriving(); garage(); outcome(); shown = true }
+    if (e.type === 'dnf' && e.entry.player && S.mode !== 'race') { const was = S; setTimeout(() => { if (S !== was) return; if (S.quali && (S.quali.phase !== 'run' || S.quali.leave())) return; S.player.dead = 0; S.reset(); if (car.shed) car.shed.length = 0; if (S.quali) hud.note('Auto reparado: salís de boxes otra vez', 3000) }, 3200) }
+    if (e.type === 'out' && e.entry.player) { if (room) room.finish({ dnf: true }); stopDriving(); garage(); waiting = !!room; outcome(); shown = true }
+    if (e.type === 'qdone') { S.park(S.player); garage(); stopDriving(); waiting = true; if (room) room.patch({ qt: S.quali.times[room.me().id] || 0 }); qualiWait() }
     if (e.type === 'part') qualiPart(e)
     if (e.type === 'retire') hud.note(e.name + ' abandonó', 2500)
     if (e.type === 'flag') hud.note('Bandera a cuadros para ' + e.name, 3000, true)
@@ -296,6 +332,7 @@ function events() {
       const k = e.entry.clock
       if (k.last && k.best === k.last) { localStorage.setItem(record + '.best', k.best); localStorage.setItem(record + '.splits', JSON.stringify(k.bestSplits)); if (lap.length > 60) try { localStorage.setItem(record + '.ghost', JSON.stringify(lap)); ghostLap = lap } catch {} hud.note('Mejor vuelta: ' + fmt(k.best), 3500, true) }
       else hud.note(fmt(k.last), 2500)
+      if (S.quali?.canLeave()) hud.note(`${fmt(k.last)}${k.lastValid ? '' : ', no cuenta'}. P deja el auto y espera a los demás`, 6000)
       lap = []
     }
   }
@@ -321,6 +358,21 @@ function simulate(elapsed) {
   simMs += performance.now() - t
   link?.update(); events(); telemetry(); sound.update(S.player.car, input.gas, menu.num('volume') / 100, crowd)
 }
+// La pista sigue sin el jugador: en pausa dentro de una sala, o después de dejar el auto.
+let waiting = false, rush = false, watched = null
+const coast = { gas: 0, brake: 0.3, turn: 0, assist: true }
+function idle(elapsed) {
+  acc += elapsed; if (room && S.phase === 'grid') S.t = Math.max(S.t, (transport.now() - startAt) / 1000)
+  while (acc >= dt) { S.tick(coast); acc -= dt }
+  // Adelantar: simula todo lo que entra en una parte del cuadro, sin dibujarlo.
+  if (rush && !room) { const end = performance.now() + 22; while (performance.now() < end && S.quali?.phase === 'run') for (let i = 0; i < 24; i++) S.tick(coast) }
+  link?.update(); events()
+}
+// Auto que se sigue mientras se espera: el que va en un intento, y si no cualquiera en pista.
+function follow() {
+  const on = S.entries.filter((e) => !e.player && !e.out && !e.retired && !e.car.out); if (on.includes(watched)) return watched
+  return (watched = on.find((e) => !S.quali?.done[e.id] && e.car.s > 0) || on.find((e) => !S.quali?.done[e.id]) || on[0] || (S.quali?.phase === 'done' ? watched : null))
+}
 const pace = new Float32Array(600)
 let beat = 0
 // Percentiles de los últimos cuadros: muestran los tirones que el promedio esconde.
@@ -343,17 +395,17 @@ function animate(now) {
   requestAnimationFrame(animate)
   const gap = now - prev, elapsed = Math.min(0.1, gap * 0.001); prev = now
   controls(); room?.update(); if (browser && menu.open === 'rooms' && now - ui > 1500) { ui = now; browser.ask() }
-  if (playing) simulate(elapsed)
-  place(playing ? acc / dt : 1, elapsed, now)
-  if (!playing && S.player.retired && !$('results').hidden) { for (let i = 0; i < 12 && !S.over(); i++) S.tick({}); S.events.length = 0 }
+  if (playing) simulate(elapsed); else if (waiting) idle(elapsed)
+  place(playing || waiting ? acc / dt : 1, elapsed, now)
+  if (!playing && !waiting && S.mode === 'race' && S.player.retired && !$('results').hidden) { for (let i = 0; i < 12 && !S.over(); i++) S.tick({}); S.events.length = 0 }
   if (playing) { effects.wheels(car.root, S.player.car, car.axle, S.sky); effects.spray(S.entries, road, cam, S.sky); wreckage.update(S.entries, road, car, elapsed) }
-  effects.update(elapsed, renderer.domElement.height); rivals?.update(S.entries, road, cam, playing ? acc / dt : 1)
+  effects.update(elapsed, renderer.domElement.height); rivals?.update(S.entries, road, cam, playing || waiting ? acc / dt : 1)
   dressing.update(cam, now, elapsed, crowd, S.player.car)
   if (playing && now - ui > 33) { hud.update(S, input, now, road); ui = now }
-  if (now - board > 500) { board = now; const rows = hud.tower(S), k = S.player.clock; if (!rows) dressing.board([['', 'Vuelta ' + k.lap, fmt(k.time)], ['', 'Última', k.last ? fmt(k.last) : 'Sin tiempo'], ['', 'Mejor', k.best ? fmt(k.best) : 'Sin tiempo']], venue.name); else dressing.board(rows.map((r) => [r[0], r[1], r[2], r[3]]), `Vuelta ${Math.min(S.laps, S.order[0].done + 1)} de ${S.laps}`); if (shown && !$('results').hidden) outcome() }
+  if (now - board > 500) { board = now; const rows = hud.tower(S), k = S.player.clock; if (!rows) dressing.board([['', 'Vuelta ' + k.lap, fmt(k.time)], ['', 'Última', k.last ? fmt(k.last) : 'Sin tiempo'], ['', 'Mejor', k.best ? fmt(k.best) : 'Sin tiempo']], venue.name); else dressing.board(rows.map((r) => [r[0], r[1], r[2], r[3]]), S.quali ? S.quali.label() : `Vuelta ${Math.min(S.laps, S.order[0].done + 1)} de ${S.laps}`); if (shown && !$('results').hidden) outcome(); if (waiting && S.quali && S.quali.done[S.player.id]) qualiWait() }
   // Cambiar el tamaño borra el lienzo: se hace justo antes de dibujar para que no parpadee.
   if (rescale) { rescale = false; resize() }
-  showGuide(); showSafety(); climate.update(S.sky, elapsed, cam, pipe.velocity); pipe.light(climate.exposure); pipe.rearOn = playing && !input.back; dressing.lanes?.light(S.phase === 'grid' || S.race.sc?.phase === 'in')
+  showGuide(); showSafety(); climate.update(S.sky, elapsed, cam, pipe.velocity); pipe.light(climate.exposure); pipe.rearOn = playing && !input.back; dressing.lanes?.light(S.phase === 'grid' || S.t < S.green || S.race.sc?.phase === 'in')
   pipe.render(elapsed, S.player.car, playing); frames++; pace[beat++ % pace.length] = gap
   if (measuring) { measuring.frames++; measuring.calls += pipe.total.calls; measuring.triangles += pipe.total.triangles; measuring.sim = simMs; measuring.cpu += performance.now() - now; return }
   if (now - since < 700) return
@@ -417,7 +469,7 @@ async function init() {
   // Vuelve a la sala si el cambio de circuito recargó la página.
   const invite = query.get('sala')
   if (invite) history.replaceState(null, '', '?track=' + venue.id)
-  if (saved?.players?.some((p) => p.id === transport.id) && (openLobby(), await connect())) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase === 'loading') prepare(); else if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
+  if (saved?.players?.some((p) => p.id === transport.id) && (openLobby(), await connect())) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase === 'loading') prepare(); else if (saved.phase === 'quali' && saved.go?.quali) roomQualify(saved.go); else if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
   else if (invite) { openLobby(); lobbyActions.onJoin(invite.toUpperCase()) }
   if (sessionStorage.getItem('apex.go') && !room) { sessionStorage.removeItem('apex.go'); goSeason() }
   // Acceso de prueba para las capturas automáticas.

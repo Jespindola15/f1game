@@ -104,6 +104,7 @@ export function createHud(track) {
   const chips = Object.fromEntries(Object.entries(compounds).map(([k, c]) => { const i = node('i', { textContent: c.tag }); i.style.setProperty('--t', c.color); $('boxtyres').append(i); return [k, i] }))
   let until = 0, lastTower = '', green = 0, was = 'verde', logged = null
   const damageColor = (x) => (x < 0.06 ? '#6f7c88' : x < 0.35 ? '#ffd21f' : x < 0.7 ? '#ff9233' : '#ff3b30')
+  const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
   const minutes = (s) => (s < 60 ? `${s} s` : `${Math.round(s / 60)} min`)
   function flags(R) {
     const f = R.flag; if (f === 'verde' && was !== 'verde' && was !== 'azul') green = performance.now() + 3500; was = f
@@ -132,9 +133,9 @@ export function createHud(track) {
       const lit = Math.max(0, Math.round(((c.rpm - 8600) / 5200) * 15));[...leds.children].forEach((l, i) => (l.style.background = i < lit ? ledColor(i) : ''))
       $('ers').style.width = c.ers + '%'; $('ers').style.background = c.boost ? '#fff' : ''
       $('drs').classList.toggle('on', c.drs); $('over').classList.toggle('on', !!c.over); $('gas').style.height = (input.gas || 0) * 100 + '%'; $('brake').style.height = (input.brake || 0) * 100 + '%'
-      text($('lap'), race ? `Vuelta ${Math.min(S.laps, e.done + 1)} de ${S.laps}` : S.quali ? `Q${S.quali.part}` : 'Vuelta ' + k.lap)
+      text($('lap'), race ? `Vuelta ${Math.min(S.laps, e.done + 1)} de ${S.laps}` : S.quali ? `${S.quali.label().slice(0, 6)}${S.quali.label().length > 6 ? '.' : ''}   ${clock(S.quali.remain())}` : 'Vuelta ' + k.lap)
       text($('position'), race ? `P${e.pos} de ${S.entries.length}` : S.quali ? (S.quali.left === 1 ? 'Último intento' : `${S.quali.left} intentos`) : k.invalid ? 'No cuenta' : '')
-      text($('time'), S.quali && c.s < 0 ? 'Lanzada' : fmt(k.time)); $('time').classList.toggle('bad', k.invalid)
+      text($('time'), S.quali && S.t < e.leave ? 'Salís en ' + Math.ceil(e.leave - S.t) : S.quali && (c.s < 0 || e.outlap) ? 'De salida' : fmt(k.time)); $('time').classList.toggle('bad', k.invalid)
       const D = k.live ?? (k.best ? k.delta : null), bar = $('delta').firstChild
       text($('delta').lastChild, D == null ? '' : (D >= 0 ? '+' : '−') + Math.abs(D).toFixed(3))
       if (D != null) { const w = Math.min(50, Math.abs(D) * 40); bar.style.width = w + '%'; bar.style.left = D > 0 ? '50%' : 50 - w + '%'; bar.style.right = 'auto'; bar.style.background = D > 0 ? '#c22a22' : '#0c9a52' }
@@ -163,7 +164,7 @@ export function createHud(track) {
     tower(S) {
       const show = S.mode === 'race' || !!S.quali; $('tower').hidden = !show
       if (!show) return
-      const rows = S.quali ? S.quali.board().map((e, i) => [i + 1, e.name, e.time ? (i ? '+' + (e.time - S.quali.board()[0].time).toFixed(3) : fmt(e.time)) : '', teams[e.team % teams.length].colors[0], e.me, null, i === S.quali.limit()])
+      const rows = S.quali ? S.quali.board().map((e, i) => [i + 1, e.name, e.time ? (i ? '+' + (e.time - S.quali.board()[0].time).toFixed(3) : fmt(e.time)) : e.done ? 'Sin tiempo' : '', teams[e.team % teams.length].colors[0], e.me, null, i === S.quali.limit()])
         : S.order.filter((e) => !e.out).map((e, i) => [e.pos, e.name, e.retired ? 'DNF' : e.dsq ? 'DSQ' : e.pit ? 'Boxes' : i ? (e.finish ? 'Llegó' : '+' + e.gap.toFixed(1)) : e.finish ? 'Llegó' : 'Líder', teams[e.team % teams.length].colors[0], e.player, compounds[e.car.compound].color, false, e.retired]), key = JSON.stringify(rows)
       if (key === lastTower) return rows
       lastTower = key
@@ -186,9 +187,9 @@ export function showResults(S, { room, season, points, me = 'me', next } = {}) {
 function buttons(next, again, hide = false) { $('nextstep').hidden = !next; if (next) { $('nextstep').textContent = next[0]; $('nextstep').onclick = next[1] } $('again').hidden = hide || !again; $('again').textContent = again || ''; $('results').hidden = false }
 export function showQuali(Q, board, keep, next) {
   const mine = board.findIndex((r) => r.me), first = board[0]?.time
-  text($('resulttitle'), Q.part === 3 || Q.over ? (Q.order[0] === board[mine]?.id ? 'Pole position' : `Largás ${Q.order.indexOf(board[mine].id) + 1}.º`) : `Q${Q.part}: pasaste a la siguiente parte`)
-  $('resulthead').replaceChildren(...cells('th', ['Pos.', 'Piloto', 'Tiempo', 'Diferencia']))
-  $('results').querySelector('tbody').replaceChildren(...board.map((r, i) => node('tr', { className: [r.me ? 'me' : '', i === keep ? 'cut' : ''].join(' ') }, ...cells('td', [i + 1, r.name, r.time ? fmt(r.time) : 'Sin tiempo', r.time && i ? '+' + (r.time - first).toFixed(3) : '']))))
+  if (Q.phase === 'done') text($('resulttitle'), Q.part === 3 || Q.over ? (Q.order[0] === board[mine]?.id ? 'Pole position' : `Largás ${Q.order.indexOf(board[mine].id) + 1}.º`) : `Q${Q.part}: pasaste a la siguiente parte`)
+  $('resulthead').replaceChildren(...cells('th', ['Pos.', 'Piloto', 'Tiempo', 'Diferencia', ...(Q.phase === 'run' ? ['Vueltas'] : [])]))
+  $('results').querySelector('tbody').replaceChildren(...board.map((r, i) => node('tr', { className: [r.me ? 'me' : '', i === keep ? 'cut' : ''].join(' ') }, ...cells('td', [i + 1, r.name, r.time ? fmt(r.time) : 'Sin tiempo', r.time && i ? '+' + (r.time - first).toFixed(3) : '', ...(Q.phase === 'run' ? [r.done ? 'Terminó' : r.laps] : [])]))))
   $('resultseason').replaceChildren(); buttons(next, null)
 }
 // ---------- Campeonato ----------

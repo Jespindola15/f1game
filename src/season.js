@@ -38,34 +38,58 @@ export function referenceLap(road, sky) {
 // Q1, Q2 y Q3 como en 2026: con 22 autos quedan afuera seis y seis, y los diez mejores pelean la pole.
 // Cuánto más lenta es una vuelta con la pista así, con el neumático adecuado.
 export const wetPace = (wet) => 1 + (wet < 0.05 ? 0 : 0.012 + 0.2 * Math.min(1, wet))
+// Todos salen a la misma pista desde la calle de boxes: vuelta de salida y hasta dos intentos. Cada tiempo
+// es el de una vuelta realmente recorrida. field: participantes; guest: los maneja otra computadora.
 export function createQuali({ field, me, road, random = Math.random, tries = 2, single = false }) {
-  const n = field.length, drop = cut(n), parts = drop && !single ? [1, 2, 3] : [3], Q = { part: parts[0], tries, left: tries, alive: field.map((e) => e.id), times: {}, out: [], phase: 'run', base: 0, clock: 0, results: [], over: false }
-  let S = null, pending = []
+  const n = field.length, drop = cut(n), parts = drop && !single ? [1, 2, 3] : [3]
+  const Q = { part: parts[0], tries, left: tries, alive: field.map((e) => e.id), times: {}, laps: {}, done: {}, out: [], phase: 'run', base: 0, clock: 0, limitTime: 0, closed: false, results: [], over: false, me, label: () => (parts.length > 1 ? 'Q' + Q.part : 'Clasificación') }
+  let S = null
   const by = Object.fromEntries(field.map((e) => [e.id, e])), gauss = () => random() + random() + random() - 1.5
-  Q.attach = (s) => { S = s; Q.base ||= referenceLap(road, DRY); open() }
-  function open() {
-    Q.left = tries; Q.phase = 'run'; Q.times = {}; Q.clock = 0; pending = []
-    for (const id of Q.alive) { if (id === me || by[id].guest) continue; const e = by[id], t = Q.base * (1 + (1 - e.skill) * 0.8) * (1 + gauss() * 0.0034) * (1 - 0.0016 * (Q.part - 1)); pending.push({ id, t: t * (1.002 + random() * 0.004), at: 25 + random() * Q.base }, { id, t, at: Q.base * (1.1 + random() * 0.9) }) }
+  Q.field = () => Q.alive.map((id) => by[id])
+  Q.attach = (s) => {
+    S = s; Q.base ||= referenceLap(road, DRY); Object.assign(Q, { left: tries, phase: 'run', times: {}, laps: {}, done: {}, clock: 0, closed: false })
+    // Alcanza para la salida escalonada, la vuelta de salida y los dos intentos.
+    Q.limitTime = Q.base * wetPace(S.sky.wet) * (tries + 1.9) + Q.alive.length * 3
   }
-  Q.board = () => Q.alive.map((id) => ({ id, name: by[id].name, team: by[id].team, time: Q.times[id] || 0, me: id === me })).sort((a, b) => (a.time || 1e9) - (b.time || 1e9))
+  Q.board = () => Q.alive.map((id) => ({ id, name: by[id].name, team: by[id].team, time: Q.times[id] || 0, me: id === me, laps: Q.laps[id] || 0, done: !!Q.done[id] })).sort((a, b) => (a.time || 1e9) - (b.time || 1e9))
   Q.limit = () => (Q.part < 3 ? Q.alive.length - drop : Q.alive.length)
-  const set = (id, t) => { if (!Q.times[id] || t < Q.times[id]) Q.times[id] = t }
-  Q.tick = (h) => { if (Q.phase !== 'run') return; Q.clock += h; if (Q.limitTime && Q.clock > Q.limitTime) return Q.finish(); for (const p of pending) if (!p.done && Q.clock >= p.at) { p.done = true; set(p.id, p.t * wetPace(S.sky.wet)) } }
-  Q.lap = (e) => { if (!e.player || Q.phase !== 'run') return; if (e.clock.lastValid) set(me, e.clock.last); if (--Q.left <= 0) Q.finish() }
-  // Termina la parte: los que faltaban marcan su tiempo y se elimina a los últimos.
+  Q.remain = () => Math.max(0, Q.limitTime - Q.clock)
+  Q.waiting = () => Q.alive.filter((id) => !Q.done[id]).length
+  const set = (id, t) => { if (t > 0 && (!Q.times[id] || t < Q.times[id])) Q.times[id] = t }
+  const stop = (e) => { if (Q.done[e.id]) return; Q.done[e.id] = true; if (e.player) { Q.left = 0; S.events.push({ type: 'qdone', entry: e }) } }
+  // Vuelta completa de un auto propio. La que pasa por boxes no es un intento.
+  Q.lap = (e) => {
+    if (e.remote || Q.phase !== 'run' || Q.done[e.id]) return false
+    const skip = e.outlap || e.pit; e.outlap = !!e.pit
+    if (!skip) { if (e.clock.lastValid) set(e.id, e.clock.last); Q.laps[e.id] = (Q.laps[e.id] || 0) + 1; if (e.player) Q.left = tries - Q.laps[e.id] }
+    if (Q.laps[e.id] >= tries || Q.closed) stop(e)
+    return !skip
+  }
+  // Dejar el auto y esperar: hace falta haber completado una vuelta.
+  Q.canLeave = () => Q.phase === 'run' && !Q.done[me] && (Q.laps[me] || 0) > 0
+  Q.leave = () => { if (!Q.canLeave()) return false; stop(S.player); return true }
+  Q.tick = (h) => {
+    if (Q.phase !== 'run') return; Q.clock += h
+    // Con el reloj en cero se puede terminar la vuelta empezada, pero no arrancar otra.
+    if (!Q.closed && Q.clock > Q.limitTime) { Q.closed = true; for (const e of S.entries) if (!e.remote && !Q.done[e.id] && (e.car.s < 0 || e.outlap || e.pit)) stop(e) }
+    for (const e of S.entries) if (!Q.done[e.id] && (e.out || (!e.remote && e.retired) || Q.clock > Q.limitTime + Q.base * 2)) stop(e)
+    if (!Q.waiting()) Q.finish()
+  }
+  // Termina la parte: se ordena por tiempo y quedan afuera los últimos.
   Q.finish = () => {
-    if (Q.phase !== 'run') return; for (const p of pending) if (!p.done) { p.done = true; set(p.id, p.t * wetPace(S.sky.wet)) }
+    if (Q.phase !== 'run') return
     const board = Q.board(), keep = Q.limit(), gone = board.slice(keep); Q.out = [...gone, ...Q.out]; Q.results = board; Q.phase = 'done'
     const mine = board.findIndex((r) => r.me), last = Q.part === 3, gone_ = !last && mine >= keep
     Q.alive = board.slice(0, keep).map((r) => r.id)
-    if (gone_) { // El resto de la clasificación se completa sin vos.
-      while (Q.part < 3) { Q.part++; const rows = Q.alive.map((id) => ({ ...by[id], time: Q.base * (1 + (1 - by[id].skill) * 0.8) * (1 + gauss() * 0.0034) })).sort((a, b) => a.time - b.time), k = Q.part < 3 ? rows.length - drop : rows.length; Q.out = [...rows.slice(k), ...Q.out]; Q.alive = rows.slice(0, k).map((r) => r.id); if (Q.part === 3) Q.out = [...rows, ...Q.out.filter((r) => !rows.some((x) => x.id === r.id))] }
+    if (gone_) { // El resto de la clasificación se completa sin vos, a partir del ritmo que mostró cada uno.
+      let pace = Object.fromEntries(board.map((r) => [r.id, r.time || Q.base * 1.1]))
+      while (Q.part < 3) { Q.part++; const rows = Q.alive.map((id) => ({ ...by[id], time: pace[id] * (0.998 + gauss() * 0.003) })).sort((a, b) => a.time - b.time), k = Q.part < 3 ? rows.length - drop : rows.length; Q.out = [...rows.slice(k), ...Q.out]; Q.alive = rows.slice(0, k).map((r) => r.id); if (Q.part === 3) Q.out = [...rows, ...Q.out.filter((r) => !rows.some((x) => x.id === r.id))] }
       Q.order = Q.out.map((r) => r.id); Q.over = true
     } else if (last) { Q.order = [...board, ...Q.out].map((r) => r.id); Q.over = true }
     S.events.push({ type: 'part', board, keep, over: Q.over, mine: mine + 1 })
   }
-  // Tiempo de otro jugador de la sala.
-  Q.mark = (id, t) => { if (by[id]?.guest && t > 0) Q.times[id] = t }
-  Q.next = () => { if (Q.over || Q.phase !== 'done') return false; Q.part++; open(); S.reset(); return true }
+  // Lo que informa otra computadora sobre sus autos.
+  Q.mark = (id, t, laps = 0, done = false) => { if (!by[id] || Q.phase !== 'run') return; const e = S?.entries.find((x) => x.id === id); if (e && !e.remote) return; set(id, t); Q.laps[id] = Math.max(Q.laps[id] || 0, laps); if (done) Q.done[id] = true }
+  Q.next = () => { if (Q.over || Q.phase !== 'done') return false; Q.part++; return true }
   return Q
 }

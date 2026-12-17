@@ -32,10 +32,12 @@ export function remoteCar(car, raw) {
 export function linkRace(room, session, transport) {
   const links = new Map()
   for (const e of session.entries) if (e.remote) { const r = remoteCar(e.car, session.road.raw); links.set(e.id, r); e.sync = (dt) => r.apply(transport.now(), dt) }
-  let next = 0
+  let next = 0, told = 0
   const off = room.on((type, m) => {
     if (type === 'snap') for (const [id, a] of Object.entries(m.cars || {})) if (id === m.from || (id.startsWith('ai') && m.from === room.state.host)) links.get(id)?.push(m.at, a, transport.now())
     if (type === 'snap' && m.rc !== undefined && m.from === room.state.host) session.race?.remote(m.rc)
+    // Tiempos y vueltas de la clasificación: cada uno informa los de sus autos.
+    if (type === 'snap' && m.q && session.quali) for (const [id, a] of Object.entries(m.q)) if ((id === m.from || (id.startsWith('ai') && m.from === room.state.host)) && Array.isArray(a) && a.every(Number.isFinite) && a[0] >= 0 && a[0] < 900) session.quali.mark(id, a[0], Math.min(9, Math.max(0, a[1])), !!a[2])
     if (type === 'left') { const e = session.entries.find((x) => x.id === m.id); if (e) e.out = true }
   })
   return {
@@ -43,9 +45,10 @@ export function linkRace(room, session, transport) {
       const now = transport.now()
       if (now < next) return
       next = now + 50
-      const cars = {}
+      const cars = {}, Q = session.quali; let q
+      if (Q && now > told) { told = now + 700; q = {}; for (const e of session.entries) if (!e.remote) q[e.id] = [Math.round((Q.times[e.id] || 0) * 1000) / 1000, Q.laps[e.id] || 0, Q.done[e.id] ? 1 : 0] }
       for (const e of session.entries) if (!e.remote) cars[e.human ? room.me().id : e.id] = packCar(e.car)
-      room.snap({ at: now, cars, ...(room.isHost() ? { rc: session.race?.pack() ?? null } : {}) })
+      room.snap({ at: now, cars, ...(q ? { q } : {}), ...(room.isHost() ? { rc: session.race?.pack() ?? null } : {}) })
     },
     stop: off,
   }
