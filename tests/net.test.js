@@ -19,6 +19,7 @@ test('join, distinct teams, ready gate, configuration resets ready', () => {
   assert.notEqual(b.state.players[0].team, b.state.players[1].team)
   assert.equal(a.start(), false)
   b.patch({ ready: true }); run(hub, [a, b], 200); assert.equal(a.canStart(), true)
+  assert.notEqual(a.state.players[0].team, a.state.players[1].team)
   a.configure({ laps: 5 }); run(hub, [a, b], 200)
   assert.equal(b.state.config.laps, 5); assert.equal(a.canStart(), false)
   b.configure({ laps: 9 }); assert.equal(a.state.config.laps, 5)

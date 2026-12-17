@@ -26,7 +26,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,assets,land,s
   const p=road.sample(s,d),a=Math.abs(d),base=road.sample(s).y
   let y=p.y
   if(land)y=a<=16?p.y-.01:a<34?p.y-.04-(a-16)*.07:land.height(p.x,p.z)
-  else{const h=mesh.height(p.x,p.z,p.y);y=h??null}
+  else{const h=mesh.height(p.x,p.z,p.y);y=h??(a<24.5?p.y:null)}
   return {x:p.x,z:p.z,y,h:p.h,k:p.k,base,wall:p.wall}
  }
  const facing=(p,side,f)=>f==='in'?Math.atan2(-Math.cos(p.h)*side,-Math.sin(p.h)*side):f==='out'?Math.atan2(Math.cos(p.h)*side,Math.sin(p.h)*side):f==='fwd'?Math.PI-p.h:f==='back'?-p.h:f
@@ -49,7 +49,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,assets,land,s
   if(venue.id==='silverstone')solid(wing(at,-205,185,23.4,24));else solid(pits(at,-118,97,23.4,PITS[venue.id],TEAMS))
  }
  // ---------- Calle de boxes: un puesto por equipo, con mecánicos y herramientas ----------
- const lane=land?18:19,garage=land?22.4:22.6,tools=['tool_chest','tool_cart','tool_trolley','red_tool_chest','ph_tool_cart']
+ const lane=land?18:14.6,garage=land?22.4:22.6,tools=['tool_chest','tool_cart','tool_trolley','red_tool_chest','ph_tool_cart']
  for(let i=0;i<10;i++){
   const s=-108+i*19,c=TEAMS[i]
   put(tools[i%5],s-4,garage,'in',{force:true});put(tools[(i+2)%5],s+5.2,garage,'in',{force:true})
@@ -59,7 +59,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,assets,land,s
   if(i%3===0)put('generator_small',s+7.8,garage,'in',{force:true});if(i%4===1)put('jerrycan',s+7.4,garage-.1,'in',{force:true});if(i%3===1)put('lpg_tank',s-8,garage,'in',{force:true});if(i%3===2)put('hand_truck',s-8.2,garage-.1,'in',{force:true})
   man('fire_male_01',i%2?'work':'talk',s-1.2,garage-1.6,'out');man(pick(['construction_male_05','construction_male_03']),'crouch',s+1.5,garage-2,'out');man('fire_male_01','idle',s+2.9,garage-1.4,'in');man('construction_male_05',i%2?'look':'note',s-3.3,garage-1.3,'in')
   // Muro de boxes: ingenieros frente a los monitores.
-  put('office_desk',s,lane-1.2,'out',{force:true});put('laptop',s-.5,lane-1.2,'out',{lift:.79,force:true});put('laptop',s+.45,lane-1.2,'out',{lift:.79,force:true});put('office_chair',s-.4,lane+.1,'in',{force:true,jitter:.5})
+  if(land){put('office_desk',s,lane-1.2,'out',{force:true});put('laptop',s-.5,lane-1.2,'out',{lift:.79,force:true});put('laptop',s+.45,lane-1.2,'out',{lift:.79,force:true});put('office_chair',s-.4,lane+.1,'in',{force:true,jitter:.5})}
   man(i%2?'business_female_01':'male_adult_02',i%3?'note':'phone',s+.8,lane+.2,'in')
  }
  for(let s=-118;s<110;s+=26)put('cone',s,lane+1.6,'in',{force:true})
@@ -121,6 +121,11 @@ export async function dressWorld({scene,road,venue,circuit,quality,assets,land,s
  if(blocks.length){for(const roof of [true,false]){const list=blocks.filter(b=>b.roof===roof);if(!list.length)continue;standGeo=stand(theme.seats[0],theme.accent,roof);const o=new T.Object3D(),mat=painted();for(let i=0;i<list.length;i+=5){const part=list.slice(i,i+5),m=new T.InstancedMesh(standGeo,mat,part.length);part.forEach((b,j)=>{o.position.set(b.x,b.y,b.z);o.rotation.y=b.yaw;o.updateMatrix();m.setMatrixAt(j,o.matrix)});m.receiveShadow=true;m.castShadow=quality===2;m.computeBoundingSphere();scene.add(m)}}}
  // Suzuka conserva su gran tribuna original.
  if(!land)for(let s=-118;s<142;s+=.72)for(let r=0;r<13;r++){if(rnd()>.62*thin)continue;const d=-(21.4+r*1.18),p=road.sample(s+rnd()*.3,d);fans.push({x:p.x,y:p.y+2.55+(-d-21.4)*.46,z:p.z,who:people.randomFan(rnd()),seed:rnd()*.98,k:.96})}
+ // Resto de las gradas de Suzuka: se reconocen en la malla por su pendiente escalonada.
+ if(!land)for(let s=155;s<raw-130;s+=1.3)for(const side of [-1,1]){const w=wallOf(s,side);for(let d=w+4;d<w+95;d+=1.45){
+  const a=road.sample(s,side*d),b=road.sample(s,side*(d+4)),c=road.sample(s,side*(d+8)),h=[a,b,c].map(p=>mesh.roof(p.x,p.z)),t=(h[0]??-1e6)-road.sample(s).y;if(h.some(v=>v===null||v<-1e5)||t<1||t>26)continue
+  const u=(h[1]-h[0])/4,v=(h[2]-h[1])/4;if(u<.24||u>.95||v<.24||v>.95||Math.abs(u-v)>.42||rnd()>.88*thin||!clear(a.x,a.z,14))continue
+  fans.push({x:a.x,y:h[0]-.55,z:a.z,who:people.randomFan(rnd()),seed:rnd()*.98,k:.96})}}
  people.fans(fans)
  // Aficionados sobre el alambrado en pendientes de césped.
  for(let s=250;s<raw-160;s+=70){const side=rnd()>.5?1:-1,w=wallOf(s,side);for(let j=0;j<4;j++){const d=side*(w+between(4,9)),p=at(s+j*between(1.5,4),d);if(p.y!==null&&clear(p.x,p.z,w+2)&&room(p.x,p.z,1)&&(!mesh||mesh.free(p.x,p.z,1)))people.add(pick(people.names.slice(0,10)),pick(['clap','cheer','wave','look','phone','idle']),p.x,p.y,p.z,facing(p,side,'in'))}
@@ -159,6 +164,8 @@ export async function dressWorld({scene,road,venue,circuit,quality,assets,land,s
   field.add('bull',x,y+2.2,z,yaw,1.72)
   const rust=new T.MeshStandardMaterial({color:'#8a4a2c',roughness:.75,metalness:.4}),arch=solid(steelArch(15.6,1),x,y+.4,z,yaw,rust);arch.castShadow=quality>0
   solid(new T.CylinderGeometry(19,21,2.4,40),x,y+1,z,0,new T.MeshStandardMaterial({color:'#9aa08f',roughness:1}))
+  // Corredor visual libre de árboles entre la escultura y la pista.
+  let q=null,b=1e9;for(const p of road.pts){const d=Math.hypot(p.x-x,p.z-z);if(d<b){b=d;q=p}}for(let f=.3;f<1;f+=.12)taken.push([x+(q.x-x)*f,z+(q.z-z)*f,13])
   icons.push({name:'Toro de acero',x,y,z,h:17})
  }
  if(venue.id==='silverstone'){icons.push({name:'Silverstone Wing',s:0})

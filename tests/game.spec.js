@@ -1,42 +1,56 @@
 import { test, expect } from '@playwright/test'
-test('production build: controls, cameras, HUD and render diagnostics', async ({ page }, info) => {
-  const errors = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (msg) => {
-    if (msg.type() === 'error') errors.push(msg.text())
-  })
-  const capture = (name) => page.screenshot({ path: info.outputPath(name + '.jpg'), quality: 92 })
+// El renderizado por software de CI es lento: se usa el perfil más liviano.
+test.beforeEach(async ({ page }) => page.addInitScript(() => localStorage.getItem('apex2.quality') || localStorage.setItem('apex2.quality', 'Rendimiento')))
+const watch = (page) => { const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text())); return errors }
+const tap = (page, s) => page.locator(s).evaluate((e) => e.click())
+const speed = (page) => page.locator('#speed').evaluate((el) => Number(el.childNodes[1].textContent))
+test('trial: controls, cameras, HUD, pause and diagnostics', async ({ page }, info) => {
+  const errors = watch(page), capture = (name) => page.screenshot({ path: info.outputPath(name + '.jpg'), quality: 88, timeout: 60000 })
   await page.goto('/')
-  await expect(page.locator('#play')).toBeVisible({ timeout: 60000 })
+  await expect(page.locator('#play')).toBeVisible({ timeout: 110000 })
   await capture('menu')
-  await page.locator('#play').click()
-  await expect(page.locator('#speed')).toContainText('KM/H')
-  await capture('tcam')
+  await tap(page, '#play')
+  await expect(page.locator('#speed')).toContainText('km/h')
   await page.keyboard.down('w')
-  await expect
-    .poll(
-      async () => Number(await page.locator('#speed').evaluate((el) => el.childNodes[1].textContent)),
-      { timeout: 25000 },
-    )
-    .toBeGreaterThan(7)
+  await expect.poll(() => speed(page), { timeout: 50000 }).toBeGreaterThan(7)
   await page.keyboard.up('w')
-  await page.keyboard.down('d')
-  await page.keyboard.press('c')
-  await expect(page.locator('#notice')).toHaveText('COCKPIT')
-  await capture('cockpit')
-  await page.keyboard.up('d')
-  for (const name of ['HALO', 'CHASE', 'EXTERIOR', 'T-CAM']) {
-    await page.keyboard.press('c')
-    await expect(page.locator('#notice')).toHaveText(name)
-    await capture(name)
-  }
+  for (const name of ['COCKPIT', 'HALO', 'CHASE', 'EXTERIOR', 'T-CAM']) { await page.keyboard.press('c'); await expect(page.locator('#notice')).toHaveText(name) }
+  await capture('tcam')
   await page.keyboard.press('F2')
-  await expect(page.locator('#debug')).toContainText('FPS', { timeout: 12000 })
+  await expect(page.locator('#debug')).toContainText('FPS', { timeout: 20000 })
   console.log(await page.locator('#debug').innerText())
-  await capture('diagnostics')
   await page.keyboard.press('r')
   await expect(page.locator('#time')).toHaveText('0:00.000')
   await page.keyboard.press('Escape')
-  await expect(page.locator('#menu')).toBeVisible()
+  await expect(page.locator('#resume')).toBeVisible()
+  await tap(page, '#quit')
+  await expect(page.locator('#play')).toBeVisible()
+  expect(errors).toEqual([])
+})
+test('race: grid, lights, timing tower', async ({ page }, info) => {
+  const errors = watch(page)
+  await page.goto('/?track=monza&test=1')
+  await expect(page.locator('#play')).toBeVisible({ timeout: 110000 })
+  await tap(page, '[data-panel=race]')
+  await page.locator('#rivals').evaluate((e) => (e.value = 4))
+  await tap(page, '#startrace')
+  await expect(page.locator('#lights')).toBeVisible()
+  await expect(page.locator('#tower li')).toHaveCount(5, { timeout: 20000 })
+  await page.evaluate(() => { for (let i = 0; i < 120 * 14; i++) window.apex.S.tick({ gas: 0.5 }) })
+  await expect(page.locator('#lights')).toBeHidden({ timeout: 20000 })
+  await expect(page.locator('#tower li').first()).toContainText('Líder')
+  await page.screenshot({ path: info.outputPath('race.jpg'), quality: 88, timeout: 60000 })
+  expect(errors).toEqual([])
+})
+test('rooms: create, code, leave', async ({ page }) => {
+  const errors = watch(page)
+  await page.goto('/?track=silverstone')
+  await expect(page.locator('#play')).toBeVisible({ timeout: 110000 })
+  await tap(page, '[data-panel=rooms]'); await tap(page, '#createroom')
+  await expect(page.locator('#copycode')).toHaveText(/^[A-Z0-9]{5}$/)
+  await expect(page.locator('#players li')).toHaveCount(1)
+  await expect(page.locator('#ready')).toBeEnabled()
+  await tap(page, '#leaveroom')
+  await expect(page.locator('#createroom')).toBeVisible()
   expect(errors).toEqual([])
 })

@@ -36,7 +36,7 @@ const isReady = () => ready && $('loading').hidden
 const saved = (() => { try { return JSON.parse(sessionStorage.getItem('apex.room')) } catch { return null } })()
 const transport = createTransport(sessionStorage.getItem('apex.id') || undefined)
 sessionStorage.setItem('apex.id', transport.id)
-let room = null, link = null, browser = null, lobby
+let room = null, link = null, startAt = 0, browser = null, lobby
 const keep = () => room && sessionStorage.setItem('apex.room', JSON.stringify(room.state))
 const identity = () => ({ name: menu.value('name'), team: menu.num('team'), compound: menu.compound })
 function attach(r) {
@@ -63,7 +63,7 @@ function begin({ at, seed }) {
   setSession({ mode: 'race', laps: config.laps, rivals: config.rivals, level: config.level, damage: config.damage, humans: players, me, simulateAI: room.isHost(), seed, start: Math.ceil(config.rivals / 2), compound: menu.compound })
   // Todos empiezan la cuenta en el mismo instante del reloj compartido.
   S.t = (transport.now() - at) / 1000
-  link = linkRace(room, S, transport); drive()
+  startAt = at; link = linkRace(room, S, transport); drive()
 }
 function leave() { room?.leave(); room = null; sessionStorage.removeItem('apex.room'); lobby.show(null); browse() }
 function browse() { if (!room && !browser) browser = browseRooms(transport, (l) => lobby.rooms(l, names)); browser?.ask() }
@@ -204,6 +204,7 @@ function animate(now) {
   if (playing) {
     const t = performance.now()
     acc += elapsed
+    if (room && S.phase === 'grid') S.t = Math.max(S.t, (transport.now() - startAt) / 1000)
     while (acc >= dt) { S.tick(input); acc -= dt; if (S.player.car.hit > 1.4) effects.hit(car.root, S.player.car, S.player.car.hit) }
     simMs += performance.now() - t
     link?.update(); events(); telemetry(); sound.update(S.player.car, input.gas, menu.num('volume') / 100, crowd)

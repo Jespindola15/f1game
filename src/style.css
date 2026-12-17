@@ -69,6 +69,8 @@ h1 { font: 700 clamp(48px, 6.2vw, 104px)/.86 var(--num); color: #fff; text-shado
 #venues button:hover { background: #121820 }
 #venues button[aria-pressed='true'] { background: var(--paper); color: var(--ink) }
 #menu:has(.sheet:not([hidden])) #where > div:first-child { display: none }
+#menu:has(.sheet:not([hidden])) #venues { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); width: 100%; max-width: 530px }
+#menu:has(.sheet:not([hidden])) #venues button { width: auto; font-size: 15px; white-space: nowrap; overflow: hidden }
 
 /* Salas */
 #joinform, #chat form { display: flex; gap: 8px; margin-top: 12px }
@@ -135,7 +137,7 @@ h1 { font: 700 clamp(48px, 6.2vw, 104px)/.86 var(--num); color: #fff; text-shado
 #results .me { background: #fff3bd; font-weight: 700 } .actions { display: flex; gap: 10px; align-items: end; margin-top: 8px }
 #results td { font: 500 20px/1.1 var(--num) }
 
-@media (max-width: 1080px) { #where { padding: 0 20px 20px } #venues button { width: 92px } .sheet { width: 400px; padding: 34px 26px } #rail { width: 248px; padding: 28px 34px 20px 26px } }
+@media (max-width: 1080px) { #menu:has(.sheet:not([hidden])) #where { display: none } #where { padding: 0 20px 20px } #venues button { width: 92px } .sheet { width: 400px; padding: 34px 26px } #rail { width: 248px; padding: 28px 34px 20px 26px } }
 @media (max-width: 760px) { #menu { display: block; overflow: auto; background: var(--paper) } #rail { width: auto; min-height: 0 } #rail::after { inset: auto 0 0 0; width: auto; height: 12px; background: repeating-linear-gradient(90deg, var(--k1) 0 40px, var(--k2) 40px 80px, var(--k3) 80px 120px, var(--k2) 120px 160px) } .sheet { width: auto } #venues { flex-wrap: wrap } #tower { display: none } #tyres { display: none } }
 @media (max-height: 640px) { #rail { padding-block: 20px } #home, #paused { margin-top: 14px } #rail button { font-size: 23px; padding: 5px 0 } #rail .go { font-size: 32px } .sheet { padding-block: 22px } #hud { --s: .8 } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important } }

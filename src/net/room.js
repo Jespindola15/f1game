@@ -81,7 +81,7 @@ export function createRoom(transport, { code = null, host = false, config = {}, 
       if (isHost()) { send('state', { state }); announce(); for (const p of [...state.players]) if (p.id !== me.id && now - (seen.get(p.id) ?? (seen.set(p.id, now), now)) > LOST * (state.phase === 'loading' ? 12 : 1)) drop(p.id); begin() }
       else { send('beat'); elect() }
     },
-    patch(data) { if (isHost()) { Object.assign(find(me.id), cleanPlayer({ ...find(me.id), ...data, id: me.id })); publish(); begin() } else { Object.assign(me, data); const p = find(me.id); if (p) Object.assign(p, data); send('patch', { player: { ...me, ...data } }); emit('state', state) } },
+    patch(data) { if (isHost()) { Object.assign(find(me.id), cleanPlayer({ ...find(me.id), ...data, id: me.id })); publish(); begin() } else { Object.assign(me, data); const p = find(me.id); if (p) Object.assign(p, data); send('patch', { player: data }); emit('state', state) } },
     configure(c, tracks) { if (!isHost() || state.phase !== 'lobby') return; state.config = cleanConfig({ ...state.config, ...c }, tracks); state.players.forEach((p) => { if (p.id !== me.id) p.ready = false }); publish() },
     canStart: () => isHost() && state.phase === 'lobby' && state.players.every((p) => p.ready || p.id === state.host),
     start() { if (!this.canStart()) return false; state.players.forEach((p) => (p.loaded = false)); state.phase = 'loading'; publish(); emit('phase', 'loading'); return true },

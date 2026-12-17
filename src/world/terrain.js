@@ -18,11 +18,13 @@ export function terrain(scene,road,venue,material){
   if(i&&j)idx.push(k-nx-1,k-1,k-nx,k-nx,k-1,k)}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setAttribute('color',new T.BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals()
  const m=new T.MeshStandardMaterial({map:material.map,vertexColors:true,roughness:.98}),mesh=new T.Mesh(g,m);mesh.receiveShadow=true;mesh.name='terrain';scene.add(mesh)
+ // Llanura lejana: tapa el hueco entre el relieve y las montañas del horizonte.
+ const far=new T.Mesh(new T.RingGeometry(900,3600,64,1).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:venue.id==='spielberg'?'#4d6b3c':'#6f8f48'}));far.position.set((x0+x0+nx*step)/2,Math.min(...h)-6,(z0+z0+nz*step)/2);scene.add(far)
  return {height:(x,z)=>at(h,x,z),distance:(x,z)=>at(near,x,z)}
 }
 // Suzuka ya trae su relieve: se rasteriza su malla para apoyar objetos sin atravesarla.
 export function meshGround(circuit,road){
- const cell=4,xs=road.pts.map(p=>p.x),zs=road.pts.map(p=>p.z),x0=Math.min(...xs)-260,z0=Math.min(...zs)-260,nx=Math.ceil((Math.max(...xs)+260-x0)/cell),nz=Math.ceil((Math.max(...zs)+260-z0)/cell)
+ const cell=2,xs=road.pts.map(p=>p.x),zs=road.pts.map(p=>p.z),x0=Math.min(...xs)-260,z0=Math.min(...zs)-260,nx=Math.ceil((Math.max(...xs)+260-x0)/cell),nz=Math.ceil((Math.max(...zs)+260-z0)/cell)
  const low=new Float32Array(nx*nz).fill(-1e6),solid=new Float32Array(nx*nz).fill(-1e6),a=new T.Vector3(),b=new T.Vector3(),c=new T.Vector3()
  circuit.updateMatrixWorld(true)
  circuit.traverse(o=>{
@@ -33,12 +35,12 @@ export function meshGround(circuit,road){
   for(let i=0;i<n;i+=3){
    get(a,i);get(b,i+1);get(c,i+2)
    const i0=Math.max(0,Math.floor((Math.min(a.x,b.x,c.x)-x0)/cell)),i1=Math.min(nx-1,Math.floor((Math.max(a.x,b.x,c.x)-x0)/cell)),j0=Math.max(0,Math.floor((Math.min(a.z,b.z,c.z)-z0)/cell)),j1=Math.min(nz-1,Math.floor((Math.max(a.z,b.z,c.z)-z0)/cell))
-   if((i1-i0)*(j1-j0)>4e4)continue
+   if((i1-i0)*(j1-j0)>2e5)continue
    const det=(b.z-c.z)*(a.x-c.x)+(c.x-b.x)*(a.z-c.z)
    for(let j=j0;j<=j1;j++)for(let k=i0;k<=i1;k++){
     const x=x0+(k+.5)*cell,z=z0+(j+.5)*cell;let y
-    if(Math.abs(det)<1e-6){if(floor)continue;y=Math.max(a.y,b.y,c.y)}
-    else{const u=((b.z-c.z)*(x-c.x)+(c.x-b.x)*(z-c.z))/det,v=((c.z-a.z)*(x-c.x)+(a.x-c.x)*(z-c.z))/det;if(floor&&(u<-.01||v<-.01||u+v>1.01))continue;y=floor?u*a.y+v*b.y+(1-u-v)*c.y:Math.max(a.y,b.y,c.y)}
+    if(Math.abs(det)<(floor?1e-6:.05)){if(floor)continue;y=Math.max(a.y,b.y,c.y)}
+    else{const u=((b.z-c.z)*(x-c.x)+(c.x-b.x)*(z-c.z))/det,v=((c.z-a.z)*(x-c.x)+(a.x-c.x)*(z-c.z))/det;const slack=floor?.01:.12;if(u<-slack||v<-slack||u+v>1+slack)continue;y=u*a.y+v*b.y+(1-u-v)*c.y}
     const arr=floor?low:solid,q=j*nx+k;if(y>arr[q])arr[q]=y
    }
   }
@@ -46,6 +48,8 @@ export function meshGround(circuit,road){
  const idx=(x,z)=>{const i=Math.floor((x-x0)/cell),j=Math.floor((z-z0)/cell);return i<0||j<0||i>=nx||j>=nz?-1:j*nx+i}
  return {
   height:(x,z,guess=0)=>{const q=idx(x,z);return q<0||low[q]<-1e5||Math.abs(low[q]-guess)>9?null:low[q]},
+  top:(x,z)=>{const q=idx(x,z);return q<0||solid[q]<-1e5||low[q]<-1e5?null:solid[q]-low[q]},
+  roof:(x,z)=>{const q=idx(x,z);return q<0?null:solid[q]},
   free:(x,z,r)=>{for(let u=-r;u<=r;u+=cell)for(let v=-r;v<=r;v+=cell){const q=idx(x+u,z+v);if(q<0||low[q]<-1e5||solid[q]>low[q]+.45)return false}return true},
  }
 }

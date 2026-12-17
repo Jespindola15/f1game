@@ -31,7 +31,7 @@ export function createAssets(renderer){
   for(const key of ['lod0','lod1']){const o=scene.getObjectByName(key);if(o){material??=o.material;lods.push(flat(o,name))}}
   material.envMapIntensity=.9
   if(material.map)material.map.anisotropy=4
-  if(material.alphaTest){material.side=T.DoubleSide;if(FOLIAGE.has(name)){const l=new T.MeshLambertMaterial({map:material.map,alphaTest:material.alphaTest,side:T.DoubleSide});l.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')};material=l}}
+  if(material.alphaTest){material.side=T.DoubleSide;if(FOLIAGE.has(name)){const l=new T.MeshLambertMaterial({map:material.map,alphaTest:.27,side:T.DoubleSide});l.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')};material=l}}
   return {name,lods,material}
  })
  A.person=name=>once('p_'+name,async()=>gltf.loadAsync('/world/p_'+name+'.glb'))

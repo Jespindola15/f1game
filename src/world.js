@@ -16,7 +16,8 @@ export function world(scene,renderer,road,quality,{circuit,sky,maps},venue){
  sun.castShadow=quality>0;sun.shadow.mapSize.setScalar(quality===2?2048:1024)
  Object.assign(sun.shadow.camera,{left:-22,right:22,bottom:-22,top:22,near:1,far:170})
  sun.shadow.camera.updateProjectionMatrix();sun.shadow.normalBias=.019;sun.shadow.bias=-.00018
- const canopy=new T.MeshLambertMaterial({map:maps.tree,alphaTest:.46,side:T.DoubleSide})
+ maps.tree.flipY=false;maps.tree.needsUpdate=true // UV de glTF: v crece hacia abajo
+ const canopy=new T.MeshLambertMaterial({map:maps.tree,alphaTest:.46,side:T.DoubleSide});canopy.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')}
  const surfaces={}
  for(const key of ['asphalt','grass']){
   surfaces[key]=new T.MeshStandardMaterial({map:maps[key],normalMap:maps[key+'-n'],roughness:key==='grass'?.98:.83,side:T.DoubleSide})
@@ -32,7 +33,8 @@ export function world(scene,renderer,road,quality,{circuit,sky,maps},venue){
   o.receiveShadow=true
   o.castShadow=quality>0&&/WALL|GRDR|START|GARA|BRDG|TOWER|POLE|ZHUAN/i.test(name)
   if(/^TREE|^SHRUB/.test(name)){
-   o.material=canopy;canopy.userData.apexName='TREE'
+   const up=new Float32Array(o.geometry.attributes.position.count*3);for(let i=2;i<up.length;i+=3)up[i]=-1
+   o.geometry.setAttribute('normal',new T.BufferAttribute(up,3));o.material=canopy;canopy.userData.apexName='TREE'
    if(name==='TREE_SHADOW')o.visible=false
    return
   }

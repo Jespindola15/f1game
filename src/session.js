@@ -46,6 +46,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
   }
   const player = entries.find((e) => e.player)
   const S = { mode, laps, entries, player, line, phase: race ? 'grid' : 'run', t: 0, lights: 0, order: [...entries], events: [], best: 0, road }
+  const marks = []
   const hold = 5.4 + random() * 1.6
   // Orden de parrilla: la IA más rápida adelante y las personas en el medio, salvo que se pida otro puesto.
   if (race) {
@@ -110,7 +111,8 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
     }
     if (race) {
       S.order.sort((a, b) => (a.finish && b.finish ? (b.done - a.done) || a.finish - b.finish : a.finish ? -1 : b.finish ? 1 : b.car.s - a.car.s))
-      S.order.forEach((e, i) => { e.pos = i + 1; e.gap = i ? (S.order[0].car.s - e.car.s) / Math.max(12, e.car.u) : 0 })
+      // Intervalo real: cuánto hace que el primero pasó por este mismo punto.
+      S.order.forEach((e, i) => { e.pos = i + 1; const k = Math.floor((e.car.s + 400) / 10); if (marks[k] === undefined) marks[k] = S.t; e.gap = i && S.phase !== 'grid' ? S.t - marks[k] : 0 })
     }
   }
   return S
