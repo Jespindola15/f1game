@@ -3,6 +3,8 @@ command = "npm run build"
 publish = "dist"
 [build.environment]
 NODE_VERSION = "22"
+# Servidor de salas (carpeta server, en Cloudflare). Sin esta línea las salas son locales.
+VITE_ROOMS_URL = "https://apex-salas.joaquinespindola52.workers.dev"
 [[headers]]
 for = "/assets/*"
 [headers.values]
