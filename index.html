@@ -94,6 +94,7 @@
           <ul id="players"></ul>
           <div id="roomconfig">
             <label>Circuito<select data-cfg="track" id="roomtrack"></select></label>
+            <label>Clasificación<input data-cfg="quali" type="checkbox" /></label>
             <label>Vueltas<input data-cfg="laps" type="number" min="1" max="78" /></label>
             <label>Rivales IA<input data-cfg="rivals" type="number" min="0" max="14" /></label>
             <label>Clima<select data-cfg="weather"><option value="dry">Seco</option><option value="dynamic">Variable</option><option value="light">Llovizna</option><option value="heavy">Lluvia fuerte</option></select></label>
@@ -113,7 +114,7 @@
         <label>Tu nombre<input id="name" maxlength="18" value="Vos" /></label>
         <fieldset id="compound"><legend>Neumáticos</legend></fieldset>
         <p id="compoundinfo"></p>
-        <label>Equipo en salas<select id="team"></select></label>
+        <label>Equipo<select id="team"></select></label>
       </section>
 
       <section id="settings" class="sheet" hidden>

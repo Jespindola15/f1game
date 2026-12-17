@@ -43,6 +43,25 @@ test('everyone loads before the shared start', () => {
   b.patch({ loaded: true }); run(hub, [a, b], 300)
   assert.equal(go.length, 2); assert.equal(go[0][1], go[1][1])
 })
+test('qualifying times build the shared grid', () => {
+  const { hub, a, b } = pair(), go = []
+  a.grid = () => a.state.players.map((p) => [p.id, p.qt]).sort((x, y) => x[1] - y[1]).map((x) => x[0])
+  b.on((t, m) => t === 'go' && go.push(m.order)); b.patch({ ready: true }); run(hub, [a, b], 200); a.start(); run(hub, [a, b], 200)
+  assert.deepEqual(b.state.players.map((p) => p.qt), [null, null])
+  a.patch({ qt: 91.5, loaded: true }); run(hub, [a, b], 300); assert.equal(go.length, 0)
+  b.patch({ qt: 90.2, loaded: true }); run(hub, [a, b], 400); assert.deepEqual(go[0], ['b', 'a'])
+  a.lobby(); run(hub, [a, b], 200); assert.equal(b.state.players[1].qt, null)
+})
+test('season and race control travel from host to guests', () => {
+  const { hub, a, b } = pair()
+  a.season({ at: 1, rounds: ['monza'], races: [] }); run(hub, [a, b], 200); assert.equal(b.state.season.at, 1)
+  b.season({ at: 9 }); assert.equal(a.state.season.at, 1)
+  const A = hub.create('x'), B = hub.create('y'), ra = createRoom(A, { host: true, code: 'RACEC', player: { name: 'A' } }), rb = createRoom(B, { code: 'RACEC', player: { name: 'B' } }); run(hub, [ra, rb], 1500)
+  const opt = { mode: 'race', laps: 3, rivals: 2, humans: ra.state.players, seed: 5, safety: true }, sa = createSession(flat, { ...opt, me: 0 }), sb = createSession(flat, { ...opt, me: 1, simulateAI: false }), la = linkRace(ra, sa, A), lb = linkRace(rb, sb, B)
+  const go = (n) => { for (let i = 0; i < n; i++) { sa.tick({ gas: 1 }); sb.tick({ gas: 1 }); if (i % 6 === 0) { hub.advance(50); la.update(); lb.update() } } }
+  go(120 * 12); sa.race.deploy(); go(240); assert.equal(sb.race.flag, 'sc'); assert.ok(Math.abs(sb.race.sc.s - sa.race.sc.s) < 40)
+  const ai = sa.entries.find((e) => e.ai); ai.finish = 123.456; go(120); assert.equal(sb.entries.find((e) => e.id === ai.id).finish, 123.456)
+})
 test('snapshots move remote cars and survive packet loss', () => {
   let n = 0
   const hub = memoryHub({ drop: (m) => m.t === 'snap' && n++ % 4 === 0 }), A = hub.create('a'), B = hub.create('b')

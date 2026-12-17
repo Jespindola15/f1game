@@ -38,7 +38,7 @@ document.title = 'APEX: ' + venue.name
 
 let road, scene, renderer, pipe, cam, car, scenery, dressing, rivals, ghost, effects, wreckage, sound, menu, hud, S, lap = null
 let climate, season = loadSeason(), event_ = null, pole = null, scored = false, safetyCar = null, worn = '', seasonPanel
-let playing = false, acc = 0, prev = 0, stats = false, camIndex = 0, crowd = 0, ready = false, shown = false
+let raced = 0, rescale = false, playing = false, acc = 0, prev = 0, stats = false, camIndex = 0, crowd = 0, ready = false, shown = false
 const keys = new Set(), pads = [], input = {}, visual = {}, offset = vec(), target = vec()
 const views = [
   ['T-CAM', 0, 1.245, 0.032, 70, 0.258], ['COCKPIT', 0, 0.854, -0.31, 78, 0.124], ['HALO', 0, 1.1, -0.54, 79, 0.119],
@@ -55,25 +55,40 @@ const identity = () => ({ name: transport.online && /^vos$/i.test(menu.value('na
 function attach(r) {
   room = r; heartbeat(true); browser?.stop(); browser = null; lobby.error(); keep()
   r.on((type, data) => {
-    if (type === 'state') { keep(); lobby.show(r) }
+    if (type === 'state') { keep(); lobby.show(r); if (S.quali?.over && S.quali.room === r && r.state.phase === 'loading') qualiWait() }
     if (type === 'chat') lobby.show(r)
     if (type === 'phase' && data === 'loading') prepare()
     if (type === 'phase' && data === 'lobby') { finishRace(); openLobby() }
     if (type === 'go') begin(data)
     if (type === 'refused' || type === 'kicked') { leave(); lobby.error(data || 'Saliste de la sala') }
     if (type === 'left' && playing) hud.note(data.name + ' salió de la sala')
-    if (type === 'finish') { const e = S.entries.find((x) => x.id === data.from); if (e) { if (data.dnf) e.retired = e.car.out = true; else { e.finish = data.time; e.done = S.laps; if (data.dsq) e.dsq = String(data.dsq).slice(0, 60) } } }
+    if (type === 'finish') { const e = S.entries.find((x) => x.id === data.from); if (e) { if (data.dnf) e.told = e.retired = e.car.out = true; else { e.told = true; e.finish = data.time; e.done = S.laps; if (data.dsq) e.dsq = String(data.dsq).slice(0, 60) } } }
   })
   lobby.show(r)
 }
 function prepare() {
   keep()
-  if (room.state.config.track !== venue.id) return location.assign('?track=' + room.state.config.track)
-  if (ready) room.patch({ loaded: true })
+  if (room.state.config.track !== venue.id) return location.assign('?track=' + room.state.config.track + (query.has('test') ? '&test=1' : ''))
+  if (!ready) return
+  if (room.state.config.quali) return roomQualify()
+  room.patch({ loaded: true })
 }
-function begin({ at, seed }) {
+const roll = (n) => { let a = n >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 } }
+// Clasificación de la sala: cada uno sale solo a pista, con la misma lluvia y los mismos tiempos de la IA.
+function roomQualify() {
+  if (S.quali && S.quali.room === room && !S.quali.over) return
+  const { config, players, code, season: s } = room.state, seed = [...code].reduce((a, c) => a * 31 + c.charCodeAt(0), 7 + (s?.at || 0)) % 1e6, mine = room.me().id, team = seats(players, config.rivals)
+  const field = [...players.map((p) => ({ id: p.id, name: p.name, team: p.team, skill: 1, guest: p.id !== mine })), ...team.map((t, i) => ({ id: 'ai' + i, name: rivalName(i), team: t, skill: (levels[config.level] ?? 0.955) * (1 - 0.0022 * i) }))]
+  const quali = createQuali({ field, me: mine, road, random: roll(seed), single: true }); quali.room = room
+  setSession({ mode: 'quali', quali, weather: config.weather, seed: seed + 7, damage: config.damage, compound: 'soft' }); quali.limitTime = quali.base * 4.5
+  room.grid = () => { const t = { ...quali.times }; for (const p of room.state.players) t[p.id] = p.qt || 0; return quali.over ? Object.keys(t).concat(field.map((f) => f.id)).filter((id, i, a) => a.indexOf(id) === i).sort((a, b) => (t[a] || 1e9) - (t[b] || 1e9)) : null }
+  drive(); hud.note('Clasificación: dos intentos', 3000, true)
+}
+function qualiWait() { const Q = S.quali; if (!Q?.room || !Q.over) return; for (const p of room.state.players) Q.mark(p.id, p.qt); showQuali(Q, Q.board(), 99, null); const left = room.state.players.filter((p) => p.qt == null && p.id !== room.me().id).length; $('resulttitle').textContent = left ? `Faltan clasificar ${left}` : 'Se arma la parrilla' }
+function begin({ at, seed, order: grid }) {
+  $('results').hidden = true
   const { config, players } = room.state, me = players.findIndex((p) => p.id === room.me().id)
-  const s = room.state.season, order = s?.at ? standings(s).map((d) => d.id).reverse() : null
+  const s = room.state.season, order = Array.isArray(grid) ? grid.map(String).slice(0, 24) : null
   setSession({ mode: 'race', laps: config.laps, rivals: config.rivals, level: config.level, damage: config.damage, humans: players, me, simulateAI: room.isHost(), seed, start: Math.ceil(config.rivals / 2), compound: menu.compound, weather: config.weather, order, pitAssist: menu.value('pitassist') })
   // Todos empiezan la cuenta en el mismo instante del reloj compartido.
   S.t = (transport.now() - at) / 1000
@@ -106,7 +121,7 @@ function browse() {
 }
 function openLobby() { if (menu.open !== 'rooms') menu.panel('rooms') }
 const lobbyActions = {
-  onCreate: async (name) => (await connect()) && attach(createRoom(transport, { host: true, config: { name, track: venue.id, laps: menu.num('laps'), rivals: Math.min(14, menu.num('rivals')), level: menu.value('level'), damage: menu.value('damage'), weather: menu.value('weather') }, player: identity() })),
+  onCreate: async (name) => (await connect()) && attach(createRoom(transport, { host: true, config: { name, track: venue.id, laps: menu.num('laps'), rivals: Math.min(14, menu.num('rivals')), level: menu.value('level'), damage: menu.value('damage'), weather: menu.value('weather'), quali: menu.value('quali') }, player: identity() })),
   onJoin: async (code) => { if (String(code).trim().length !== 5) return lobby.error('El código tiene 5 letras o números.'); if (!(await connect())) return; attach(createRoom(transport, { code, player: identity() })); const r = room; setTimeout(() => { if (room === r && !r.state.players.length) { leave(); lobby.error('No encontramos esa sala. Revisá el código y que el anfitrión siga conectado.') } }, transport.online ? 7000 : 3500) },
   onReady: () => (room.isHost() ? room.start() : room.patch({ ready: !room.me().ready })),
   onLeave: () => leave(), onConfig: (c) => { room.configure(c, official); if (c.season !== undefined) { const n = Number(c.season); room.season(n ? createSeason({ rounds: Array.from({ length: n }, (_, i) => official[Math.floor((i * official.length) / n)]), laps: 0, level: room.state.config.level }) : null); if (n) room.configure({ track: room.state.season.rounds[0] }, official) } }, onChat: (t) => room.say(t),
@@ -114,7 +129,7 @@ const lobbyActions = {
 
 // ---------- Sesión ----------
 function setSession(options) {
-  S = createSession(road, { venue, name: menu.value('name').trim() || 'Vos', team: menu.num('team'), ...options }); pole = options.order?.[0] || null; dressing.entries = S.entries; scored = false; $('nextstep').hidden = true
+  S = createSession(road, { venue, name: menu.value('name').trim() || 'Vos', team: menu.num('team'), ...options }); pole = options.order?.[0] || null; dressing.entries = S.entries; scored = false; raced = room?.state.season?.races.length || 0; $('nextstep').hidden = true
   const k = S.player.clock
   k.best = Number(localStorage.getItem(record + '.best')) || 0; k.bestSplits = read(record + '.splits') || []
   lap = []; shown = false; acc = 0; link?.stop(); link = null
@@ -136,7 +151,8 @@ function qualify() {
   setSession({ mode: 'quali', quali, weather: event_.weather, seed: event_.seed + 7, damage: event_.damage, compound: 'soft' }); drive(); hud.note('Q' + quali.part + ': dos intentos', 3000, true)
 }
 function qualiPart(e) {
-  stopDriving(); const Q = S.quali, go = () => { $('results').hidden = true; if (Q.over) return launch(Q.order); Q.next(); drive(); hud.note('Q' + Q.part + ': dos intentos', 3000, true) }
+  stopDriving(); const Q = S.quali; if (Q.room && room) { const t = Q.times[room.me().id] || 0; qualiWait(); return room.patch({ qt: t, loaded: true }) }
+  const go = () => { $('results').hidden = true; if (Q.over) return launch(Q.order); Q.next(); drive(); hud.note('Q' + Q.part + ': dos intentos', 3000, true) }
   showQuali(Q, e.board, e.keep, [Q.over ? 'Ir a la parrilla' : `Seguir a Q${Q.part + 1}`, go])
 }
 // ---------- Campeonato ----------
@@ -147,7 +163,7 @@ function newSeason({ rounds, part, level }) {
 }
 function goSeason() {
   if (!season || finished(season)) return
-  const id = season.rounds[season.at]; if (id !== venue.id) { menu.save(); sessionStorage.setItem('apex.go', '1'); return location.assign('?track=' + id) }
+  const id = season.rounds[season.at]; if (id !== venue.id) { menu.save(); sessionStorage.setItem('apex.go', '1'); return location.assign('?track=' + id + (query.has('test') ? '&test=1' : '')) }
   event_ = { laps: Math.max(3, Math.round(fullLaps(venue.id, road.raw) * season.laps)), rivals: season.rivals, level: season.level, damage: true, rules: true, safety: true, weather: season.weather, start: 10, seed: 1 + Math.floor(Math.random() * 1e6), season: true }
   season.quali ? qualify() : launch()
 }
@@ -156,10 +172,11 @@ function settle() {
   if (scored || S.mode !== 'race') return null
   const online = room?.state.season, list = S.order.filter((e) => !e.out || e.finish).map((e) => ({ id: e.id, name: e.name, team: e.team, human: e.human, dnf: !!e.retired && !e.finish, dsq: !!e.dsq }))
   if (event_?.season && season && !room) { if (!S.resolve(1500)) return null; scored = true; const fresh = S.order.filter((e) => !e.out || e.finish).map((e) => ({ id: e.id, name: e.name, team: e.team, human: e.human, dnf: !!e.retired && !e.finish, dsq: !!e.dsq })); scoreRace(season, fresh, { pole }); saveSeason(season); seasonPanel(season) }
-  else if (online && room.isHost()) { if (!S.over()) return null; scored = true; const next = structuredClone(online); scoreRace(next, list, { pole }); room.season(next) }
+  else if (online && room.isHost()) { // Espera el aviso de cada piloto conectado para no repartir puntos con tiempos estimados.
+    const here = new Set(room.state.players.map((p) => p.id)); if (!S.over() || S.entries.some((e) => e.human && e.remote && here.has(e.id) && !e.told && !e.retired)) return null; scored = true; const next = structuredClone(online); scoreRace(next, list, { pole }); room.season(next) }
 }
 function outcome() {
-  settle(); const s = room ? room.state.season : event_?.season ? season : null, last = s?.races.at(-1), points = scored && last ? Object.fromEntries(last.rows) : !s && event_?.rules !== false ? Object.fromEntries(S.order.slice(0, 10).map((e, i) => [e.id, !e.retired && !e.dsq ? POINTS[i] : 0])) : null
+  settle(); const s = room ? room.state.season : event_?.season ? season : null, last = s?.races.at(-1), points = last && (scored || (room && s.races.length > raced)) ? Object.fromEntries(last.rows) : !s && event_?.rules !== false ? Object.fromEntries(S.order.slice(0, 10).map((e, i) => [e.id, !e.retired && !e.dsq ? POINTS[i] : 0])) : null
   const next = s && !room && scored ? [finished(s) ? 'Ver el campeonato' : 'Siguiente fecha', () => { if (finished(s)) { finishRace(); menu.panel('season') } else goSeason() }] : null
   showResults(S, { room, season: s && (scored || room) ? s : null, points, me: room ? room.me().id : 'me', next })
 }
@@ -321,13 +338,15 @@ function animate(now) {
   dressing.update(cam, now, elapsed, crowd, S.player.car)
   if (playing && now - ui > 33) { hud.update(S, input, now, road); ui = now }
   if (now - board > 500) { board = now; const rows = hud.tower(S), k = S.player.clock; if (!rows) dressing.board([['', 'Vuelta ' + k.lap, fmt(k.time)], ['', 'Última', k.last ? fmt(k.last) : 'Sin tiempo'], ['', 'Mejor', k.best ? fmt(k.best) : 'Sin tiempo']], venue.name); else dressing.board(rows.map((r) => [r[0], r[1], r[2], r[3]]), `Vuelta ${Math.min(S.laps, S.order[0].done + 1)} de ${S.laps}`); if (shown && !$('results').hidden) outcome() }
+  // Cambiar el tamaño borra el lienzo: se hace justo antes de dibujar para que no parpadee.
+  if (rescale) { rescale = false; resize() }
   showSafety(); climate.update(S.sky, elapsed, cam, pipe.velocity); pipe.light(climate.exposure); pipe.rearOn = playing && !input.back; dressing.lanes?.light(S.phase === 'grid' || S.race.sc?.phase === 'in')
   pipe.render(elapsed, S.player.car, playing); frames++; pace[beat++ % pace.length] = gap
   if (measuring) { measuring.frames++; measuring.calls += pipe.total.calls; measuring.triangles += pipe.total.triangles; measuring.sim = simMs; measuring.cpu += performance.now() - now; return }
   if (now - since < 700) return
   const ms = (now - since) / frames, info = pipe.total, report = pipe.report(frames)
   // Resolución dinámica: baja de a poco si no llega a 60 y la recupera cuando sobra.
-  if (playing && document.hasFocus()) { slow = ms > 18.5 ? slow + 1 : ms < 16.9 ? slow - 0.5 : slow; if (slow > 3 && scale > 0.65) { scale -= 0.1; slow = 0; resize() } else if (slow < -14 && scale < 1) { scale = Math.min(1, scale + 0.1); slow = 0; resize() } slow = clamp(slow, -15, 4) }
+  if (playing && document.hasFocus()) { slow = ms > 18.5 ? slow + 1 : ms < 16.9 ? slow - 0.5 : slow; if (slow > 3 && scale > 0.65) { scale -= 0.1; slow = 0; rescale = true } else if (slow < -14 && scale < 1) { scale = Math.min(1, scale + 0.1); slow = 0; rescale = true } slow = clamp(slow, -15, 4) }
   if (stats) { const c = S.player.car, f = dressing.field.stats
     $('debug').textContent = [`${(1000 / ms).toFixed(1)} FPS   ${ms.toFixed(2)} ms   escala ${Math.round(scale * 100)} %`, ((r) => `P95 ${r.p95.toFixed(1)}   P99 ${r.p99.toFixed(1)}   1 % bajo ${r.low.toFixed(0)} FPS`)(rhythm()), `${info.calls} draws   ${(info.triangles / 1e6).toFixed(2)} M tris (todos los pases)`, `Sim ${(simMs / frames).toFixed(2)} ms/cuadro   ${renderer.info.memory.textures} tex   ${pipe.memory().toFixed(0)} MB en buffers`, ...Object.entries(report).map(([k, p]) => `${k.padEnd(13)} CPU ${p.cpu.toFixed(2)}  GPU ${p.gpu == null ? 'sin dato' : p.gpu.toFixed(2)}  ${p.calls.toFixed(0)} draws`), `${f.models} modelos   ${f.visible}/${f.instances} objetos`, `${dressing.people.near} personas 3D   ${dressing.people.count} en total`, `${(c.u * 3.6).toFixed(1)} km/h   ${(c.steer * 57.296).toFixed(1)}°   s ${c.s.toFixed(0)}   d ${c.d.toFixed(2)}`, `daño ${c.damage.front.toFixed(2)} ${c.damage.rear.toFixed(2)}   rebufo ${c.tow.toFixed(2)}`, ...c.wheels.map((w, i) => `${['DI', 'DD', 'TI', 'TD'][i]} ${Math.round(w.load)} N   ${(w.alpha * 57.296).toFixed(1)}°   ${w.slip.toFixed(2)}   ${w.surface}`)].join('\n') }
   since = now; frames = simMs = 0
@@ -383,11 +402,11 @@ async function init() {
   // Vuelve a la sala si el cambio de circuito recargó la página.
   const invite = query.get('sala')
   if (invite) history.replaceState(null, '', '?track=' + venue.id)
-  if (saved?.players?.some((p) => p.id === transport.id) && (openLobby(), await connect())) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
+  if (saved?.players?.some((p) => p.id === transport.id) && (openLobby(), await connect())) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase === 'loading') prepare(); else if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
   else if (invite) { openLobby(); lobbyActions.onJoin(invite.toUpperCase()) }
   if (sessionStorage.getItem('apex.go') && !room) { sessionStorage.removeItem('apex.go'); goSeason() }
   // Acceso de prueba para las capturas automáticas.
-  if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, car, road, pipe, rhythm, bench, input, climate, setSession, launch, qualify, goSeason, newSeason, outcome, ui: hud, menu, autopilot, gfx, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); climate.update(S.sky, 0.05, cam, pipe.velocity); pipe.light(climate.exposure); pipe.rearOn = true; showSafety(); pipe.post.cut(); pipe.render(0.016, S.player.car, true) },
+  if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, car, road, pipe, rhythm, bench, input, climate, setSession, launch, qualify, goSeason, newSeason, outcome, ui: hud, menu, autopilot, pilotNow: () => pilot, gfx, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); climate.update(S.sky, 0.05, cam, pipe.velocity); pipe.light(climate.exposure); pipe.rearOn = true; showSafety(); pipe.post.cut(); pipe.render(0.016, S.player.car, true) },
     settle: () => pipe.settle(S.player.car),
     // Avanza la carrera un tiempo exacto y dibuja: sirve para filmar cuadro a cuadro.
     // Avanza sólo la simulación, sin dibujar, hasta t segundos o hasta que se cumpla la condición.

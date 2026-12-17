@@ -1,7 +1,7 @@
 import { POINTS, SHORT, cut } from './rules.js'
 import { vehicle, step, dt, compounds } from './physics.js'
 import { racingLine, driver } from './ai.js'
-import { wetGrip } from './weather.js'
+import { wetGrip, DRY } from './weather.js'
 // ---------- Campeonato ----------
 // El mismo objeto sirve sin conexión (navegador) y en una sala (lo administra el anfitrión).
 export const CALENDARS = { full: 24, half: 12, short: 6, mini: 3 }
@@ -36,23 +36,25 @@ export function referenceLap(road, sky) {
   return c.s >= road.raw ? t - from : road.raw / (52 * Math.sqrt(wetGrip('dry', sky.wet)))
 }
 // Q1, Q2 y Q3 como en 2026: con 22 autos quedan afuera seis y seis, y los diez mejores pelean la pole.
-export function createQuali({ field, me, road, random = Math.random, tries = 2 }) {
-  const n = field.length, drop = cut(n), parts = drop ? [1, 2, 3] : [3], Q = { part: parts[0], tries, left: tries, alive: field.map((e) => e.id), times: {}, out: [], phase: 'run', base: 0, clock: 0, results: [], over: false }
+// Cuánto más lenta es una vuelta con la pista así, con el neumático adecuado.
+export const wetPace = (wet) => 1 + (wet < 0.05 ? 0 : 0.012 + 0.2 * Math.min(1, wet))
+export function createQuali({ field, me, road, random = Math.random, tries = 2, single = false }) {
+  const n = field.length, drop = cut(n), parts = drop && !single ? [1, 2, 3] : [3], Q = { part: parts[0], tries, left: tries, alive: field.map((e) => e.id), times: {}, out: [], phase: 'run', base: 0, clock: 0, results: [], over: false }
   let S = null, pending = []
   const by = Object.fromEntries(field.map((e) => [e.id, e])), gauss = () => random() + random() + random() - 1.5
-  Q.attach = (s) => { S = s; Q.base ||= referenceLap(road, s.sky); open() }
+  Q.attach = (s) => { S = s; Q.base ||= referenceLap(road, DRY); open() }
   function open() {
     Q.left = tries; Q.phase = 'run'; Q.times = {}; Q.clock = 0; pending = []
-    for (const id of Q.alive) { if (id === me) continue; const e = by[id], t = Q.base * (1 + (1 - e.skill) * 0.8) * (1 + gauss() * 0.0034) * (1 - 0.0016 * (Q.part - 1)); pending.push({ id, t: t * (1.002 + random() * 0.004), at: 25 + random() * Q.base }, { id, t, at: Q.base * (1.1 + random() * 0.9) }) }
+    for (const id of Q.alive) { if (id === me || by[id].guest) continue; const e = by[id], t = Q.base * (1 + (1 - e.skill) * 0.8) * (1 + gauss() * 0.0034) * (1 - 0.0016 * (Q.part - 1)); pending.push({ id, t: t * (1.002 + random() * 0.004), at: 25 + random() * Q.base }, { id, t, at: Q.base * (1.1 + random() * 0.9) }) }
   }
   Q.board = () => Q.alive.map((id) => ({ id, name: by[id].name, team: by[id].team, time: Q.times[id] || 0, me: id === me })).sort((a, b) => (a.time || 1e9) - (b.time || 1e9))
   Q.limit = () => (Q.part < 3 ? Q.alive.length - drop : Q.alive.length)
   const set = (id, t) => { if (!Q.times[id] || t < Q.times[id]) Q.times[id] = t }
-  Q.tick = (h) => { if (Q.phase !== 'run') return; Q.clock += h; for (const p of pending) if (!p.done && Q.clock >= p.at) { p.done = true; set(p.id, p.t) } }
+  Q.tick = (h) => { if (Q.phase !== 'run') return; Q.clock += h; if (Q.limitTime && Q.clock > Q.limitTime) return Q.finish(); for (const p of pending) if (!p.done && Q.clock >= p.at) { p.done = true; set(p.id, p.t * wetPace(S.sky.wet)) } }
   Q.lap = (e) => { if (!e.player || Q.phase !== 'run') return; if (e.clock.lastValid) set(me, e.clock.last); if (--Q.left <= 0) Q.finish() }
   // Termina la parte: los que faltaban marcan su tiempo y se elimina a los últimos.
   Q.finish = () => {
-    if (Q.phase !== 'run') return; for (const p of pending) if (!p.done) { p.done = true; set(p.id, p.t) }
+    if (Q.phase !== 'run') return; for (const p of pending) if (!p.done) { p.done = true; set(p.id, p.t * wetPace(S.sky.wet)) }
     const board = Q.board(), keep = Q.limit(), gone = board.slice(keep); Q.out = [...gone, ...Q.out]; Q.results = board; Q.phase = 'done'
     const mine = board.findIndex((r) => r.me), last = Q.part === 3, gone_ = !last && mine >= keep
     Q.alive = board.slice(0, keep).map((r) => r.id)
@@ -62,6 +64,8 @@ export function createQuali({ field, me, road, random = Math.random, tries = 2 }
     } else if (last) { Q.order = [...board, ...Q.out].map((r) => r.id); Q.over = true }
     S.events.push({ type: 'part', board, keep, over: Q.over, mine: mine + 1 })
   }
+  // Tiempo de otro jugador de la sala.
+  Q.mark = (id, t) => { if (by[id]?.guest && t > 0) Q.times[id] = t }
   Q.next = () => { if (Q.over || Q.phase !== 'done') return false; Q.part++; open(); S.reset(); return true }
   return Q
 }

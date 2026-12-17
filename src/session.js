@@ -209,7 +209,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
       if (race && e.car.s >= (e.done + 1) * raw) {
         e.done++; R.lap(e)
         if (e.clock.last && !e.pit) { if (!e.bestLap || e.clock.last < e.bestLap) e.bestLap = e.clock.last; if (!S.best || e.clock.last < S.best) { S.best = e.clock.last; S.bestBy = e.name } }
-        if (!e.finish && (e.done >= laps || S.phase === 'flag')) {
+        if (!e.finish && !(e.ai && e.remote) && (e.done >= laps || S.phase === 'flag')) {
           const extra = R.close(e)
           e.finish = S.t - S.start + (e.penalty || 0) + extra; e.penalty = (e.penalty || 0) + extra
           if (S.phase === 'race') { S.phase = 'flag'; S.events.push({ type: 'flag', name: e.name }) }

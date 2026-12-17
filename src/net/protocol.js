@@ -6,20 +6,22 @@ export const makeCode = (random = Math.random) => Array.from({ length: 5 }, () =
 export const cleanCode = (s) => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5)
 export const cleanName = (s, fallback = 'Piloto') => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 18) || fallback
 const num = (x, a, b, d) => (Number.isFinite(+x) ? Math.min(b, Math.max(a, +x)) : d)
-export const defaults = { name: 'Sala de APEX', track: 'suzuka', laps: 3, rivals: 6, level: 'Profesional', damage: true, open: true, weather: 'dynamic', season: 0 }
+export const defaults = { name: 'Sala de APEX', track: 'suzuka', laps: 3, rivals: 6, level: 'Profesional', damage: true, open: true, weather: 'dynamic', season: 0, quali: true }
 export const KINDS = ['soft', 'medium', 'hard', 'inter', 'wet']
 export function cleanConfig(c = {}, tracks = null) {
   const out = { ...defaults, ...c }
   return {
     name: cleanName(out.name, defaults.name), track: !tracks || tracks.includes(out.track) ? String(out.track) : defaults.track,
     laps: Math.round(num(out.laps, 1, 78, 3)), rivals: Math.round(num(out.rivals, 0, 14, 6)),
-    level: ['Amateur', 'Profesional', 'Élite', 'Adaptable'].includes(out.level) ? out.level : defaults.level, damage: !!out.damage, open: !!out.open,
+    level: ['Amateur', 'Profesional', 'Élite', 'Adaptable'].includes(out.level) ? out.level : defaults.level, damage: !!out.damage, open: !!out.open, quali: !!out.quali,
     weather: ['dry', 'dynamic', 'light', 'heavy'].includes(out.weather) ? out.weather : 'dynamic', season: [0, 3, 6, 12, 24].includes(+out.season) ? +out.season : 0,
   }
 }
 export const cleanPlayer = (p) => ({
   id: String(p?.id || '').slice(0, 24), name: cleanName(p?.name), team: Math.round(num(p?.team, 0, 10, 0)),
   compound: ['soft', 'medium', 'hard'].includes(p?.compound) ? p.compound : 'medium', ready: !!p?.ready, loaded: !!p?.loaded,
+  // Tiempo de clasificación: null si todavía no salió, 0 si no marcó una vuelta válida.
+  qt: p?.qt == null ? null : num(p.qt, 0, 900, 0),
 })
 // Estado de un auto en 16 números: lo mínimo para dibujarlo, interpolarlo y chocarlo.
 const round = (x, k) => Math.round(x * k) / k

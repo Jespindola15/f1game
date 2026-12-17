@@ -94,9 +94,12 @@ export function createSteward(S, { road, on = true, neutral = true, authority = 
     if (back.human || v > 7) give(back, v > 8 ? 'time10' : 'time5', `causar una colisión con ${front.player ? 'vos' : front.name}`)
   }
   // Estado para la sala: lo decide el anfitrión y los demás lo copian.
-  R.pack = () => (R.sc || R.vsc || R.yellow ? { sc: R.sc && [Math.round(R.sc.s), +R.sc.d.toFixed(1), +R.sc.u.toFixed(1), R.sc.phase], vsc: R.vsc && +R.vsc.toFixed(1), y: R.yellow && [Math.round(R.yellow.s), +R.yellow.until.toFixed(1), R.yellow.double ? 1 : 0] } : null)
+  const ended = () => S.entries.filter((e) => e.ai && (e.finish || e.retired)).map((e) => [e.id, e.retired ? 0 : +e.finish.toFixed(3)])
+  R.pack = () => (R.sc || R.vsc || R.yellow || S.entries.some((e) => e.ai && (e.finish || e.retired)) ? { f: ended(), sc: R.sc && [Math.round(R.sc.s), +R.sc.d.toFixed(1), +R.sc.u.toFixed(1), R.sc.phase], vsc: R.vsc && +R.vsc.toFixed(1), y: R.yellow && [Math.round(R.yellow.s), +R.yellow.until.toFixed(1), R.yellow.double ? 1 : 0] } : null)
   R.remote = (m) => {
     if (authority) return; const n = (x) => (Number.isFinite(+x) ? +x : 0)
+    // Los tiempos de la IA los define el anfitrión: todos ven la misma clasificación.
+    if (Array.isArray(m?.f)) for (const row of m.f.slice(0, 24)) { const e = S.entries.find((x) => x.ai && x.id === row?.[0]); if (e) { if (n(row[1]) > 0) { e.finish = n(row[1]); e.done = S.laps; e.retired = false } else e.retired = true } }
     const was = R.sc ? 'sc' : R.vsc ? 'vsc' : R.yellow ? 'y' : ''
     R.sc = m?.sc ? Object.assign(R.sc || { out: S.t }, { s: n(m.sc[0]), d: n(m.sc[1]), u: n(m.sc[2]), phase: String(m.sc[3]).slice(0, 4) }) : null; R.vsc = m?.vsc ? n(m.vsc) : 0; R.yellow = m?.y ? { s: n(m.y[0]), until: n(m.y[1]), double: !!m.y[2], by: { retired: true, car: { u: 0 } } } : null
     const is = R.sc ? 'sc' : R.vsc ? 'vsc' : R.yellow ? 'y' : ''

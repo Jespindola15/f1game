@@ -166,7 +166,7 @@ export function createHud(track) {
         : S.order.filter((e) => !e.out).map((e, i) => [e.pos, e.name, e.retired ? 'DNF' : e.dsq ? 'DSQ' : e.pit ? 'Boxes' : i ? (e.finish ? 'Llegó' : '+' + e.gap.toFixed(1)) : e.finish ? 'Llegó' : 'Líder', teams[e.team % teams.length].colors[0], e.player, compounds[e.car.compound].color, false, e.retired]), key = JSON.stringify(rows)
       if (key === lastTower) return rows
       lastTower = key
-      const mine = rows.findIndex((r) => r[4]), shown = rows.length > 14 ? rows.filter((_, i) => i < 5 || Math.abs(i - mine) < 5 || i > rows.length - 1 - Math.max(0, 14 - 5 - 9)) : rows
+      const mine = rows.findIndex((r) => r[4]), room_ = Math.max(6, Math.min(14, Math.floor((innerHeight - 250) / 25))), shown = rows.length > room_ ? (() => { const top = Math.min(3, room_ - 3), rest = room_ - top, from = Math.max(top, Math.min(rows.length - rest, mine - Math.floor(rest / 2))); return rows.filter((_, i) => i < top || (i >= from && i < from + rest)) })() : rows
       $('tower').replaceChildren(...shown.map(([p, n, g, c, me, t, cut, out]) => { const i = node('i'), dot = node('em'); i.style.setProperty('--c', c); t ? dot.style.setProperty('--t', t) : (dot.style.visibility = 'hidden'); const li = node('li', { className: [me ? 'me' : '', out ? 'in' : ''].join(' ') }, String(p), i, node('span', { textContent: n }), dot, node('span', { textContent: g })); if (cut) li.style.borderTop = '3px solid #ff3b30'; return li }))
       return rows
     },
