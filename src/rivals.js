@@ -4,32 +4,34 @@ import {compounds} from './physics.js'
 import {CAMBER} from './car.js'
 import {MOVER} from './gfx/layers.js'
 import {reflective} from './gfx/probe.js'
+import {LIVERY_RB as LIVERY,liveryText} from './livery.js'
+import {shellMaterial,helmetGeometry,helmetMaterial} from './bodies.js'
 const MAX=21,WHEELS=['fl','fr','rl','rr']
 // Rivales instanciados: carrocería y ruedas derivadas del mismo auto, con la librea
 // resuelta en el shader a partir de dos colores por instancia.
 export async function createRivals(scene,assets,quality,level=2){
- const [body,...wheels]=await Promise.all(['rival_body',...WHEELS.map(w=>'rival_wheel_'+w)].map(assets.model))
+ const [body,other,...wheels]=await Promise.all(['rival_body','car_vista',...WHEELS.map(w=>'rival_wheel_'+w)].map(assets.model))
  if(!body||wheels.some(w=>!w))return null
  const c1=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3),c2=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3)
- const paint=body.material.clone();paint.roughness=.95;paint.envMapIntensity=1
+ const own=body.material,paint=new T.MeshPhysicalMaterial({map:own.map,normalMap:own.normalMap,roughnessMap:own.roughnessMap,metalnessMap:own.metalnessMap,metalness:1,roughness:.95,side:T.DoubleSide,clearcoat:level?1:0,clearcoatRoughness:.05})
  paint.onBeforeCompile=s=>{
-  if(level>1)reflective(s)
-  s.vertexShader='attribute float _paint; attribute vec3 tintA,tintB; attribute vec4 harm; varying vec4 vHarm; varying float vPaint; varying vec3 vA,vB,vAt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPaint=_paint;vA=tintA;vB=tintB;vAt=position;vHarm=harm;float nz=smoothstep(-2.0,-2.8,position.z)*(position.x<0.?harm.x:harm.y);transformed.y-=nz*(.08+.3*abs(position.x));transformed.z+=nz*.28*abs(position.x);')
-  s.fragmentShader='varying float vPaint; varying vec4 vHarm; varying vec3 vA,vB,vAt; float hh(vec3 p){return fract(sin(dot(floor(p),vec3(12.9,78.2,37.7)))*43758.5);}\n'+s.fragmentShader
+  if(level>1)reflective(s);s.uniforms.liveryText={value:liveryText()}
+  s.vertexShader='attribute float _paint,crew;varying float vCrew;varying vec3 vNo; attribute vec3 tintA,tintB; attribute vec4 harm; varying vec4 vHarm; varying float vPaint; varying vec3 vA,vB,vAt;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvPaint=_paint;vCrew=crew;vNo=normal;vA=tintA;vB=tintB;vAt=position;vHarm=harm;float nz=smoothstep(-2.0,-2.8,position.z)*(position.x<0.?harm.x:harm.y);transformed.y-=nz*(.08+.3*abs(position.x));transformed.z+=nz*.28*abs(position.x);')
+  s.fragmentShader=LIVERY+'varying float vPaint,vCrew;varying vec3 vNo; varying vec4 vHarm; varying vec3 vA,vB,vAt; float hh(vec3 p){return fract(sin(dot(floor(p),vec3(12.9,78.2,37.7)))*43758.5);}\n'+s.fragmentShader
    .replace('#include <map_fragment>',`#include <map_fragment>
     if(vAt.z<-2.32&&vAt.y<.42&&abs(vAt.x)>.13&&(vAt.x<0.?vHarm.x:vHarm.y)>=.6)discard;
     if(vAt.z>1.98&&vAt.y>.5&&vHarm.z>=.62)discard;
-    float edge=vAt.z*.34+vAt.y*1.1-.35;
-    float stripe=smoothstep(.0,.015,edge-.42)+smoothstep(.0,.02,-2.05-vAt.z)+smoothstep(.0,.01,.035-abs(edge-.2));
-    stripe=max(stripe,smoothstep(.0,.01,.06-abs(vAt.x))*step(vAt.z,-.9));
-    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vA,vB,clamp(stripe,0.,1.)),step(.5,vPaint));
+    if(vPaint>.5)diffuseColor.rgb=livery(vAt,normalize(vNo),vCrew,vA,vB);
     float sc=max(vHarm.w*smoothstep(.2,.5,abs(vAt.x)),max(vHarm.x,vHarm.y)*smoothstep(-1.2,-2.4,vAt.z));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035),step(1.02-sc*.6,hh(vec3(vAt.x*26.,vAt.y*60.,vAt.z*7.))*.6+hh(vAt*11.)*.4)*step(.03,sc));`)
-   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vPaint>.5)roughnessFactor=.2;')
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vPaint>.5)roughnessFactor=.33;')
    .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nif(vPaint>.5)metalnessFactor=.1;')+' '
   s.fragmentShader=s.fragmentShader.replace(/}\s*$/,'gl_FragColor.a=0.;}')
  }
  const make=(g,m,n,shadow)=>{const o=new T.InstancedMesh(g,m,n);o.count=0;o.frustumCulled=false;o.castShadow=shadow;o.layers.set(MOVER);o.receiveShadow=true;o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);return o}
- const shells=body.lods.map((g,l)=>{const h=g.clone();const a=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3),b=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3);h.setAttribute('tintA',a);h.setAttribute('tintB',b);const harm=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);h.setAttribute('harm',harm);const m=make(h,paint,MAX,l===0);m.userData={a,b,harm};return m})
+ // Dos carrocerías distintas según la escudería; la segunda tiene un nivel extra para verla de cerca.
+ const shape=(asset,mat,lods)=>lods.map((g,l)=>{const h=g.clone(),at=(n,k)=>{const q=new T.InstancedBufferAttribute(new Float32Array(MAX*k),k).setUsage(T.DynamicDrawUsage);h.setAttribute(n,q);return q},a=at('tintA',3),b=at('tintB',3),harm=at('harm',4),crew=at('crew',1),m=make(h,mat,MAX,l<lods.length-1);m.userData={a,b,harm,crew};return m})
+ const shapes=[{shells:shape(body,paint,body.lods),near:[quality?38:16]}];if(other)shapes.push({shells:shape(other,shellMaterial(other,{instanced:true,level,cut:true}),quality?other.lods:other.lods.slice(1)),near:quality?[quality>1?11:7,40]:[16]})
+ const heads=make(helmetGeometry(),helmetMaterial(level),MAX,false);heads.userData={a:new T.InstancedBufferAttribute(new Float32Array(MAX*3),3),b:new T.InstancedBufferAttribute(new Float32Array(MAX*3),3)};heads.geometry.setAttribute('tintA',heads.userData.a);heads.geometry.setAttribute('tintB',heads.userData.b)
  // La banda roja del neumático toma el color del compuesto de cada auto.
  const still=m=>{const k=m.clone();k.onBeforeCompile=s=>{s.vertexShader='attribute vec3 ring;varying vec3 vRing;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRing=ring;');s.fragmentShader='varying vec3 vRing;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat red=diffuseColor.r-max(diffuseColor.g,diffuseColor.b);diffuseColor.rgb=mix(diffuseColor.rgb,vRing*diffuseColor.r,smoothstep(.015,.06,red));').replace(/}\s*$/,'gl_FragColor.a=0.;}')};k.customProgramCacheKey=()=>'nitido';return k}
  const banded=g=>{const h=new T.BufferGeometry();h.index=g.index;Object.assign(h.attributes,g.attributes);h.setAttribute('ring',new T.InstancedBufferAttribute(new Float32Array(MAX*3),3).setUsage(T.DynamicDrawUsage));return h},tones=Object.fromEntries(Object.entries(compounds).map(([k,c])=>[k,new T.Color(c.color)]))
@@ -44,7 +46,7 @@ export async function createRivals(scene,assets,quality,level=2){
  return {
   body,
   update(list,road,cam,alpha){
-   const n=[0,0],nb=[0,0,0,0]
+   const n=[0,0],nb=[0,0,0,0],ns=shapes.map(q=>q.shells.map(()=>0));let nh=0
    let k=0
    for(const e of list){
     if(e.player||e.out||e.car.out||k>=MAX)continue
@@ -52,13 +54,14 @@ export async function createRivals(scene,assets,quality,level=2){
     root.position.set(p.x,p.y+.009+(b.jack||0)*.1,p.z);root.rotation.set(Math.atan(p.grade),-p.h-e1,Math.atan(p.bank),'YXZ');root.updateMatrix()
     const d=cam.position.distanceTo(root.position),l=d<(quality?38:16)?0:1
     if(d>1400)continue
-    const shell=shells[l],i=n[l]++
-    shell.setMatrixAt(i,root.matrix);const tone=tones[b.compound]||tones.medium;const [ca,cb]=colors[e.team%colors.length];ca.toArray(shell.userData.a.array,i*3);cb.toArray(shell.userData.b.array,i*3);const q=b.damage;shell.userData.harm.array.set([q.wl,q.wr,q.rear,Math.max(q.left,q.right)],i*4)
+    const crew=e.team%teams.length,kind=shapes[1]&&teams[crew].body!=='rb22'?1:0,S=shapes[kind];let v=S.near.findIndex(q=>d<q);if(v<0)v=S.shells.length-1;const shell=S.shells[v],j0=ns[kind][v]++,i=n[l]++
+    shell.setMatrixAt(j0,root.matrix);const tone=tones[b.compound]||tones.medium;const [ca,cb]=colors[e.team%colors.length];ca.toArray(shell.userData.a.array,j0*3);cb.toArray(shell.userData.b.array,j0*3);shell.userData.crew.array[j0]=crew;if(d<90){ca.toArray(heads.userData.a.array,nh*3);cb.toArray(heads.userData.b.array,nh*3);heads.setMatrixAt(nh++,M.copy(root.matrix).multiply(part.matrix.makeTranslation(0,.775,-.25)))}const q=b.damage;shell.userData.harm.array.set([q.wl,q.wr,q.rear,Math.max(q.left,q.right)],j0*4)
     blob.setMatrixAt(k,M.copy(root.matrix).multiply(part.matrix.makeTranslation(0,.02,0)))
     hubs.forEach(([x,y,z],j)=>{part.position.set(x,y,z);const q=b.wheels[j],r=a.wheels[j];const fast=Math.abs(q.omega)>105,off=b.damage['w'+j]>=1;part.rotation.set(fast?0:-(r.spin+(q.spin-r.spin)*alpha),-q.angle,j<2?(j%2?CAMBER:-CAMBER):0,'YZX');part.scale.setScalar(off?0:1);part.updateMatrix();M.multiplyMatrices(root.matrix,part.matrix);if(fast){tone.toArray(spun[j].geometry.attributes.ring.array,nb[j]*3);spun[j].setMatrixAt(nb[j]++,M);M.makeScale(0,0,0)}{const w=rims[j][Math.min(l,rims[j].length-1)];tone.toArray(w.geometry.attributes.ring.array,i*3);w.setMatrixAt(i,M)}})
     k++
    }
-   shells.forEach((m,l)=>{m.count=n[l];m.visible=n[l]>0;m.instanceMatrix.needsUpdate=m.userData.a.needsUpdate=m.userData.b.needsUpdate=m.userData.harm.needsUpdate=true})
+   shapes.forEach((S,k)=>S.shells.forEach((m,l)=>{m.count=ns[k][l];m.visible=m.count>0;m.instanceMatrix.needsUpdate=true;for(const q of Object.values(m.userData))q.needsUpdate=true}))
+   heads.count=nh;heads.visible=nh>0;heads.instanceMatrix.needsUpdate=heads.userData.a.needsUpdate=heads.userData.b.needsUpdate=true
    rims.forEach(r=>r.forEach((m,l)=>{m.geometry.attributes.ring.needsUpdate=true;m.count=n[l];m.visible=n[l]>0;m.instanceMatrix.needsUpdate=true}))
    spun.forEach((m,j)=>{m.geometry.attributes.ring.needsUpdate=true;m.count=nb[j];m.visible=nb[j]>0;m.instanceMatrix.needsUpdate=true})
    blob.count=k;blob.visible=k>0;blob.instanceMatrix.needsUpdate=true

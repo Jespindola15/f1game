@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {canvas,random,label} from '../art.js'
 import {createField} from './field.js'
+import {laneMap} from './lane.js'
 import {createPeople} from './people.js'
 import {meshGround} from './terrain.js'
 import {THEMES} from './themes.js'
@@ -14,7 +15,8 @@ const TEAMS=['#15306f','#c41420','#0c8d80','#e9760f','#0c5b48','#1c68c8','#12357
 export async function dressWorld({scene,road,venue,circuit,quality,distance=1,assets,land,surfaces}){
  const theme=THEMES[venue.id],rnd=random(venue.id.length*977+5),[trees,crowd]=await Promise.all([assets.sheet('trees'),assets.sheet('crowd')])
  const street=venue.verge==='street',city=theme.biome==='city'||street,ticks=[]
- const field=createField(scene,assets,quality,trees,theme.night?(name,m)=>/^office_[a-e]|^tower|grand_hotel|japanese|arab/.test(name)?lightWindows(m):/^mosque/.test(name)?floodlit(m):m:null,distance),people=createPeople(scene,assets,quality,crowd),mesh=land?null:meshGround(circuit,road),taken=[],fans=[],raw=road.raw
+ const onLane=road.pit?laneMap(road):null
+ const field=createField(scene,assets,quality,trees,theme.night?(name,m)=>/^office_[a-e]|^tower|grand_hotel|japanese|arab/.test(name)?lightWindows(m):/^mosque/.test(name)?floodlit(m):m:null,distance,road),people=createPeople(scene,assets,quality,crowd),mesh=land?null:meshGround(circuit,road),taken=[],fans=[],raw=road.raw
  const thin=[.45,.8,1][quality],pick=a=>a[Math.floor(rnd()*a.length)],between=(a,b)=>a+(b-a)*rnd()
  // Distancia real a cualquier tramo del circuito, no sólo al más cercano en s.
  const grid=new Map(),cell=(x,z)=>Math.floor(x/30)+','+Math.floor(z/30)
@@ -37,11 +39,13 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   if(r)taken.push([p.x,p.z,r])
   field.add(name,p.x,p.y+lift,p.z,facing(p,Math.sign(d)||1,f)+(rnd()-.5)*jitter,k,c);return p
  }
- function man(name,clip,s,d,f='in',walk=0){const p=at(s,d);if(p.y===null||land?.wet(p.x,p.z))return;people.add(name,clip,p.x,p.y,p.z,facing(p,Math.sign(d)||1,f),walk)}
+ function man(name,clip,s,d,f='in',walk=0,lift=0){const p=at(s,d);if(p.y===null||land?.wet(p.x,p.z))return;people.add(name,clip,p.x,p.y+lift,p.z,facing(p,Math.sign(d)||1,f),walk)}
  const wallOf=(s,side)=>Math.min(34,road.outer(s,side))
  // Los boxes van del lado que tenga más lugar.
  const space=side=>{let t=0;for(let s=-120;s<=105;s+=15)for(let d=24;d<100;d+=8){const p=road.sample(s,side*d);let ok=!land?.wet(p.x,p.z);for(const q of grid.get(cell(p.x,p.z))||[]){const g=Math.abs(((road.pts.indexOf(q)*road.ds-s+raw*1.5)%raw)-raw/2);if(g>70&&(q.x-p.x)**2+(q.z-p.z)**2<500)ok=false}t+=ok}return t}
- const pit=PL?.side??(!land||space(1)*1.12>=space(-1)?1:-1),W0=land?venue.wall||16:16,G=PL?PL.out:W0+7.4,Z=G-7.4,b0=PL?PL.boxes.at(-1).s:-108,b1=PL?PL.boxes[0].s:82,atP=(s,d)=>at(s,d*pit),putP=(n,s,d,f,o)=>put(n,s,d*pit,f,o),manP=(n,c,s,d,f,w)=>man(n,c,s,d*pit,f,w)
+ const pit=PL?.side??(!land||space(1)*1.12>=space(-1)?1:-1),W0=land?venue.wall||16:16,G=PL?PL.out:W0+7.4,Z=G-7.4,b0=PL?PL.boxes.at(-1).s:-108,b1=PL?PL.boxes[0].s:82,atP=(s,d)=>at(s,d*pit),
+  // La explanada del paddock está 12 cm sobre el terreno.
+  paved=(s,d)=>land&&s>b0-45&&s<b1+50&&d>G+12.6&&d<G+68?.12:0,putP=(n,s,d,f,o={})=>put(n,s,d*pit,f,{...o,lift:(o.lift||0)+paved(s,d)}),manP=(n,c,s,d,f,w=0)=>man(n,c,s,d*pit,f,w,paved(s,d))
  const bends=[];for(let i=0,n=road.pts.length;i<n;i++){const p=road.pts[i],q=road.pts[(i+n-1)%n];if(Math.abs(p.k)>=.0075&&Math.abs(q.k)<.0075&&(!bends.length||i*road.ds-bends.at(-1).s>150))bends.push({s:i*road.ds,side:-Math.sign(p.k),k:p.k})}
 
  const pitStyle=PITS[venue.id]||{post:'#e4e7e8',trim:'#f4f5f4',glass:theme.night?'#f3d9a0':'#34505f',roof:theme.biome==='desert'?'#d9cdb4':'#c3cacf',edge:theme.accent,top:9.2+(venue.id.length%3),over:3+venue.id.length%4*.7,fins:venue.id.length%2===0,podium:true}
@@ -61,7 +65,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   putP(i%2?'compressor':'compressor_small',s+3.4,garage-.2,'in',{force:true});putP('tyre_rack',s-6.6,garage,'in',{force:true})
   for(let j=0;j<3;j++){putP('rival_wheel_'+['fl','rl','fr'][j],s-1.8+j*.95,garage+1.2,'in',{lift:.35,force:true});putP('rival_wheel_rr',s+1.4+(j%2)*.9,garage+.9,'in',{lift:.35,force:true})}
   putP('trolley_jack',s+.4,garage-.6,'out',{force:true});putP('extinguisher',s+6.6,garage-.2,'in',{force:true})
-  if(i%3===0)putP('generator_small',s+7.8,garage,'in',{force:true});if(i%4===1)putP('jerrycan',s+7.4,garage-.1,'in',{force:true});if(i%3===1)putP('lpg_tank',s-8,garage,'in',{force:true});if(i%3===2)putP('hand_truck',s-8.2,garage-.1,'in',{force:true})
+  if(i%3===0)putP('generator_small',s+7.8,garage,'in',{force:true});if(i%4===1)putP('jerrycan',s+7.4,garage-.1,'in',{force:true});if(i%3!==1)putP('oil_drum',s+8.6,garage+.1,'in',{force:true});if(i%3===1)putP('lpg_tank',s-8,garage,'in',{force:true});if(i%3===2)putP('hand_truck',s-8.2,garage-.1,'in',{force:true})
   manP('fire_male_01',i%2?'work':'talk',s-1.2,garage-.4,'out');manP(pick(['construction_male_05','construction_male_03']),'crouch',s+1.5,garage-.6,'out');manP('fire_male_01','idle',s+2.9,garage-.2,'in');manP('construction_male_05',i%2?'look':'note',s-3.3,garage-.2,'in')
   // Muro de boxes: ingenieros frente a los monitores.
   
@@ -79,8 +83,11 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   putP('table_set',s+3,depth-2,'in',{r:1.3});putP('plastic_chair',s+5,depth-2.6,'out',{jitter:2});putP('planter',s-2,depth-3.6,'in');putP('planter_b',s+1,depth-3.6,'in');putP('trash_can',s+18,depth-3,'in')
   putP('street_lamp',s-5,depth-5,'in')
   manP(pick(people.names.slice(0,11)),'talk',s+3.4,depth-4.4,'fwd');manP(pick(people.names.slice(0,11)),'phone',s+4.4,depth-4.4,'back');manP(pick(people.names.slice(0,15)),'walk',s-3,depth-6.5,'fwd',between(10,20))
+  if(i%2)putP('vespa',s+7,depth-6.2,'fwd',{jitter:.5});else putP('road_bike',s+6.4,depth-4.6,'in',{jitter:.3});if(i%4===2)putP('oil_drum',s+13.2,depth-2.6,'in')
   if(i%3===1){putP('kiosk',s+20,depth-9,'in',{r:2.6});putP('golf_cart',s+16,depth-7,'fwd',{r:1.4})}
  }
+ // Camión clásico del desfile de pilotos, estacionado en el paddock.
+ putP('classic_truck',64,depth-6.6,'fwd',{force:true,r:3,lift:.1})
  putP('forklift',-124,depth+1,'fwd',{r:2});putP('satellite',116,depth+6,'in',{r:2});putP('broadcast_tower',128,depth+16,'in',{r:5});putP('motorbike',-120,depth-6,'fwd',{r:1.2});putP('quad',-117,depth-6,'fwd',{r:1.2});putP('aircon',92,depth-3,'in');putP('ladder',96,depth-1,'in')
  for(const [i,n] of ['office_a','office_c','office_b'].entries())if(venue.id!=='spielberg'&&!city)putP(n,-95+i*95,depth+62,'in',{r:13})
 
@@ -94,7 +101,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   put('extinguisher',s+.4,o,'in');put('extinguisher',s+.9,o,'in');put('megaphone',s-2.2,o+side*.6,'in');put('life_tools',s+2.6,o+side*.5,'in')
   put('kiosk',s-8,side*(w+5),'in',{r:2.4});put('utility_box',s+5,side*(w+3),'in');put('cone',s+4,side*(w+1.4),'in')
   // Grúa o tractor según la curva; ambulancia en una de cada tres.
-  put(i%3===0?'crane':i%3===1?'tractor':'forklift',s+24,side*(w+8),'in',{r:4});if(i%3===2)put(i%2?'ambulance_eu':'ambulance',s-22,side*(w+7.5),'fwd',{r:3.4})
+  put(['crane','telehandler','tractor','telehandler','forklift'][i%5],s+24,side*(w+8),'in',{r:4});if(i%3===2)put(i%2?'ambulance_eu':'ambulance',s-22,side*(w+7.5),'fwd',{r:3.4})
   // Plataforma de televisión con operador del lado externo de la curva.
   const p=at(s+46,side*(w+4.2));if(p.y!==null&&clear(p.x,p.z,14)&&(!mesh||mesh.free(p.x,p.z,2))){field.add('scissor_lift',p.x,p.y,p.z,facing(p,side,'fwd'),1,null);field.add('tripod',p.x,p.y+3.62,p.z,0,.8);field.add('video_camera',p.x,p.y+4.75,p.z,facing(p,side,'in'),3.2);people.add('male_adult_12','work',p.x-.5*Math.sin(p.h),p.y+3.62,p.z+.5*Math.cos(p.h),facing(p,side,'in'));taken.push([p.x,p.z,2.5])}
   for(let t=-20;t<=58;t+=1.52)solidS.push([s+t,side*(w-.55)])
@@ -103,7 +110,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
  })
  if(land){ // Suzuka conserva sus defensas originales
   const g=tecpro(theme.tecpro),inst=new T.InstancedMesh(g,painted(),solidS.length),o=new T.Object3D();let n=0
-  for(const [s,d] of solidS){const p=at(s,d);if(!clear(p.x,p.z,venue.width+(street?1.2:2.4)))continue;o.position.set(p.x,p.y,p.z);o.rotation.y=facing(p,Math.sign(d),'in');o.updateMatrix();inst.setMatrixAt(n++,o.matrix)}
+  for(const [s,d] of solidS){const p=at(s,d);if(!clear(p.x,p.z,venue.width+(street?1.2:2.4))||onLane?.(p.x,p.z,2))continue;o.position.set(p.x,p.y,p.z);o.rotation.y=facing(p,Math.sign(d),'in');o.updateMatrix();inst.setMatrixAt(n++,o.matrix)}
   inst.count=n;inst.receiveShadow=true;inst.computeBoundingSphere();scene.add(inst)
  }
 
@@ -210,6 +217,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   const sky=theme.skyline;if(sky){const xs=road.pts.map(p=>p.x),zs=road.pts.map(p=>p.z),cx=(Math.min(...xs)+Math.max(...xs))/2,cz=(Math.min(...zs)+Math.max(...zs))/2,[r0,r1]=sky.r||[700,1700],tones=sky.warm?['#d9c9ae','#cdb693','#e3ddcf','#c9a98c','#b8bdb9','#dcd3c2']:['#aeb9c0','#8fa0ab','#c6cdd0','#7d8e9a','#b9b3a6','#97a5a8']
    for(let i=0,m=0;i<sky.n*[.5,1,1][quality]&&m<sky.n*7;m++){const a=(sky.at+(rnd()+rnd()-1)*sky.arc)*Math.PI/180,q=r0+(r1-r0)*rnd(),x=cx+Math.sin(a)*q,z=cz-Math.cos(a)*q,D=land.distance(x,z);if(D<74||land.wet(x,z,20)||!room(x,z,16))continue
     const near=q<650||D<240,h=Math.min(sky.h[0]+(sky.h[1]-sky.h[0])*rnd()**2.1,near?sky.h[0]+60:1e9),w=between(15,30)+h*.06,l=between(14,28)+h*.05;far.push({x,z,y:land.height(x,z)-3,h:h+3,w,l,yaw:Math.floor(rnd()*4)*.4+a,c:pick(tones)});taken.push([x,z,w*.6]);i++}}
+  {if(onLane)for(let i=far.length-1;i>=0;i--)if(onLane(far[i].x,far[i].z,Math.max(far[i].w,far[i].l)*.72))far.splice(i,1)}
   skyline(scene,far,theme.night,theme.dusk,theme.neon)
   // Barcos: amarrados cerca de la costa, separados entre sí.
   if(theme.boats){const at_=[];for(let m=0;m<2600&&at_.length<[16,30,46][quality];m++){const p=road.pts[Math.floor(rnd()*road.pts.length)],a=rnd()*6.28,d=between(34,m<1700?190:520),x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;if(!land.sail(x,z)||at_.some(b=>Math.hypot(b[0]-x,b[1]-z)<24))continue;at_.push([x,z]);const n=pick(theme.boats);field.add(n,x,land.level-(n==='yacht'?.35:.15),z,rnd()*6.28,n==='yacht'?.8+rnd()*.9:1)}}

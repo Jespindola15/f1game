@@ -5,6 +5,23 @@ const NOISE = `float gh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+3
 float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1.,0.)),f.x),mix(gh(i+vec2(0.,1.)),gh(i+vec2(1.,1.)),f.x),f.y);}
 float gf(vec2 p){return gn(p)*.55+gn(p*2.13+7.)*.29+gn(p*4.7+3.)*.16;}
 `
+// Detalle a escala real (2 m por baldosa, 1 mm por píxel): piedras del asfalto, hojas del césped, grava.
+// Se apaga con la distancia, donde ya no se distinguiría y sólo produciría destellos.
+const blank = () => { const t = new T.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); t.needsUpdate = true; return t }
+const details = { asphalt: { value: blank() }, grass: { value: blank() }, gravel: { value: blank() } }
+export async function loadDetails(level, anisotropy = 16) {
+  if (!level) return
+  await Promise.all(Object.keys(details).map(async (k) => {
+    try {
+      const size = level > 1 ? 2048 : 1024, blob = await (await fetch('/ground/' + k + '.avif')).blob(), bmp = await createImageBitmap(blob, { resizeWidth: size, resizeHeight: size, resizeQuality: 'high', colorSpaceConversion: 'none', premultiplyAlpha: 'none' })
+      const t = new T.Texture(bmp); t.wrapS = t.wrapT = T.RepeatWrapping; t.flipY = false; t.anisotropy = anisotropy; t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true; details[k].value = t
+    } catch { /* sin detalle fino el suelo sigue viéndose con las texturas base */ }
+  }))
+}
+const FINE = (amp, bump, far) => `vec2 fq=vSoil.xz*.5;float fPick=smoothstep(.4,.6,gn(vSoil.xz*.43+17.)),fNear=1.-smoothstep(${(far * 0.3).toFixed(1)},${far.toFixed(1)},length(vViewPosition));
+  vec3 fA=texture2D(fineMap,fq).rgb,fB=texture2D(fineMap,mat2(.6,-.8,.8,.6)*fq*.83+.37).rgb;vec3 fD=mix(fA,fB,fPick);vec2 fN=mix(fA.gb*2.-1.,(fB.gb*2.-1.)*mat2(.6,-.8,.8,.6),fPick)*${bump.toFixed(2)}*fNear;float fine=mix(1.,fD.r*2.,${amp.toFixed(2)}*fNear);`
+const FINE_N = `
+  normal=normalize(normal+(viewMatrix*vec4(fN.x,0.,fN.y,0.)).xyz);`
 // Agua sobre el pavimento: oscurece, alisa, forma charcos y refleja el entorno real de ese punto.
 const WET_HEAD = `uniform sampler2D planar;uniform mat4 planarMatrix;uniform float planarOn,planarTop,wetness,dryline,rainNow,rainTime;uniform vec3 skyTone;
 float gFilm,gPuddle;
@@ -23,8 +40,9 @@ function base(m, key, vertex, fragment) {
   m.onBeforeCompile = (s, r) => {
     own?.call(m, s, r)
     if (fragment.wet) Object.assign(s.uniforms, groundUniforms)
+    if (fragment.fine) s.uniforms.fineMap = details[fragment.fine]
     s.vertexShader = 'varying vec3 vSoil;\n' + vertex.head + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvSoil=(modelMatrix*vec4(transformed,1.)).xyz;' + vertex.body)
-    s.fragmentShader = 'varying vec3 vSoil;\n' + vertex.headF + NOISE + (fragment.wet ? WET_HEAD : '') + s.fragmentShader
+    s.fragmentShader = 'varying vec3 vSoil;\n' + vertex.headF + (fragment.fine ? 'uniform sampler2D fineMap;\n' : '') + NOISE + (fragment.wet ? WET_HEAD : '') + s.fragmentShader
       .replace('#include <opaque_fragment>', fragment.wet || '#include <opaque_fragment>')
       .replace('#include <map_fragment>', fragment.color).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n' + fragment.rough)
       .replace('#include <normal_fragment_maps>', fragment.normal)
@@ -50,7 +68,8 @@ export function tarmac(m, { lane = false, level = 2, tone = 1 } = {}) {
   return base(m, 'tarmac' + lane + level + tone, {
     head: lane ? 'attribute vec4 lane;varying vec4 vLane;\n' : '', headF: lane ? 'varying vec4 vLane;\n' : '', body: lane ? 'vLane=lane;' : '',
   }, {
-    color: `${MIXED('.85')}
+    fine: 'asphalt',
+    color: `${MIXED('.85')} ${FINE(0.8, 0.55, 46)} soil*=fine;
       float big=gf(vSoil.xz*.021),mid=gf(vSoil.xz*.31+9.);
       float tone=${tone.toFixed(2)}*(.94+.30*big)*(.91+.18*mid);
       vec3 col=soil*tone;float gloss=0.;
@@ -71,7 +90,7 @@ export function tarmac(m, { lane = false, level = 2, tone = 1 } = {}) {
       diffuseColor.rgb*=col*vec3(1.05,1.,.91)*mix(1.,.42,clamp(gFilm*1.9,0.,1.));`,
     // Áspero siempre: la goma apenas alisa. Nunca llega a verse mojado.
     rough: 'roughnessFactor=mix(clamp(.93-.10*big-gloss*.5+.05*mid,.62,1.),mix(.34,.07,gPuddle),clamp(gFilm*2.2,0.,1.));',
-    normal: NORMALS + `
+    normal: NORMALS + FINE_N + `
     if(gFilm>.04){vec3 up=normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz);normal=normalize(mix(normal,up,clamp(gFilm*.9,0.,.8)*mix(.6,1.,gPuddle)));
       if(rainNow>.02&&length(vViewPosition)<24.){vec2 r=ringlets(vSoil.xz*3.1,rainTime*1.7)+ringlets(vSoil.xz*4.7+8.,rainTime*2.1);normal=normalize(normal+(viewMatrix*vec4(r.x,0.,r.y,0.)).xyz*.22*rainNow*gPuddle);}}`,
     wet: WET_MIX('.13'),
@@ -80,20 +99,22 @@ export function tarmac(m, { lane = false, level = 2, tone = 1 } = {}) {
 export function turf(m, { level = 2, tint = [1, 1, 1], key = '' } = {}) {
   if (!level) return m
   return base(m, 'turf' + key + level + tint, { head: '', headF: '', body: '' }, {
-    color: `${MIXED('.7')}
+    fine: 'grass',
+    color: `${MIXED('.7')} ${FINE(0.95, 0.75, 60)} soil*=mix(vec3(1.),vec3(fine*1.03,fine,fine*.86),1.);
       float a=gf(vSoil.xz*.013),b=gf(vSoil.xz*.11+3.),c=gn(vSoil.xz*1.7);
       // El verde se apaga en manchas secas y se aclara donde el corte cambia de sentido.
       float lum=dot(soil,vec3(.2126,.7152,.0722));vec3 dry=lum*vec3(1.42,1.16,.62);
       soil=mix(soil,vec3(lum)*vec3(.96,1.06,.7),.2);
       soil=mix(soil,dry,clamp((a-.42)*1.5+(b-.5)*.8,0.,.45));
       diffuseColor.rgb*=soil*(.72+.42*b)*(.9+.2*c)*vec3(${tint.map((x) => x.toFixed(3))});`,
-    rough: '', normal: NORMALS,
+    rough: '', normal: NORMALS + FINE_N,
   })
 }
 export function loose(m, level = 2) {
   if (!level) return m
   return base(m, 'loose' + level, { head: '', headF: '', body: '' }, {
-    color: `${MIXED('.6')} float a=gf(vSoil.xz*.05),b=gf(vSoil.xz*.6);diffuseColor.rgb*=soil*(.80+.26*a)*(.88+.24*b);`, rough: '', normal: NORMALS,
+    fine: 'gravel',
+    color: `${MIXED('.6')} ${FINE(0.7, 0.6, 34)} soil*=fine; float a=gf(vSoil.xz*.05),b=gf(vSoil.xz*.6);diffuseColor.rgb*=soil*(.80+.26*a)*(.88+.24*b);`, rough: '', normal: NORMALS + FINE_N,
   })
 }
 // Mapa de normales a partir del brillo de una textura dibujada.

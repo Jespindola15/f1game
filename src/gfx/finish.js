@@ -77,7 +77,7 @@ export function finishCar(root, level, probe = true) {
 // Oclusión horneada con rayos (tools/ao.c): un valor por vértice, en el orden del modelo.
 export async function occlude(root) {
   const seen = new Map(), list = []
-  root.traverse((o) => { const p = o.geometry?.attributes.position; if (o.isMesh && p) { if (!seen.has(p)) { seen.set(p, null); if (!o.material.transparent && !o.material.isMeshBasicMaterial && !o.material.isShaderMaterial) list.push(p) } } })
+  root.traverse((o) => { const p = o.geometry?.attributes.position; if (o.isMesh && p) { if (!seen.has(p)) { seen.set(p, null); if (o.material.name !== 'casco' && !o.material.transparent && !o.material.isMeshBasicMaterial && !o.material.isShaderMaterial) list.push(p) } } })
   let data = null
   try { const r = await fetch('/ao.bin'); if (r.ok) data = new Uint8Array(await r.arrayBuffer()) } catch {}
   const total = list.reduce((n, p) => n + p.count, 0); let at = 0

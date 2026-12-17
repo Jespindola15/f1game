@@ -24,7 +24,7 @@ Con Node 22: `npm ci` y `npm run dev`. Para producción, `npm run build` y `npx 
 | Alerones en recta, sólo sin ayudas | E | RB |
 | Potencia eléctrica y adelantamiento | Shift | A |
 | Pedir o cancelar boxes | P | Cruceta arriba |
-| Neumático para la parada | 1 a 5 | Cruceta a los costados |
+| Cambiar el neumático para la parada | T (pasa al siguiente) o 1 a 5 | Cruceta a los costados |
 | Limitador de boxes, sólo sin ayuda | L | Cruceta abajo |
 | Cámara, mirar atrás | C, B | Y, LB |
 | Reiniciar vuelta, o volver a pista en carrera (5 s) | R | X |
@@ -40,6 +40,8 @@ Con Node 22: `npm ci` y `npm run dev`. Para producción, `npm run build` y `npx 
 | `src/debris.js` | Alerones, ruedas y esquirlas que se desprenden y siguen su propia física |
 | `src/calendar.js` | Trazado, ancho, muros, escapes y desnivel de cada circuito |
 | `src/pit.js`, `src/pitstop.js` | Calle de boxes de cada circuito y detención: límite, puesto por equipo, cambio, alerón, penalización y salida segura |
+| `src/gfx/guide.js` | Trazada en pista: verde, amarillo y rojo según tu velocidad; azul hacia tu box cuando lo pedís |
+| `src/teams.js`, `src/bodies.js`, `src/livery.js` | Escuderías, carrocerías y pintura de cada una |
 | `src/rules.js` | Comisarios: banderas, auto de seguridad real y virtual, límites de pista, penalizaciones y compuestos obligatorios |
 | `src/weather.js` | Clima por circuito: nubes, lluvia, agua en pista, huella seca y pronóstico |
 | `src/season.js` | Clasificación Q1, Q2 y Q3, puntos y tablas del campeonato |

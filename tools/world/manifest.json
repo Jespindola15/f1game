@@ -2033,5 +2033,134 @@
   "url": "https://sketchfab.com/3d-models/0dbc0ad6c0e5447cb817711f2167f76f",
   "src": "new/chapel.glb",
   "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-023/0dbc0ad6c0e5447cb817711f2167f76f.glb"
+ },
+ {
+  "name": "car_vista",
+  "uid": "bdd6eb82428741c78117c606d3c4322b",
+  "dim": "n0",
+  "tris": 78000,
+  "cat": "vehicle",
+  "title": "Formula1",
+  "author": "Vistra-",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/bdd6eb82428741c78117c606d3c4322b",
+  "src": "new/prep_vista.glb",
+  "prep": "cars.mjs",
+  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-133/bdd6eb82428741c78117c606d3c4322b.glb",
+  "pivot": [
+   0,
+   0,
+   0
+  ],
+  "steps": [
+   1,
+   0.3,
+   0.085
+  ],
+  "atlas": 2048,
+  "err": 0.01
+ },
+ {
+  "name": "car_base",
+  "uid": "c2a67fc6bd414ae4888e06d229e5a8f6",
+  "dim": "n0",
+  "tris": 64000,
+  "cat": "vehicle",
+  "title": "Formula Car",
+  "author": "carvalhoyan",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/c2a67fc6bd414ae4888e06d229e5a8f6",
+  "src": "new/prep_base.glb",
+  "prep": "cars.mjs",
+  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-038/c2a67fc6bd414ae4888e06d229e5a8f6.glb",
+  "pivot": [
+   0,
+   0,
+   0
+  ],
+  "steps": [
+   1,
+   0.3,
+   0.1
+  ],
+  "atlas": 2048,
+  "err": 0.01
+ },
+ {
+  "name": "telehandler",
+  "uid": "94144b0a51fd409380ecc20503e02973",
+  "dim": "h2.5",
+  "yaw": 180,
+  "box": [
+   -9,
+   -1.14,
+   -9,
+   9,
+   9,
+   9
+  ],
+  "tris": 16000,
+  "cat": "vehicle",
+  "title": "Day 151: JCB Telehandler",
+  "author": "uttamg911",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/94144b0a51fd409380ecc20503e02973",
+  "src": "new/n_tele.glb",
+  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-025/94144b0a51fd409380ecc20503e02973.glb"
+ },
+ {
+  "name": "vespa",
+  "uid": "91b031e0cc1b438b8c94bcb6e87aa381",
+  "dim": "l1.75",
+  "yaw": 180,
+  "tris": 18000,
+  "cat": "vehicle",
+  "title": "SM Vintage Scooter 01 A",
+  "author": "sanchibbo",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/91b031e0cc1b438b8c94bcb6e87aa381",
+  "src": "new/n_vespa.glb",
+  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-109/91b031e0cc1b438b8c94bcb6e87aa381.glb",
+  "err": 0.004
+ },
+ {
+  "name": "road_bike",
+  "uid": "43860f8a9f174cb9b9cc15a3f6786fbf",
+  "dim": "l1.7",
+  "tris": 26000,
+  "cat": "vehicle",
+  "title": "3D road bike",
+  "author": "jamielynne69",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/43860f8a9f174cb9b9cc15a3f6786fbf",
+  "src": "new/n_bike.glb",
+  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-068/43860f8a9f174cb9b9cc15a3f6786fbf.glb",
+  "err": 0.002
+ },
+ {
+  "name": "oil_drum",
+  "uid": "61b602b7e959408f9c6c5bf6392bc4b7",
+  "dim": "h0.88",
+  "tris": 1600,
+  "cat": "prop",
+  "title": "Oil Drum",
+  "author": "kubassa",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/61b602b7e959408f9c6c5bf6392bc4b7",
+  "src": "new/n_drum.glb",
+  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-069/61b602b7e959408f9c6c5bf6392bc4b7.glb"
+ },
+ {
+  "name": "classic_truck",
+  "uid": "1986239266ee44c788fd6effe4055704",
+  "dim": "l5.4",
+  "tris": 16000,
+  "cat": "vehicle",
+  "title": "1938 Vairogs V8 flatbed truck (Ford based)",
+  "author": "robinmikart",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/1986239266ee44c788fd6effe4055704",
+  "src": "new/n_flatbed.glb",
+  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-157/1986239266ee44c788fd6effe4055704.glb"
  }
 ]

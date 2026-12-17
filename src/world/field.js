@@ -1,13 +1,15 @@
 import * as T from 'three'
 import catalog from './catalog.json'
+import {laneMap} from './lane.js'
 import {FIELD,AUX,SHADE} from '../gfx/layers.js'
 const TREES=catalog.trees
 // Campo de instancias. Guarda todas las ubicaciones y cada pocos metros reparte las
 // visibles entre LOD0, LOD1 e impostor. Los tipos lejanos ni siquiera se descargan.
-export function createField(scene,assets,quality,treeSheet,dye=null,far=1){
- const types=new Map(),o=new T.Object3D(),reach=[.62,1,1.3][quality]*[.75,1,1.35][far]
+export function createField(scene,assets,quality,treeSheet,dye=null,far=1,road=null){
+ const types=new Map(),blocked=road?.pit?laneMap(road):null,o=new T.Object3D(),reach=[.62,1,1.3][quality]*[.75,1,1.35][far]
  const stats={instances:0,visible:0,models:0}
  function add(name,x,y,z,yaw=0,scale=1,color=null,pitch=0){
+  if(TREES[name]&&blocked?.(x,z,7))return
   const info=catalog.models[name];if(!info)throw Error('Sin catálogo: '+name)
   let t=types.get(name)
   if(!t){
