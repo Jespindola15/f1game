@@ -24,6 +24,7 @@ import { audio } from './audio.js'
 import { vec } from './art.js'
 import { $, fmt, createMenu, createHud, showResults, showQuali, seasonView, lobbyView } from './ui.js'
 import { loadDetails } from './gfx/ground.js'
+import { createArms } from './driver.js'
 import { createGuide } from './gfx/guide.js'
 import { createClimate } from './gfx/climate.js'
 import { MOVER } from './gfx/layers.js'
@@ -43,7 +44,7 @@ let climate, season = loadSeason(), event_ = null, pole = null, scored = false, 
 let raced = 0, rescale = false, playing = false, acc = 0, prev = 0, stats = false, camIndex = 0, crowd = 0, ready = false, shown = false
 const keys = new Set(), pads = [], input = {}, visual = {}, offset = vec(), target = vec()
 const views = [
-  ['T-CAM', 0, 1.245, 0.032, 70, 0.258], ['COCKPIT', 0, 0.854, -0.31, 78, 0.124], ['HALO', 0, 1.1, -0.54, 79, 0.119],
+  ['T-CAM', 0, 1.245, 0.032, 70, 0.258], ['COCKPIT', 0, 0.822, -0.29, 68, 0.075], ['HALO', 0, 1.1, -0.54, 79, 0.119],
   ['CHASE', 0, 2.28, 5.75, 60, 0.191], ['EXTERIOR', 0.89, 0.68, 4.23, 74, 0.074],
 ]
 const isReady = () => ready && $('loading').hidden
@@ -272,7 +273,7 @@ function controls() {
 // El auto toma la carrocería y los colores de la escudería elegida.
 let shelf = null
 const repaint = () => car && shelf && car.dress(room && S ? S.player.team : menu?.num('team') || 0, menu?.value('body'), shelf)
-let dx = 0, dy = 0, shake = 0, orbit = 0
+let dx = 0, dy = 0, shake = 0, orbit = 0, gaze = 0
 const spots = { garage: [2.5, 0.75, -3.1, 0.75, 0.35, -1.7, 32], null: [4.3, 1.35, -6.4, 0.2, 0.42, 0.2, 35] }
 const focus = { p: vec(4.3, 1.35, -6.4), t: vec(0.2, 0.42, 0.2), f: 35 }
 function place(alpha, elapsed, now) {
@@ -281,6 +282,7 @@ function place(alpha, elapsed, now) {
   visual.wheels = c.wheels.map((w, i) => { const q = o.wheels[i], m = (k) => q[k] + (w[k] - q[k]) * alpha; return { ...w, spin: m('spin'), angle: m('angle'), travel: m('travel') } })
   const p = road.sample(visual.s, visual.d), root = car.root
   root.position.set(p.x, p.y + 0.009 + (c.jack || 0) * 0.1, p.z); root.rotation.set(Math.atan(p.grade), -p.h - visual.e, Math.atan(p.bank), 'YXZ')
+  $('hud').classList.toggle('cabina', camIndex === 1)
   if (worn !== c.compound) { worn = c.compound; car.setCompound(worn) }
   car.view(playing && camIndex > 0 && camIndex < 3 && !input.back); car.animate(visual); crowd = scenery.tick(root.position, now, visual.s)
   const seen = !playing && waiting && S.player.retired && follow()
@@ -306,6 +308,9 @@ function place(alpha, elapsed, now) {
     const jolt = c.impact * motion
     offset.set(x - dx * 0.0018 * motion + jolt * 0.03 * Math.sin(now * 0.11), y + motion * (shake + c.impact * 0.02 * Math.sin(now * 0.077)), (input.back ? -z * 0.6 - 1 : z) + dy * 0.0035 * motion)
     cam.position.copy(root.localToWorld(offset)); cam.quaternion.copy(root.quaternion)
+    // En cabina la cabeza busca la curva que viene, como hace un piloto.
+    const turn = road.sample(visual.s + 10 + Math.max(0, c.u) * 0.55).k, seek = camIndex === 1 && !input.back ? clamp(Math.atan(turn * 13), -0.24, 0.24) * motion : 0
+    gaze += (seek - gaze) * (1 - Math.exp(-3.2 * elapsed)); cam.rotateY(-gaze)
     if (input.back) cam.rotateY(Math.PI)
     cam.rotateY(-c.r * 0.083 * motion); cam.rotateX(-pitch + dy * 0.0017 * motion); cam.rotateZ(dx * 0.0011 * motion + jolt * 0.02 * Math.sin(now * 0.09))
     cam.fov = fov + Math.min(7, Math.abs(c.u) * 0.074) * motion
@@ -452,7 +457,7 @@ async function init() {
   climate = createClimate({ scene, dome: scenery.dome, sunlight: scenery.sunlight, kind: sky, quality, env: scenery.env2, hemi: scenery.hemi })
   report(72, 'Armando el paddock y las tribunas'); await frame()
   const assets = createAssets(renderer)
-  shelf = assets; repaint(); await fine
+  shelf = assets; repaint(); await fine; await car.crew(createArms).catch((e) => console.warn('Piloto no disponible:', e.message))
   ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, distance: gfx.values.distance, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality, gfx.values.materials), createGhost(scene, assets)])
   menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, gfx, onGraphics: (values) => { scale = 1; pipe.apply(values); resize() }, onPanel: (p) => { if (p === 'identity') repaint(); if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
   wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)

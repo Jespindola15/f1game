@@ -191,3 +191,6 @@ h1 { font: 700 clamp(48px, 6.2vw, 104px)/.86 var(--num); color: #fff; text-shado
 @media (max-width: 760px) { #results.aside { place-items: end center; padding: 0 } #results.aside .sheet { max-height: 56vh } }
 @media (max-width: 1100px) { #timing { width: 210px } #box, #dash { width: 236px } #speed { font-size: 50px } #tower { width: 206px } }
 @media (max-width: 760px) { #tower, #tyres, #control { display: none } #flagbar { min-width: 0 } }
+
+/* En cabina los paneles de abajo se achican para dejar ver las manos y el volante. */
+@media (min-width: 761px) { #hud.cabina #left { transform: scale(.84); transform-origin: 0 100% } #hud.cabina #right { transform: scale(.84); transform-origin: 100% 100% } }
