@@ -9,7 +9,9 @@ const corners = [
   [body.rear, body.half],
 ]
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x))
-export const freshDamage = () => ({ front: 0, rear: 0, left: 0, right: 0, engine: 0, steer: 0 })
+export const freshDamage = () => ({ front: 0, rear: 0, left: 0, right: 0, engine: 0, steer: 0, wl: 0, wr: 0, w0: 0, w1: 0, w2: 0, w3: 0 })
+// wl y wr: mitades del alerón delantero. w0 a w3: suspensión de cada rueda. Una pieza se suelta al llegar a LOOSE.
+export const LOOSE = { wing: 0.6, rear: 0.62, wheel: 1 }
 
 // z adelante, x derecha, dv cambio de velocidad del centro de masa en m/s.
 export function hurt(c, z, x, dv) {
@@ -19,7 +21,13 @@ export function hurt(c, z, x, dv) {
   if (!k || c.noDamage) return
   const d = c.damage
   const add = (key, f) => (d[key] = clamp(d[key] + k * f, 0, 1))
-  if (z > 1.2) add('front', 0.085)
+  if (z > 1.2) {
+    // El golpe frontal rompe las dos mitades; el de costado, sobre todo la de ese lado.
+    const wide = Math.min(1, Math.abs(x) / 0.9)
+    add('wl', 0.1 * (x < 0 ? 1 : 1 - 0.75 * wide)); add('wr', 0.1 * (x > 0 ? 1 : 1 - 0.75 * wide))
+    d.front = (d.wl + d.wr) / 2
+  }
+  if (k > 3 && Math.abs(x) > 0.5) add('w' + ((z > 0 ? 0 : 2) + (x > 0 ? 1 : 0)), 0.095 * (k / (k + 3)))
   if (z < -1.2) add('rear', 0.06)
   if (z < -1.8 && Math.abs(x) < 0.8) add('engine', 0.03)
   add(x < 0 ? 'left' : 'right', 0.05)

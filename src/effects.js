@@ -5,7 +5,7 @@ export function createEffects(scene,quality){
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage));g.setAttribute('data',new T.BufferAttribute(data,4).setUsage(T.DynamicDrawUsage))
  const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{px:{value:700}},
   vertexShader:'attribute vec4 data; varying vec4 v; uniform float px; void main(){v=data;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(220.,data.x*px/max(.3,-p.z));}',
-  fragmentShader:'varying vec4 v; void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;vec3 c=v.z<.5?mix(vec3(1.,.35,.05),vec3(1.,.93,.6),v.y):v.z<1.5?vec3(.86):v.z<2.5?vec3(.55,.46,.33):vec3(.07);float a=v.z<.5?1.-r*r:(1.-r)*v.w*v.y;gl_FragColor=vec4(c,a);}'})
+  fragmentShader:'varying vec4 v; void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;vec3 c=v.z<.5?mix(vec3(1.,.35,.05),vec3(1.,.93,.6),v.y):v.z<1.5?vec3(.86):v.z<2.5?vec3(.55,.46,.33):v.z<3.5?vec3(.07):v.z<4.5?vec3(.1,.1,.11):mix(vec3(1.,.2,.02),vec3(1.,.8,.3),v.y);float a=v.z<.5?1.-r*r:(1.-r)*v.w*v.y;gl_FragColor=vec4(c,a);}'})
  const points=new T.Points(g,m);points.frustumCulled=false;points.renderOrder=5;scene.add(points)
  let next=0
  function emit(k,x,y,z,vx,vy,vz,t){const i=next++%N;pos.set([x,y,z],i*3);vel.set([vx,vy,vz],i*3);life[i]=max[i]=t;kind[i]=k}
@@ -15,6 +15,7 @@ export function createEffects(scene,quality){
  const marks=new T.Mesh(sg,sm);marks.frustumCulled=false;scene.add(marks)
  let mark=0;const trail=Array.from({length:4},()=>null),a=new T.Vector3(),r=new T.Vector3()
  return {
+  emit,
   hit(root,c,strength){
    const n=Math.min(44,Math.floor(strength*4)),front=c.damage.front>=c.damage.rear
    for(let i=0;i<n;i++){a.set((Math.random()-.5)*1.9,.12+Math.random()*.45,front?-2.5:2.3);root.localToWorld(a);const f=r.set((Math.random()-.5)*9,1+Math.random()*5,-c.u*.55+(Math.random()-.5)*8).applyQuaternion(root.quaternion);emit(i%6?0:3,a.x,a.y,a.z,f.x,f.y,f.z,.35+Math.random()*.7)}
@@ -32,7 +33,6 @@ export function createEffects(scene,quality){
      else if(!old)trail[i]={p:now,s}
     }else trail[i]=null
    })
-   if(c.damage.engine>.35&&Math.random()<c.damage.engine*.5){a.set(0,.6,2.2);root.localToWorld(a);emit(1,a.x,a.y,a.z,0,1.4,0,1.2)}
   },
   update(dt,height){
    m.uniforms.px.value=height
@@ -41,7 +41,7 @@ export function createEffects(scene,quality){
     life[i]-=dt;const j=i*3,k=kind[i],f=Math.max(0,life[i]/max[i])
     if(k===0||k===3)vel[j+1]-=9.8*dt;else{vel[j]*=1-1.5*dt;vel[j+2]*=1-1.5*dt}
     pos[j]+=vel[j]*dt;pos[j+1]+=vel[j+1]*dt;pos[j+2]+=vel[j+2]*dt
-    data.set(k===0?[.028,f,0,1]:k===3?[.07,f,3,1]:[k===1?.35+(1-f)*1.5:.2+(1-f)*.9,f,k,k===1?.3:.5],i*4)
+    data.set(k===4?[.5+(1-f)*2.4,f,4,.75]:k===5?[.35+.3*f,f,5,1]:k===0?[.028,f,0,1]:k===3?[.07,f,3,1]:[k===1?.35+(1-f)*1.5:.2+(1-f)*.9,f,k,k===1?.3:.5],i*4)
     if(life[i]<=0)pos[j+1]=-1e4
    }
    g.attributes.position.needsUpdate=g.attributes.data.needsUpdate=true

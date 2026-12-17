@@ -14,7 +14,7 @@ export function remoteCar(car, raw) {
       const f = span ? Math.max(0, (t - A.t) / span) : 0, g = Math.min(f, 1), late = Math.min(0.25, Math.max(0, t - B.t) / 1000)
       const mix = (i) => A.a[i] + (B.a[i] - A.a[i]) * g, u = mix(3)
       car.s = mix(0) + u * late; car.d = mix(1); car.e = mix(2); car.u = u; car.v = mix(4); car.r = mix(5); car.steer = mix(6)
-      car.gear = B.a[7]; car.rpm = mix(8); car.drs = !!B.a[9]; car.damage.front = B.a[10]; car.damage.rear = B.a[11]
+      car.gear = B.a[7]; car.rpm = mix(8); car.drs = !!B.a[9]; const q = car.damage; q.wl = B.a[10]; q.wr = B.a[11]; q.front = (q.wl + q.wr) / 2; q.rear = B.a[12]; q.left = q.right = B.a[14]; car.out = !!(B.a[13] & 16); for (let i = 0; i < 4; i++) q['w' + i] = B.a[13] & (1 << i) ? 1 : 0
       car.wheels.forEach((w, i) => { w.angle = i < 2 ? car.steer : 0; w.omega = Math.max(0, u) / 0.355; w.spin += w.omega * dt; w.load = 4500; w.travel = 0.01 })
     },
   }

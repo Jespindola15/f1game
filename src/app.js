@@ -7,6 +7,7 @@ import { world } from './world.js'
 import { createCar } from './car.js'
 import { createRivals, createGhost } from './rivals.js'
 import { createEffects } from './effects.js'
+import { createDebris, createWreckage } from './debris.js'
 import { createAssets } from './world/assets.js'
 import { dressWorld } from './world/dress.js'
 import { createSession, teams } from './session.js'
@@ -15,7 +16,8 @@ import { createRoom, browseRooms } from './net/room.js'
 import { linkRace } from './net/sync.js'
 import { audio } from './audio.js'
 import { vec } from './art.js'
-import { $, fmt, createMenu, createHud, showResults, lobbyView, outlinePath } from './ui.js'
+import { $, fmt, createMenu, createHud, showResults, lobbyView } from './ui.js'
+import outlines from './outlines.json'
 
 const query = new URLSearchParams(location.search), venue = venues.find((v) => v.id === query.get('track')) || venues[0]
 const record = 'apex2.' + (venue.file ? venue.id : '2001'), names = Object.fromEntries(venues.map((v) => [v.id, v.name]))
@@ -23,7 +25,7 @@ const frame = () => new Promise((r) => requestAnimationFrame(r)), quality = ['Re
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 document.title = 'APEX: ' + venue.name
 
-let road, scene, renderer, cam, car, scenery, dressing, rivals, ghost, effects, sound, menu, hud, S, lap = null
+let road, scene, renderer, cam, car, scenery, dressing, rivals, ghost, effects, wreckage, sound, menu, hud, S, lap = null
 let playing = false, acc = 0, prev = 0, stats = false, camIndex = 0, crowd = 0, ready = false, shown = false
 const keys = new Set(), pads = [], input = {}, visual = {}, offset = vec(), target = vec()
 const views = [
@@ -81,7 +83,7 @@ function setSession(options) {
   const k = S.player.clock
   k.best = Number(localStorage.getItem(record + '.best')) || 0; k.bestSplits = read(record + '.splits') || []
   car.setCompound(S.player.car.compound); lap = []; shown = false; acc = 0; link?.stop(); link = null
-  $('results').hidden = true; ghost?.hide(); hud.lights(0, S.mode === 'race')
+  $('results').hidden = true; ghost?.hide(); wreckage?.reset(); if (car.shed) car.shed.length = 0; hud.lights(0, S.mode === 'race')
 }
 const trial = () => setSession({ mode: 'trial', compound: menu.compound, damage: menu.value('damage') })
 function race() {
@@ -103,7 +105,7 @@ function finishRace() { playing = false; sound?.stop(); $('hud').hidden = true; 
 function restart() { menu.paused(false); if (room) return drive(); if (S.mode === 'race') return race(); S.reset(); lap = []; drive(); hud.note('Vuelta reiniciada') }
 function again() { if (room) { if (room.isHost()) room.lobby(); else { finishRace(); openLobby() } } else race() }
 function quit() { if (room) leave(); finishRace() }
-function recover() { if (S.mode === 'race') { S.recover(); hud.note('De vuelta en pista: 5 s de penalización') } else { S.reset(); lap = []; hud.note('Vuelta reiniciada') } }
+function recover() { if (car.shed) car.shed.length = 0; if (S.mode === 'race') { S.recover(); hud.note('De vuelta en pista: 5 s de penalización') } else { S.reset(); lap = []; hud.note('Vuelta reiniciada') } }
 
 // ---------- Entrada ----------
 const typing = (e) => /INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)
@@ -175,6 +177,7 @@ function events() {
     if (e.type === 'light') hud.lights(e.n, true)
     if (e.type === 'go') { hud.lights(0, false); hud.note('¡Largada!', 1500, true) }
     if (e.type === 'contact') hud.note('Contacto con ' + e.with)
+    if (e.type === 'retire') hud.note(e.name + ' abandonó', 2500)
     if (e.type === 'flag') hud.note('Bandera a cuadros para ' + e.name, 3000, true)
     if (e.type === 'finish') { if (room) room.finish({ time: S.player.finish }); hud.note('Terminaste ' + S.player.pos + '.º', 4000, true); setTimeout(() => { if (S.player.finish) { showResults(S, room); shown = true } }, 2600) }
     if (e.type === 'lap' && e.entry.player) {
@@ -210,7 +213,7 @@ function animate(now) {
     link?.update(); events(); telemetry(); sound.update(S.player.car, input.gas, menu.num('volume') / 100, crowd)
   }
   place(playing ? acc / dt : 1, elapsed, now)
-  if (playing) effects.wheels(car.root, S.player.car, car.axle)
+  if (playing) { effects.wheels(car.root, S.player.car, car.axle); wreckage.update(S.entries, road, car, elapsed) }
   effects.update(elapsed, renderer.domElement.height); rivals?.update(S.entries, road, cam, playing ? acc / dt : 1)
   dressing.update(cam, now, elapsed, crowd, S.player.car)
   if (playing && now - ui > 33) { hud.update(S, input, now, road); ui = now }
@@ -228,12 +231,11 @@ function resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionM
 
 async function init() {
   const get = async (v) => { const r = await fetch(v.file ? '/layouts/' + v.file + '.geojson' : '/contact.json'); if (!r.ok) throw Error('No se pudo leer el trazado de ' + v.name); const data = await r.json(); return track(v.file ? layout(v, data) : data) }
-  const roads = await Promise.all(venues.map(get)), outlines = Object.fromEntries(venues.map((v, i) => [v.id, outlinePath(roads[i].pts).d]))
-  road = roads[venues.indexOf(venue)]
+  const pending = get(venue)
   const paths = $('loadmap').querySelectorAll('path'); paths.forEach((p) => p.setAttribute('d', outlines[venue.id]))
   const length = paths[1].getTotalLength(); paths[1].style.strokeDasharray = length
   const report = (n, s) => { document.querySelector('progress').value = n; paths[1].style.strokeDashoffset = length * (1 - n / 100); if (s) $('stage').textContent = s }
-  report(2, 'Cargando ' + venue.name)
+  report(2, 'Cargando ' + venue.name); road = await pending
   scene = new T.Scene(); cam = new T.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 4800)
   const surface = document.createElement('canvas'), context = surface.getContext('webgl2', { antialias: quality > 0, powerPreference: 'high-performance', alpha: true })
   if (!context) throw Error('WebGL 2 no está disponible. Activá la aceleración gráfica de Chrome y reiniciá el navegador.')
@@ -246,6 +248,7 @@ async function init() {
   const assets = createAssets(renderer)
   ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality), createGhost(scene, assets)])
   menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, onQuality: () => location.reload(), onPanel: (p) => { if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
+  wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)
   hud = createHud(road); lobby = lobbyView(lobbyActions); trial()
   place(1, 0, 0)
   // Primer sector: se esperan los modelos visibles; el resto llega mientras se maneja.
@@ -258,7 +261,7 @@ async function init() {
   // Vuelve a la sala si el cambio de circuito recargó la página.
   if (saved?.players?.some((p) => p.id === transport.id)) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
   // Acceso de prueba para las capturas automáticas.
-  if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, road, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); effects.update(0.016, renderer.domElement.height); renderer.render(scene, cam) } }
+  if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, road, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); renderer.render(scene, cam) } }
   if (!query.has('still')) requestAnimationFrame(animate)
 }
 init().catch((e) => { $('stage').textContent = 'No se pudo iniciar. ' + e.message; console.error(e) })

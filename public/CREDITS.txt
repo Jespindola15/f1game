@@ -160,6 +160,29 @@ Licencias: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC0 1.0](
 | stone | [Stone 01](https://polyhaven.com/a/stone_01) | Dario Barresi, Rico Cilliers | CC0 1.0 | 53520 → 1500 |
 | stump | [Tree Stump 01](https://polyhaven.com/a/tree_stump_01) | Rob Tuytel | CC0 1.0 | 41046 → 2497 |
 
+## Circuitos del calendario: ciudades, costas y palmeras
+
+| Archivo | Obra | Autor | Licencia | Triángulos |
+|---|---|---|---|---|
+| palm_tall | [Palm Tree tall](https://sketchfab.com/3d-models/557ea8d4527f47e8bbc657e2764b7cab) | pizzaguyty | CC BY 4.0 | 1964 → 1900 |
+| date_palm | [Date Palm](https://sketchfab.com/3d-models/11acf710e6c149daa8d6fb8cdc5d087f) | evolveduk | CC BY 4.0 | 9905 → 5999 |
+| coconut_palm | [Coconut Palm](https://sketchfab.com/3d-models/26e787f2ff2e4c0fb004c3b0210805a3) | evolveduk | CC BY 4.0 | 11997 → 5999 |
+| yacht | [Yacht RMX](https://sketchfab.com/3d-models/1d84df1e2e3e4698b793156542bba8a1) | enealefons | CC BY 4.0 | 8534 → 8000 |
+| sailboat | [Sailboat 1](https://sketchfab.com/3d-models/048ca9ab42b0453ab344a0691fbd5058) | masterjack20 | CC BY 4.0 | 36484 → 4999 |
+| speedboat | [My Speed Boat...](https://sketchfab.com/3d-models/d10195be58b74ba98a047a97c31c446e) | MeRockNRollin | CC BY 4.0 | 64183 → 4445 |
+| office_d | [Low rise wall to wall office building](https://sketchfab.com/3d-models/1f341f8261af4fb6a0dc910c2aae37a6) | aitortilla01 | CC BY 4.0 | 1423 → 1423 |
+| office_e | [Low rise wall to wall office building](https://sketchfab.com/3d-models/dcf171dca9174000a0fa8d44660253d0) | aitortilla01 | CC BY 4.0 | 2705 → 2600 |
+| tower_mid | [Mid rise wall to wall office building](https://sketchfab.com/3d-models/4d2c3f3450ef4e849056b88b49873ce2) | aitortilla01 | CC BY 4.0 | 1893 → 1893 |
+| tower_flats | [Hi rise apartment building](https://sketchfab.com/3d-models/f8c0a550cd1e441f85b46caeba6632f3) | aitortilla01 | CC BY 4.0 | 3627 → 2915 |
+| tower_ny | [New York styled hi rise apartment building](https://sketchfab.com/3d-models/14e3d5743f7546d5bb7f3befc72c9057) | aitortilla01 | CC BY 4.0 | 5556 → 5000 |
+| windmill | [Windmill01](https://sketchfab.com/3d-models/b6608e5aa5f741db8bae554d4827f65c) | pigfinite | CC BY 4.0 | 5525 → 3516 |
+| arab_city | [Arabic+city](https://sketchfab.com/3d-models/d0a2441fb98f4ed68f7a9f49492815e7) | 3laa.alrfooh | CC BY 4.0 | 171671 → 8559 |
+| ferris_wheel | [Ferris Wheel](https://sketchfab.com/3d-models/217ecd30faa54f20b03d8f0ad9ece9ee) | KaitlynAndrus | CC BY 4.0 | 50912 → 11784 |
+
+## Banderas
+
+SVG de [flag-icons](https://github.com/lipis/flag-icons), de Panayiotis Lipiridis, licencia MIT (`public/LICENSE-flags.txt`).
+
 ## Personas
 
 Los 21 avatares y las 12 animaciones (aplaudir, festejar, saludar, conversar, trabajar, agacharse, anotar, hablar por teléfono, mirar, esperar y caminar) son de [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), licencia MIT: female_adult_01, male_adult_01, male_adult_02, female_adult_05, male_adult_06, female_adult_08, male_adult_09, female_adult_12, male_adult_10, male_adult_12, business_female_01, construction_female_01, construction_male_07, construction_male_05, construction_male_03, fire_male_01, fire_male_04, medical_male_01, medical_female_01, security_male_01, security_female_01.
@@ -174,4 +197,4 @@ Barlow y Barlow Condensed, de Jeremy Tribby, SIL Open Font License 1.1.
 
 ## Estructuras propias
 
-Boxes de Monza y Red Bull Ring, Silverstone Wing, peralte de Monza, arco del toro, tribunas y barreras TecPro se modelaron para APEX en `src/world/icons.js`.
+Boxes de Monza y Red Bull Ring, Silverstone Wing, peralte de Monza, arco del toro, tribunas y barreras TecPro se modelaron para APEX en `src/world/icons.js`. Las estructuras de los circuitos nuevos (torre de Sakhir, alas de Shanghái, cúpula de Montreal, estadio de Miami, torres de Bakú, Singapur y Lusail, mirador de Austin, esfera de Las Vegas, hotel de Yas Marina, túnel de Mónaco, muralla y edificios lejanos) son interpretaciones propias y simplificadas, hechas en `src/world/city.js`.

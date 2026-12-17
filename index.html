@@ -22,6 +22,7 @@
         <strong class="logo">APEX</strong>
         <div id="home">
           <button id="play" class="go">Salir a pista</button>
+          <button data-panel="tracks">Circuito</button>
           <button data-panel="race">Carrera</button>
           <button data-panel="rooms">Salas</button>
           <button data-panel="garage">Garaje</button>
@@ -38,12 +39,17 @@
         <p id="pilot"></p>
       </nav>
 
+      <section id="tracks" class="sheet" hidden>
+        <h2>Circuito</h2>
+        <div id="venues" role="group" aria-label="Circuito"></div>
+      </section>
+
       <section id="race" class="sheet" hidden>
         <h2>Carrera</h2>
         <p>Largada con semáforo, rivales con inteligencia artificial y choques reales.</p>
         <label>Vueltas<input id="laps" type="number" min="1" max="20" value="3" /></label>
         <label>Rivales<input id="rivals" type="number" min="1" max="15" value="9" /></label>
-        <label>Nivel<select id="level"><option>Amateur</option><option selected>Profesional</option><option>Élite</option></select></label>
+        <label>Nivel<select id="level"><option>Amateur</option><option selected>Profesional</option><option>Élite</option><option value="Adaptable">Se adapta a vos</option></select></label>
         <label>Posición de salida<select id="gridpos"><option value="0">Primero</option><option value="mid" selected>Mitad de parrilla</option><option value="last">Último</option></select></label>
         <label>Daños en el auto<input id="damage" type="checkbox" checked /></label>
         <button id="startrace" class="go">Ir a la parrilla</button>
@@ -68,7 +74,7 @@
             <label>Circuito<select data-cfg="track" id="roomtrack"></select></label>
             <label>Vueltas<input data-cfg="laps" type="number" min="1" max="20" /></label>
             <label>Rivales IA<input data-cfg="rivals" type="number" min="0" max="11" /></label>
-            <label>Nivel<select data-cfg="level"><option>Amateur</option><option>Profesional</option><option>Élite</option></select></label>
+            <label>Nivel<select data-cfg="level"><option>Amateur</option><option>Profesional</option><option>Élite</option><option value="Adaptable">Se adapta a vos</option></select></label>
             <label>Daños<input data-cfg="damage" type="checkbox" /></label>
           </div>
           <div id="chat"><ol></ol><form><input maxlength="120" placeholder="Mensaje" aria-label="Mensaje" /><button>Enviar</button></form></div>
@@ -118,7 +124,7 @@
 
       <div id="where">
         <div><h1 id="trackname"></h1><p id="trackinfo"></p></div>
-        <div id="venues" role="group" aria-label="Circuito"></div>
+        <button data-panel="tracks" id="switch">Cambiar circuito</button>
       </div>
     </main>
 
@@ -137,7 +143,7 @@
       <div id="sideL" class="side"></div>
       <div id="sideR" class="side"></div>
       <div id="tyres">
-        <svg viewBox="0 0 60 104" aria-hidden="true"><path id="dnose" d="M14 4h32l3 7H11z" /><path id="dleft" d="M27 14 22 48l-6 10v22l10 6V14z" /><path id="dright" d="M33 14l5 34 6 10v22l-10 6V14z" /><path id="dtail" d="M14 92h32v8H14z" /></svg>
+        <svg viewBox="0 0 60 104" aria-hidden="true"><path id="dwl" d="M14 4h15v7H11z" /><path id="dwr" d="M31 4h15l3 7H31z" /><path id="dw0" d="M3 16h8v16H3z" /><path id="dw1" d="M49 16h8v16h-8z" /><path id="dw2" d="M3 74h8v18H3z" /><path id="dw3" d="M49 74h8v18h-8z" /><path id="dleft" d="M27 14 22 48l-6 10v22l10 6V14z" /><path id="dright" d="M33 14l5 34 6 10v22l-10 6V14z" /><path id="dtail" d="M14 92h32v8H14z" /></svg>
         <span></span><span></span><span></span><span></span>
       </div>
       <div id="dash">

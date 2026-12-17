@@ -29,8 +29,7 @@
    ]
   },
   "yaw": 90,
-  "matte": 1,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-136/661dcab94455463784651a3ebc63cfb9.glb"
+  "matte": 1
  },
  {
   "name": "medical_car",
@@ -42,8 +41,7 @@
   "author": "minghau",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/e0bb09118ab84fe0a0530bd0df2fd74a",
-  "src": "src/ob/medical_car.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-080/e0bb09118ab84fe0a0530bd0df2fd74a.glb"
+  "src": "src/ob/medical_car.glb"
  },
  {
   "name": "ambulance",
@@ -57,8 +55,7 @@
   "url": "https://sketchfab.com/3d-models/41574a23a9ae4c9d990ffe672af6281e",
   "src": "src/ob/ambulance.glb",
   "rx": 90,
-  "yaw": 180,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-113/41574a23a9ae4c9d990ffe672af6281e.glb"
+  "yaw": 180
  },
  {
   "name": "ambulance_eu",
@@ -72,8 +69,7 @@
   "url": "https://sketchfab.com/3d-models/1061168f9ec345db81cffb81c17f3649",
   "src": "src/ob/ambulance_eu.glb",
   "ground": 1,
-  "yaw": -90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-122/1061168f9ec345db81cffb81c17f3649.glb"
+  "yaw": -90
  },
  {
   "name": "helicopter_tv",
@@ -86,8 +82,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/5052016c9a3b4f3c82c206974aba3fbf",
   "src": "src/ob/helicopter_tv.glb",
-  "yaw": -90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-089/5052016c9a3b4f3c82c206974aba3fbf.glb"
+  "yaw": -90
  },
  {
   "name": "helicopter_med",
@@ -99,8 +94,7 @@
   "author": "irs1182",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/91366449ce6842f784748a914e29d641",
-  "src": "src/ob/helicopter_med.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-152/91366449ce6842f784748a914e29d641.glb"
+  "src": "src/ob/helicopter_med.glb"
  },
  {
   "name": "crane",
@@ -113,8 +107,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/08b8b4f1bb7a46e9892e08bd9517f992",
   "src": "src/ob/crane.glb",
-  "yaw": 90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-016/08b8b4f1bb7a46e9892e08bd9517f992.glb"
+  "yaw": 90
  },
  {
   "name": "forklift",
@@ -127,8 +120,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/060f3f8bc7de4e6ca2f348d414702e9d",
   "src": "src/ob/forklift.glb",
-  "yaw": 180,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-135/060f3f8bc7de4e6ca2f348d414702e9d.glb"
+  "yaw": 180
  },
  {
   "name": "van",
@@ -140,8 +132,7 @@
   "author": "Max-5532",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/f69de1315bb049c8946d57f6006acd73",
-  "src": "src/ob/van.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-001/f69de1315bb049c8946d57f6006acd73.glb"
+  "src": "src/ob/van.glb"
  },
  {
   "name": "scania",
@@ -154,8 +145,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/59889032d0ad457c81d7e058c79eedf8",
   "src": "src/ob/scania.glb",
-  "yaw": 90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-011/59889032d0ad457c81d7e058c79eedf8.glb"
+  "yaw": 90
  },
  {
   "name": "box_truck",
@@ -168,8 +158,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/33e925207e134652bd8c2465e5c16957",
   "src": "src/ob/box_truck.glb",
-  "yaw": 180,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-131/33e925207e134652bd8c2465e5c16957.glb"
+  "yaw": 180
  },
  {
   "name": "semi",
@@ -182,8 +171,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/2819f02722574b59b5efc5c3e62f3b2c",
   "src": "src/ob/semi.glb",
-  "yaw": -90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-036/2819f02722574b59b5efc5c3e62f3b2c.glb"
+  "yaw": -90
  },
  {
   "name": "pickup",
@@ -195,8 +183,7 @@
   "author": "alban",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/cad83751a295463bbb8b823c11a181ea",
-  "src": "src/ob/pickup.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-103/cad83751a295463bbb8b823c11a181ea.glb"
+  "src": "src/ob/pickup.glb"
  },
  {
   "name": "golf_cart",
@@ -209,8 +196,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/5fd13a5303af4f3bbbba993dad35f788",
   "src": "src/ob/golf_cart.glb",
-  "yaw": 90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-078/5fd13a5303af4f3bbbba993dad35f788.glb"
+  "yaw": 90
  },
  {
   "name": "quad",
@@ -222,8 +208,7 @@
   "author": "Deepu.Dra",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/aa9d465112c8419a832f204e0d97fa52",
-  "src": "src/ob/quad.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-108/aa9d465112c8419a832f204e0d97fa52.glb"
+  "src": "src/ob/quad.glb"
  },
  {
   "name": "tractor",
@@ -236,8 +221,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/e9e844f2f9364044a181ce8f38a83dc3",
   "src": "src/ob/tractor.glb",
-  "yaw": 180,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-050/e9e844f2f9364044a181ce8f38a83dc3.glb"
+  "yaw": 180
  },
  {
   "name": "motorbike",
@@ -249,8 +233,7 @@
   "author": "alban",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/305a77d4f16e49bba67b31bc598d297d",
-  "src": "src/ob/motorbike.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-100/305a77d4f16e49bba67b31bc598d297d.glb"
+  "src": "src/ob/motorbike.glb"
  },
  {
   "name": "sweeper",
@@ -263,8 +246,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/2f9fde6102434605942714c127854f31",
   "src": "src/ob/sweeper.glb",
-  "yaw": 90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-125/2f9fde6102434605942714c127854f31.glb"
+  "yaw": 90
  },
  {
   "name": "scissor_lift",
@@ -276,8 +258,7 @@
   "author": "chwashere123",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/2a5d993c5fc1445abef90e1d052131ce",
-  "src": "src/ob/scissor_lift.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-045/2a5d993c5fc1445abef90e1d052131ce.glb"
+  "src": "src/ob/scissor_lift.glb"
  },
  {
   "name": "caravan",
@@ -290,8 +271,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/bc096d0ad5c64ac1a48647200fd559c2",
   "src": "src/ob/caravan.glb",
-  "yaw": -90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-083/bc096d0ad5c64ac1a48647200fd559c2.glb"
+  "yaw": -90
  },
  {
   "name": "camper",
@@ -303,8 +283,7 @@
   "author": "iamAbhiak49",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/42e2343309e942b7ad09779301640d59",
-  "src": "src/ob/camper.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-066/42e2343309e942b7ad09779301640d59.glb"
+  "src": "src/ob/camper.glb"
  },
  {
   "name": "suv",
@@ -317,8 +296,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/b8ea5f41413f4c9baba3cbd38bfbc899",
   "src": "src/ob/suv.glb",
-  "yaw": 90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-096/b8ea5f41413f4c9baba3cbd38bfbc899.glb"
+  "yaw": 90
  },
  {
   "name": "wagon",
@@ -332,8 +310,7 @@
   "url": "https://sketchfab.com/3d-models/66697669831b47cea7874fc8c4544e74",
   "src": "src/ob/wagon.glb",
   "ground": 1,
-  "yaw": 90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-014/66697669831b47cea7874fc8c4544e74.glb"
+  "yaw": 90
  },
  {
   "name": "coupe",
@@ -346,8 +323,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/762b90efd3dc413cb61c3e3c8097b8ac",
   "src": "src/ob/coupe.glb",
-  "ground": 1,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-029/762b90efd3dc413cb61c3e3c8097b8ac.glb"
+  "ground": 1
  },
  {
   "name": "supercar",
@@ -360,8 +336,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/0a20e49ad5774d778567cb5c3f345786",
   "src": "src/ob/supercar.glb",
-  "ground": 1,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-112/0a20e49ad5774d778567cb5c3f345786.glb"
+  "ground": 1
  },
  {
   "name": "tool_cart",
@@ -373,8 +348,7 @@
   "author": "jimbogies",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/16ceecf05f3e453e96c050f4c43f86b5",
-  "src": "src/ob/tool_cart.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-120/16ceecf05f3e453e96c050f4c43f86b5.glb"
+  "src": "src/ob/tool_cart.glb"
  },
  {
   "name": "tool_chest",
@@ -386,8 +360,7 @@
   "author": "kird3rf",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/7bdb028ee24e473c9c44f0aefdf1641e",
-  "src": "src/ob/tool_chest.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-079/7bdb028ee24e473c9c44f0aefdf1641e.glb"
+  "src": "src/ob/tool_chest.glb"
  },
  {
   "name": "tool_trolley",
@@ -399,8 +372,7 @@
   "author": "zeleniy89",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/03ec67298100408ea87689059a45d865",
-  "src": "src/ob/tool_trolley.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-000/03ec67298100408ea87689059a45d865.glb"
+  "src": "src/ob/tool_trolley.glb"
  },
  {
   "name": "compressor",
@@ -412,8 +384,7 @@
   "author": "starkerg",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/7283f1d02de9429d9a1e41ca68fb2f12",
-  "src": "src/ob/compressor.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-130/7283f1d02de9429d9a1e41ca68fb2f12.glb"
+  "src": "src/ob/compressor.glb"
  },
  {
   "name": "compressor_small",
@@ -425,8 +396,7 @@
   "author": "p4v10v4rt",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/c8fa9f67c52743b6938ca262f586a071",
-  "src": "src/ob/compressor_small.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-002/c8fa9f67c52743b6938ca262f586a071.glb"
+  "src": "src/ob/compressor_small.glb"
  },
  {
   "name": "generator",
@@ -438,8 +408,7 @@
   "author": "epilogueronin",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/7a0b72c7d01944a8aafab59d44eb120e",
-  "src": "src/ob/generator.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-087/7a0b72c7d01944a8aafab59d44eb120e.glb"
+  "src": "src/ob/generator.glb"
  },
  {
   "name": "generator_big",
@@ -451,8 +420,7 @@
   "author": "tboiston",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/0fd0fdbd068d45ff9fd076ba5bf36a9f",
-  "src": "src/ob/generator_big.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-158/0fd0fdbd068d45ff9fd076ba5bf36a9f.glb"
+  "src": "src/ob/generator_big.glb"
  },
  {
   "name": "generator_small",
@@ -464,8 +432,7 @@
   "author": "deangothard",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/f34ba6c159e04152ac1883caaca2ae18",
-  "src": "src/ob/generator_small.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-138/f34ba6c159e04152ac1883caaca2ae18.glb"
+  "src": "src/ob/generator_small.glb"
  },
  {
   "name": "wheel_gun",
@@ -477,8 +444,7 @@
   "author": "halilkantarci",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/a48fb40bc75240e89fedd982482891e2",
-  "src": "src/ob/wheel_gun.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-022/a48fb40bc75240e89fedd982482891e2.glb"
+  "src": "src/ob/wheel_gun.glb"
  },
  {
   "name": "tyre_rack",
@@ -490,8 +456,7 @@
   "author": "roughdominator",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/3e4fdc69fe5f428082242a32a343c28a",
-  "src": "src/ob/tyre_rack.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-045/3e4fdc69fe5f428082242a32a343c28a.glb"
+  "src": "src/ob/tyre_rack.glb"
  },
  {
   "name": "trolley_jack",
@@ -503,8 +468,7 @@
   "author": "almartin",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/c4ea505c9a6942bd9bd192602d18ce81",
-  "src": "src/ob/trolley_jack.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-028/c4ea505c9a6942bd9bd192602d18ce81.glb"
+  "src": "src/ob/trolley_jack.glb"
  },
  {
   "name": "extinguisher",
@@ -516,8 +480,7 @@
   "author": "azzajess",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/829be3eaaa8d47ae86a7f70ffb196b20",
-  "src": "src/ob/extinguisher.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-054/829be3eaaa8d47ae86a7f70ffb196b20.glb"
+  "src": "src/ob/extinguisher.glb"
  },
  {
   "name": "tripod",
@@ -529,8 +492,7 @@
   "author": "Cymen05",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/bd4c17d17c394c688cea2294bafc7594",
-  "src": "src/ob/tripod.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-151/bd4c17d17c394c688cea2294bafc7594.glb"
+  "src": "src/ob/tripod.glb"
  },
  {
   "name": "office_chair",
@@ -542,8 +504,7 @@
   "author": "kamiljaroszek",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/eaa8f44a39d347b58521d0b930226ca9",
-  "src": "src/ob/office_chair.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-121/eaa8f44a39d347b58521d0b930226ca9.glb"
+  "src": "src/ob/office_chair.glb"
  },
  {
   "name": "laptop",
@@ -555,8 +516,7 @@
   "author": "blue-odym",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/4e72a2078b3c4a75a821ab09830693fe",
-  "src": "src/ob/laptop.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-118/4e72a2078b3c4a75a821ab09830693fe.glb"
+  "src": "src/ob/laptop.glb"
  },
  {
   "name": "shelving",
@@ -569,8 +529,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/b261a6ff8d7243df9d20acaabc76aab0",
   "src": "src/ob/shelving.glb",
-  "err": 0.3,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-052/b261a6ff8d7243df9d20acaabc76aab0.glb"
+  "err": 0.3
  },
  {
   "name": "pallet_truck",
@@ -582,8 +541,7 @@
   "author": "Kwon_Hyuk",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/0419ee072fa4427aaadc2afbcae2894d",
-  "src": "src/ob/pallet_truck.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-148/0419ee072fa4427aaadc2afbcae2894d.glb"
+  "src": "src/ob/pallet_truck.glb"
  },
  {
   "name": "seat_row",
@@ -595,8 +553,7 @@
   "author": "iyaroslavm",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/323842978d164cc991e9890674ac4d44",
-  "src": "src/ob/seat_row.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-134/323842978d164cc991e9890674ac4d44.glb"
+  "src": "src/ob/seat_row.glb"
  },
  {
   "name": "crowd_fence",
@@ -608,8 +565,7 @@
   "author": "PT34",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/cecaa44a38374162b79b0c8b4e64f987",
-  "src": "src/ob/crowd_fence.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-137/cecaa44a38374162b79b0c8b4e64f987.glb"
+  "src": "src/ob/crowd_fence.glb"
  },
  {
   "name": "crowd_fence_b",
@@ -621,8 +577,7 @@
   "author": "FameProductions",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/509578ba0a4143ef8af3826ab2217044",
-  "src": "src/ob/crowd_fence_b.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-130/509578ba0a4143ef8af3826ab2217044.glb"
+  "src": "src/ob/crowd_fence_b.glb"
  },
  {
   "name": "cone",
@@ -634,8 +589,7 @@
   "author": "PT34",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/8cdac192abd044988c314eeb6377a3a0",
-  "src": "src/ob/cone.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-123/8cdac192abd044988c314eeb6377a3a0.glb"
+  "src": "src/ob/cone.glb"
  },
  {
   "name": "guardrail",
@@ -647,8 +601,7 @@
   "author": "evan.hiltz",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/a3998ee806264420b00c245df7c46f2f",
-  "src": "src/ob/guardrail.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-018/a3998ee806264420b00c245df7c46f2f.glb"
+  "src": "src/ob/guardrail.glb"
  },
  {
   "name": "race_fence",
@@ -660,8 +613,7 @@
   "author": "rumesic",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/05ddea3908a8438d9bcf8f12428ee4d3",
-  "src": "src/ob/race_fence.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-123/05ddea3908a8438d9bcf8f12428ee4d3.glb"
+  "src": "src/ob/race_fence.glb"
  },
  {
   "name": "billboard",
@@ -682,8 +634,7 @@
     0.06,
     0.075
    ]
-  },
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-053/17a1bdb279ac4141bf9a25a61e94ffed.glb"
+  }
  },
  {
   "name": "billboard_big",
@@ -696,8 +647,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/47287a74a2744979b149c64ab32ee5f7",
   "src": "src/ob/billboard_big.glb",
-  "yaw": -90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-076/47287a74a2744979b149c64ab32ee5f7.glb"
+  "yaw": -90
  },
  {
   "name": "broadcast_tower",
@@ -709,8 +659,7 @@
   "author": "PT34",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/e0bd9e8f693c496280e0afeb32fece26",
-  "src": "src/ob/broadcast_tower.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-155/e0bd9e8f693c496280e0afeb32fece26.glb"
+  "src": "src/ob/broadcast_tower.glb"
  },
  {
   "name": "bull",
@@ -722,8 +671,7 @@
   "author": "rodrigogelmi",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/3c0ad02af35d490b8c4163b3bbab905e",
-  "src": "src/ob/bull.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-080/3c0ad02af35d490b8c4163b3bbab905e.glb"
+  "src": "src/ob/bull.glb"
  },
  {
   "name": "satellite",
@@ -735,8 +683,7 @@
   "author": "Alexei777",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/8f62a86c721946fda9a439b03b28a6f9",
-  "src": "src/ob/satellite.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-107/8f62a86c721946fda9a439b03b28a6f9.glb"
+  "src": "src/ob/satellite.glb"
  },
  {
   "name": "kiosk",
@@ -748,8 +695,7 @@
   "author": "StarTone",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/bea1b85e0a1149fab8a53ceb699990a2",
-  "src": "src/ob/kiosk.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-058/bea1b85e0a1149fab8a53ceb699990a2.glb"
+  "src": "src/ob/kiosk.glb"
  },
  {
   "name": "food_truck",
@@ -761,8 +707,7 @@
   "author": "bolinas",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/871520a4f91c483f95c279926ac524c6",
-  "src": "src/ob/food_truck.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-018/871520a4f91c483f95c279926ac524c6.glb"
+  "src": "src/ob/food_truck.glb"
  },
  {
   "name": "footbridge",
@@ -774,8 +719,7 @@
   "author": "finaltouch_1a",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/c522e5e8badd475f9820d27f06d6153b",
-  "src": "src/ob/footbridge.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-034/c522e5e8badd475f9820d27f06d6153b.glb"
+  "src": "src/ob/footbridge.glb"
  },
  {
   "name": "street_light",
@@ -787,8 +731,7 @@
   "author": "daffyxxcoolxx",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/758491c162e74077950a67fda4953b6c",
-  "src": "src/ob/street_light.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-116/758491c162e74077950a67fda4953b6c.glb"
+  "src": "src/ob/street_light.glb"
  },
  {
   "name": "torii",
@@ -801,8 +744,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/2027a248de1b4b70985ff97e708fb50d",
   "src": "src/ob/torii.glb",
-  "yaw": 90,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-138/2027a248de1b4b70985ff97e708fb50d.glb"
+  "yaw": 90
  },
  {
   "name": "japanese_house",
@@ -814,8 +756,7 @@
   "author": "DanielStringer",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/771899f2af8a4b57aa98b1ca1ae83034",
-  "src": "src/ob/japanese_house.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-001/771899f2af8a4b57aa98b1ca1ae83034.glb"
+  "src": "src/ob/japanese_house.glb"
  },
  {
   "name": "office_a",
@@ -827,8 +768,7 @@
   "author": "aitortilla01",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/2dd3bdd5e0724eb1b1025a922fa754cf",
-  "src": "src/ob/office_a.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-124/2dd3bdd5e0724eb1b1025a922fa754cf.glb"
+  "src": "src/ob/office_a.glb"
  },
  {
   "name": "office_b",
@@ -840,8 +780,7 @@
   "author": "aitortilla01",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/be7583ca46f5411d8921ac85d8c33f3f",
-  "src": "src/ob/office_b.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-112/be7583ca46f5411d8921ac85d8c33f3f.glb"
+  "src": "src/ob/office_b.glb"
  },
  {
   "name": "office_c",
@@ -853,8 +792,7 @@
   "author": "aitortilla01",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/38dbab09788c4121bee3837e442d7d0f",
-  "src": "src/ob/office_c.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-148/38dbab09788c4121bee3837e442d7d0f.glb"
+  "src": "src/ob/office_c.glb"
  },
  {
   "name": "oak",
@@ -867,12 +805,12 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/3dc59560f2d24345bdbe65c44636453b",
   "src": "src/ob/oak.glb",
+  "tint": {},
   "lift": [
    2.3,
    2.9,
    1.7
-  ],
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-063/3dc59560f2d24345bdbe65c44636453b.glb"
+  ]
  },
  {
   "name": "oak_tall",
@@ -889,8 +827,7 @@
    0.75,
    0.9,
    0.6
-  ],
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-146/caf081828df84d7cbb07b4107991facc.glb"
+  ]
  },
  {
   "name": "plane_tree",
@@ -909,8 +846,7 @@
     0.46,
     0.42
    ]
-  },
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-115/ef48485b7c534acc905c0d9964c5fe7c.glb"
+  }
  },
  {
   "name": "broadleaf",
@@ -922,8 +858,7 @@
   "author": "dangry",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/f91d3c3c527d47fdb217c291e4c7df4b",
-  "src": "src/ob/broadleaf.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-081/f91d3c3c527d47fdb217c291e4c7df4b.glb"
+  "src": "src/ob/broadleaf.glb"
  },
  {
   "name": "spruce",
@@ -936,8 +871,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/a50a5df3164246a5af97992cec33a143",
   "src": "src/ob/spruce.glb",
-  "leaf": 1.9,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-116/a50a5df3164246a5af97992cec33a143.glb"
+  "leaf": 1.9
  },
  {
   "name": "pine",
@@ -950,8 +884,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/d45218a3fab349e5b1de040f29e7b6f9",
   "src": "src/ob/pine.glb",
-  "leaf": 1.5,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-060/d45218a3fab349e5b1de040f29e7b6f9.glb"
+  "leaf": 1.5
  },
  {
   "name": "fir",
@@ -964,8 +897,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/3f39aa5485e94477a36b435f7a1a8b54",
   "src": "src/ob/fir.glb",
-  "leaf": 1.9,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-084/3f39aa5485e94477a36b435f7a1a8b54.glb"
+  "leaf": 1.9
  },
  {
   "name": "scots_pine",
@@ -977,8 +909,7 @@
   "author": "RBG_illustrations",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/bae9fb0f30b24231bc5b1caadbfaa4c3",
-  "src": "src/ob/scots_pine.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-010/bae9fb0f30b24231bc5b1caadbfaa4c3.glb"
+  "src": "src/ob/scots_pine.glb"
  },
  {
   "name": "cypress",
@@ -990,8 +921,7 @@
   "author": "ElectroNick",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/249d8cb553a8469e9d645713f8e96ed1",
-  "src": "src/ob/cypress.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-032/249d8cb553a8469e9d645713f8e96ed1.glb"
+  "src": "src/ob/cypress.glb"
  },
  {
   "name": "sakura",
@@ -1008,8 +938,7 @@
    2.6,
    1.9,
    2.1
-  ],
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-068/4a201fe7f1a548fa9a0b32388be75499.glb"
+  ]
  },
  {
   "name": "sakura_weeping",
@@ -1027,8 +956,7 @@
    2.6,
    1.9,
    2.1
-  ],
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-049/a995ce485d4d4329a19f6d4604b18c71.glb"
+  ]
  },
  {
   "name": "japanese_maple",
@@ -1040,8 +968,7 @@
   "author": "OliverMatheGames",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/b6eb627413ed40fdb8b0a1e1c9038fa9",
-  "src": "src/ob/japanese_maple.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-013/b6eb627413ed40fdb8b0a1e1c9038fa9.glb"
+  "src": "src/ob/japanese_maple.glb"
  },
  {
   "name": "hazelnut",
@@ -1053,8 +980,7 @@
   "author": "felix95b",
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/8e8fd14f7f1546b9bcf2f5cfee5c116c",
-  "src": "src/ob/hazelnut.glb",
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-124/8e8fd14f7f1546b9bcf2f5cfee5c116c.glb"
+  "src": "src/ob/hazelnut.glb"
  },
  {
   "name": "bamboo",
@@ -1067,8 +993,7 @@
   "license": "CC BY 4.0",
   "url": "https://sketchfab.com/3d-models/a02bf0e3ffe44617ad49daf3cd94fe59",
   "src": "src/ob/bamboo.glb",
-  "leaf": 1.3,
-  "download": "https://huggingface.co/datasets/allenai/objaverse/resolve/main/glbs/000-118/a02bf0e3ffe44617ad49daf3cd94fe59.glb"
+  "leaf": 1.3
  },
  {
   "name": "office_desk",
@@ -1080,8 +1005,7 @@
   "author": "Ulan Cabanilla",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/metal_office_desk",
-  "src": "src/ph/metal_office_desk/metal_office_desk.gltf",
-  "download": "https://api.polyhaven.com/files/metal_office_desk"
+  "src": "src/ph/metal_office_desk/metal_office_desk.gltf"
  },
  {
   "name": "red_tool_chest",
@@ -1093,8 +1017,7 @@
   "author": "Yann Kervran, John Hutcheson",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/metal_tool_chest",
-  "src": "src/ph/metal_tool_chest/metal_tool_chest.gltf",
-  "download": "https://api.polyhaven.com/files/metal_tool_chest"
+  "src": "src/ph/metal_tool_chest/metal_tool_chest.gltf"
  },
  {
   "name": "ph_tool_cart",
@@ -1106,8 +1029,7 @@
   "author": "Savva Zakharov",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/tool_cart",
-  "src": "src/ph/tool_cart/tool_cart.gltf",
-  "download": "https://api.polyhaven.com/files/tool_cart"
+  "src": "src/ph/tool_cart/tool_cart.gltf"
  },
  {
   "name": "shelves_steel",
@@ -1119,8 +1041,7 @@
   "author": "Ulan Cabanilla",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/steel_frame_shelves_03",
-  "src": "src/ph/steel_frame_shelves_03/steel_frame_shelves_03.gltf",
-  "download": "https://api.polyhaven.com/files/steel_frame_shelves_03"
+  "src": "src/ph/steel_frame_shelves_03/steel_frame_shelves_03.gltf"
  },
  {
   "name": "plastic_chair",
@@ -1132,8 +1053,7 @@
   "author": "Kuutti Siitonen",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/plastic_monobloc_chair_01",
-  "src": "src/ph/plastic_monobloc_chair_01/plastic_monobloc_chair_01.gltf",
-  "download": "https://api.polyhaven.com/files/plastic_monobloc_chair_01"
+  "src": "src/ph/plastic_monobloc_chair_01/plastic_monobloc_chair_01.gltf"
  },
  {
   "name": "table_set",
@@ -1145,8 +1065,7 @@
   "author": "James Ray Cock",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/outdoor_table_chair_set_01",
-  "src": "src/ph/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf",
-  "download": "https://api.polyhaven.com/files/outdoor_table_chair_set_01"
+  "src": "src/ph/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf"
  },
  {
   "name": "flood_lights",
@@ -1159,8 +1078,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/flood_lights",
   "src": "src/ph/flood_lights/flood_lights.gltf",
-  "err": 0.1,
-  "download": "https://api.polyhaven.com/files/flood_lights"
+  "err": 0.1
  },
  {
   "name": "portable_generator",
@@ -1172,8 +1090,7 @@
   "author": "James Ray Cock",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/portable_generator",
-  "src": "src/ph/portable_generator/portable_generator.gltf",
-  "download": "https://api.polyhaven.com/files/portable_generator"
+  "src": "src/ph/portable_generator/portable_generator.gltf"
  },
  {
   "name": "old_tyre",
@@ -1185,8 +1102,7 @@
   "author": "MP",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/old_tyre",
-  "src": "src/ph/old_tyre/old_tyre.gltf",
-  "download": "https://api.polyhaven.com/files/old_tyre"
+  "src": "src/ph/old_tyre/old_tyre.gltf"
  },
  {
   "name": "concrete_barrier",
@@ -1198,8 +1114,7 @@
   "author": "Amal Kumar",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/concrete_road_barrier",
-  "src": "src/ph/concrete_road_barrier/concrete_road_barrier.gltf",
-  "download": "https://api.polyhaven.com/files/concrete_road_barrier"
+  "src": "src/ph/concrete_road_barrier/concrete_road_barrier.gltf"
  },
  {
   "name": "concrete_barrier_b",
@@ -1211,8 +1126,7 @@
   "author": "Amal Kumar",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/concrete_road_barrier_02",
-  "src": "src/ph/concrete_road_barrier_02/concrete_road_barrier_02.gltf",
-  "download": "https://api.polyhaven.com/files/concrete_road_barrier_02"
+  "src": "src/ph/concrete_road_barrier_02/concrete_road_barrier_02.gltf"
  },
  {
   "name": "security_camera",
@@ -1224,8 +1138,7 @@
   "author": "Alexander Otterbeck, Yann Kervran",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/security_camera_01",
-  "src": "src/ph/security_camera_01/security_camera_01.gltf",
-  "download": "https://api.polyhaven.com/files/security_camera_01"
+  "src": "src/ph/security_camera_01/security_camera_01.gltf"
  },
  {
   "name": "street_lamp",
@@ -1237,8 +1150,7 @@
   "author": "Josh Dean",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/street_lamp_01",
-  "src": "src/ph/street_lamp_01/street_lamp_01.gltf",
-  "download": "https://api.polyhaven.com/files/street_lamp_01"
+  "src": "src/ph/street_lamp_01/street_lamp_01.gltf"
  },
  {
   "name": "utility_box",
@@ -1250,8 +1162,7 @@
   "author": "James Ray Cock",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/utility_box_01",
-  "src": "src/ph/utility_box_01/utility_box_01.gltf",
-  "download": "https://api.polyhaven.com/files/utility_box_01"
+  "src": "src/ph/utility_box_01/utility_box_01.gltf"
  },
  {
   "name": "utility_box_b",
@@ -1263,8 +1174,7 @@
   "author": "James Ray Cock",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/utility_box_02",
-  "src": "src/ph/utility_box_02/utility_box_02.gltf",
-  "download": "https://api.polyhaven.com/files/utility_box_02"
+  "src": "src/ph/utility_box_02/utility_box_02.gltf"
  },
  {
   "name": "trash_can",
@@ -1277,8 +1187,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/metal_trash_can",
   "src": "src/ph/metal_trash_can/metal_trash_can.gltf",
-  "node": "can(_lid|_handle_(left|right))?$",
-  "download": "https://api.polyhaven.com/files/metal_trash_can"
+  "node": "can(_lid|_handle_(left|right))?$"
  },
  {
   "name": "planter",
@@ -1290,8 +1199,7 @@
   "author": "James Ray Cock",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/planter_box_01",
-  "src": "src/ph/planter_box_01/planter_box_01.gltf",
-  "download": "https://api.polyhaven.com/files/planter_box_01"
+  "src": "src/ph/planter_box_01/planter_box_01.gltf"
  },
  {
   "name": "planter_b",
@@ -1303,8 +1211,7 @@
   "author": "James Ray Cock",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/planter_box_02",
-  "src": "src/ph/planter_box_02/planter_box_02.gltf",
-  "download": "https://api.polyhaven.com/files/planter_box_02"
+  "src": "src/ph/planter_box_02/planter_box_02.gltf"
  },
  {
   "name": "bench",
@@ -1316,8 +1223,7 @@
   "author": "Kirill Sannikov",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/painted_wooden_bench",
-  "src": "src/ph/painted_wooden_bench/painted_wooden_bench.gltf",
-  "download": "https://api.polyhaven.com/files/painted_wooden_bench"
+  "src": "src/ph/painted_wooden_bench/painted_wooden_bench.gltf"
  },
  {
   "name": "video_camera",
@@ -1329,8 +1235,7 @@
   "author": "James Ray Cock, Jenelle van Heerden",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/vintage_video_camera",
-  "src": "src/ph/vintage_video_camera/vintage_video_camera.gltf",
-  "download": "https://api.polyhaven.com/files/vintage_video_camera"
+  "src": "src/ph/vintage_video_camera/vintage_video_camera.gltf"
  },
  {
   "name": "megaphone",
@@ -1342,8 +1247,7 @@
   "author": "Ethan Simon-Law",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/Megaphone_01",
-  "src": "src/ph/Megaphone_01/Megaphone_01.gltf",
-  "download": "https://api.polyhaven.com/files/Megaphone_01"
+  "src": "src/ph/Megaphone_01/Megaphone_01.gltf"
  },
  {
   "name": "jerrycan",
@@ -1355,8 +1259,7 @@
   "author": "Sean Buckley",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/metal_jerrycan",
-  "src": "src/ph/metal_jerrycan/metal_jerrycan.gltf",
-  "download": "https://api.polyhaven.com/files/metal_jerrycan"
+  "src": "src/ph/metal_jerrycan/metal_jerrycan.gltf"
  },
  {
   "name": "cardboard_box",
@@ -1368,8 +1271,7 @@
   "author": "Rahul Chaudhary",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/cardboard_box_01",
-  "src": "src/ph/cardboard_box_01/cardboard_box_01.gltf",
-  "download": "https://api.polyhaven.com/files/cardboard_box_01"
+  "src": "src/ph/cardboard_box_01/cardboard_box_01.gltf"
  },
  {
   "name": "plastic_crate",
@@ -1381,8 +1283,7 @@
   "author": "PierreB3D",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/plastic_crate_01",
-  "src": "src/ph/plastic_crate_01/plastic_crate_01.gltf",
-  "download": "https://api.polyhaven.com/files/plastic_crate_01"
+  "src": "src/ph/plastic_crate_01/plastic_crate_01.gltf"
  },
  {
   "name": "hand_truck",
@@ -1394,8 +1295,7 @@
   "author": "Mutanzom3D",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/hand_truck",
-  "src": "src/ph/hand_truck/hand_truck.gltf",
-  "download": "https://api.polyhaven.com/files/hand_truck"
+  "src": "src/ph/hand_truck/hand_truck.gltf"
  },
  {
   "name": "covered_car",
@@ -1407,8 +1307,7 @@
   "author": "MP",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/covered_car",
-  "src": "src/ph/covered_car/covered_car.gltf",
-  "download": "https://api.polyhaven.com/files/covered_car"
+  "src": "src/ph/covered_car/covered_car.gltf"
  },
  {
   "name": "aircon",
@@ -1421,8 +1320,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/exterior_aircon_unit",
   "src": "src/ph/exterior_aircon_unit/exterior_aircon_unit.gltf",
-  "node": "unit$",
-  "download": "https://api.polyhaven.com/files/exterior_aircon_unit"
+  "node": "unit$"
  },
  {
   "name": "ladder",
@@ -1434,8 +1332,7 @@
   "author": "MP",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/ladder_sectioned_01",
-  "src": "src/ph/ladder_sectioned_01/ladder_sectioned_01.gltf",
-  "download": "https://api.polyhaven.com/files/ladder_sectioned_01"
+  "src": "src/ph/ladder_sectioned_01/ladder_sectioned_01.gltf"
  },
  {
   "name": "life_tools",
@@ -1447,8 +1344,7 @@
   "author": "Mateusz Sadek",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/metal_toolbox",
-  "src": "src/ph/metal_toolbox/metal_toolbox.gltf",
-  "download": "https://api.polyhaven.com/files/metal_toolbox"
+  "src": "src/ph/metal_toolbox/metal_toolbox.gltf"
  },
  {
   "name": "drill",
@@ -1460,8 +1356,7 @@
   "author": "Fernando Quinn",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/Drill_01",
-  "src": "src/ph/Drill_01/Drill_01.gltf",
-  "download": "https://api.polyhaven.com/files/Drill_01"
+  "src": "src/ph/Drill_01/Drill_01.gltf"
  },
  {
   "name": "lpg_tank",
@@ -1473,8 +1368,7 @@
   "author": "Slinc",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/propane_tank",
-  "src": "src/ph/propane_tank/propane_tank.gltf",
-  "download": "https://api.polyhaven.com/files/propane_tank"
+  "src": "src/ph/propane_tank/propane_tank.gltf"
  },
  {
   "name": "shrub_b",
@@ -1487,8 +1381,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/shrub_02",
   "src": "src/ph/shrub_02/shrub_02.gltf",
-  "node": "shrub_02_c",
-  "download": "https://api.polyhaven.com/files/shrub_02"
+  "node": "shrub_02_c"
  },
  {
   "name": "shrub_c",
@@ -1501,8 +1394,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/shrub_03",
   "src": "src/ph/shrub_03/shrub_03.gltf",
-  "node": "shrub_03_a",
-  "download": "https://api.polyhaven.com/files/shrub_03"
+  "node": "shrub_03_a"
  },
  {
   "name": "grass_a",
@@ -1515,8 +1407,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/grass_medium_01",
   "src": "src/ph/grass_medium_01/grass_medium_01.gltf",
-  "node": "_large_b_",
-  "download": "https://api.polyhaven.com/files/grass_medium_01"
+  "node": "_large_b_"
  },
  {
   "name": "grass_b",
@@ -1529,8 +1420,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/grass_medium_02",
   "src": "src/ph/grass_medium_02/grass_medium_02.gltf",
-  "node": "medium_02_d",
-  "download": "https://api.polyhaven.com/files/grass_medium_02"
+  "node": "medium_02_d"
  },
  {
   "name": "fern",
@@ -1543,8 +1433,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/fern_02",
   "src": "src/ph/fern_02/fern_02.gltf",
-  "node": "fern_02_b",
-  "download": "https://api.polyhaven.com/files/fern_02"
+  "node": "fern_02_b"
  },
  {
   "name": "dandelion",
@@ -1557,8 +1446,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/dandelion_01",
   "src": "src/ph/dandelion_01/dandelion_01.gltf",
-  "node": "dandelion_01_c",
-  "download": "https://api.polyhaven.com/files/dandelion_01"
+  "node": "dandelion_01_c"
  },
  {
   "name": "celandine",
@@ -1571,8 +1459,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/celandine_01",
   "src": "src/ph/celandine_01/celandine_01.gltf",
-  "node": "celandine_01_d",
-  "download": "https://api.polyhaven.com/files/celandine_01"
+  "node": "celandine_01_d"
  },
  {
   "name": "gazania",
@@ -1585,8 +1472,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/flower_gazania",
   "src": "src/ph/flower_gazania/flower_gazania.gltf",
-  "node": "gazania_d_",
-  "download": "https://api.polyhaven.com/files/flower_gazania"
+  "node": "gazania_d_"
  },
  {
   "name": "nettle",
@@ -1599,8 +1485,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/nettle_plant",
   "src": "src/ph/nettle_plant/nettle_plant.gltf",
-  "node": "medium_a_",
-  "download": "https://api.polyhaven.com/files/nettle_plant"
+  "node": "medium_a_"
  },
  {
   "name": "boulder",
@@ -1612,8 +1497,7 @@
   "author": "Rico Cilliers",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/boulder_01",
-  "src": "src/ph/boulder_01/boulder_01.gltf",
-  "download": "https://api.polyhaven.com/files/boulder_01"
+  "src": "src/ph/boulder_01/boulder_01.gltf"
  },
  {
   "name": "rock_a",
@@ -1625,8 +1509,7 @@
   "author": "Jenelle van Heerden",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/rock_07",
-  "src": "src/ph/rock_07/rock_07.gltf",
-  "download": "https://api.polyhaven.com/files/rock_07"
+  "src": "src/ph/rock_07/rock_07.gltf"
  },
  {
   "name": "rock_b",
@@ -1638,8 +1521,7 @@
   "author": "Jenelle van Heerden",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/rock_09",
-  "src": "src/ph/rock_09/rock_09.gltf",
-  "download": "https://api.polyhaven.com/files/rock_09"
+  "src": "src/ph/rock_09/rock_09.gltf"
  },
  {
   "name": "rock_moss",
@@ -1652,8 +1534,7 @@
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/rock_moss_set_01",
   "src": "src/ph/rock_moss_set_01/rock_moss_set_01.gltf",
-  "node": "rock01$",
-  "download": "https://api.polyhaven.com/files/rock_moss_set_01"
+  "node": "rock01$"
  },
  {
   "name": "stone",
@@ -1665,8 +1546,7 @@
   "author": "Dario Barresi, Rico Cilliers",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/stone_01",
-  "src": "src/ph/stone_01/stone_01.gltf",
-  "download": "https://api.polyhaven.com/files/stone_01"
+  "src": "src/ph/stone_01/stone_01.gltf"
  },
  {
   "name": "stump",
@@ -1678,8 +1558,7 @@
   "author": "Rob Tuytel",
   "license": "CC0 1.0",
   "url": "https://polyhaven.com/a/tree_stump_01",
-  "src": "src/ph/tree_stump_01/tree_stump_01.gltf",
-  "download": "https://api.polyhaven.com/files/tree_stump_01"
+  "src": "src/ph/tree_stump_01/tree_stump_01.gltf"
  },
  {
   "src": "../f1game/assets/rb22.glb",
@@ -1730,7 +1609,8 @@
    2,
    3
   ],
-  "dropMat": "^(?!.*(sidewall|discs|wheel_hub)).*$"
+  "dropMat": "^(?!.*(sidewall|discs|wheel_hub)).*$",
+  "rz": 2.9
  },
  {
   "src": "../f1game/assets/rb22.glb",
@@ -1753,7 +1633,8 @@
    2,
    3
   ],
-  "dropMat": "^(?!.*(sidewall|discs|wheel_hub)).*$"
+  "dropMat": "^(?!.*(sidewall|discs|wheel_hub)).*$",
+  "rz": -2.9
  },
  {
   "src": "../f1game/assets/rb22.glb",
@@ -1800,5 +1681,173 @@
    -1.2
   ],
   "dropMat": "^(?!.*(sidewall|discs|wheel_hub)).*$"
+ },
+ {
+  "name": "palm_tall",
+  "uid": "557ea8d4527f47e8bbc657e2764b7cab",
+  "dim": "h13",
+  "tris": 1900,
+  "cat": "tree",
+  "title": "Palm Tree tall",
+  "author": "pizzaguyty",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/557ea8d4527f47e8bbc657e2764b7cab",
+  "src": "src/ob/palm_tall.glb"
+ },
+ {
+  "name": "date_palm",
+  "uid": "11acf710e6c149daa8d6fb8cdc5d087f",
+  "dim": "h9",
+  "tris": 6000,
+  "cat": "tree",
+  "title": "Date Palm",
+  "author": "evolveduk",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/11acf710e6c149daa8d6fb8cdc5d087f",
+  "src": "src/ob/date_palm.glb"
+ },
+ {
+  "name": "coconut_palm",
+  "uid": "26e787f2ff2e4c0fb004c3b0210805a3",
+  "dim": "h11",
+  "tris": 6000,
+  "cat": "tree",
+  "title": "Coconut Palm",
+  "author": "evolveduk",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/26e787f2ff2e4c0fb004c3b0210805a3",
+  "src": "src/ob/coconut_palm.glb"
+ },
+ {
+  "name": "yacht",
+  "uid": "1d84df1e2e3e4698b793156542bba8a1",
+  "dim": "l24",
+  "tris": 8000,
+  "cat": "infra",
+  "title": "Yacht RMX",
+  "author": "enealefons",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/1d84df1e2e3e4698b793156542bba8a1",
+  "src": "src/ob/yacht.glb"
+ },
+ {
+  "name": "sailboat",
+  "uid": "048ca9ab42b0453ab344a0691fbd5058",
+  "dim": "h16",
+  "tris": 5000,
+  "cat": "infra",
+  "title": "Sailboat 1",
+  "author": "masterjack20",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/048ca9ab42b0453ab344a0691fbd5058",
+  "src": "src/ob/sailboat.glb"
+ },
+ {
+  "name": "speedboat",
+  "uid": "d10195be58b74ba98a047a97c31c446e",
+  "dim": "l8",
+  "tris": 6000,
+  "cat": "vehicle",
+  "title": "My Speed Boat...",
+  "author": "MeRockNRollin",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/d10195be58b74ba98a047a97c31c446e",
+  "src": "src/ob/speedboat.glb"
+ },
+ {
+  "name": "office_d",
+  "uid": "1f341f8261af4fb6a0dc910c2aae37a6",
+  "dim": "h24",
+  "tris": 1800,
+  "cat": "infra",
+  "title": "Low rise wall to wall office building",
+  "author": "aitortilla01",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/1f341f8261af4fb6a0dc910c2aae37a6",
+  "src": "src/ob/office_d.glb"
+ },
+ {
+  "name": "office_e",
+  "uid": "dcf171dca9174000a0fa8d44660253d0",
+  "dim": "h16",
+  "tris": 2600,
+  "cat": "infra",
+  "title": "Low rise wall to wall office building",
+  "author": "aitortilla01",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/dcf171dca9174000a0fa8d44660253d0",
+  "src": "src/ob/office_e.glb"
+ },
+ {
+  "name": "tower_mid",
+  "uid": "4d2c3f3450ef4e849056b88b49873ce2",
+  "dim": "h52",
+  "tris": 1900,
+  "cat": "infra",
+  "title": "Mid rise wall to wall office building",
+  "author": "aitortilla01",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/4d2c3f3450ef4e849056b88b49873ce2",
+  "src": "src/ob/tower_mid.glb"
+ },
+ {
+  "name": "tower_flats",
+  "uid": "f8c0a550cd1e441f85b46caeba6632f3",
+  "dim": "h84",
+  "tris": 3200,
+  "cat": "infra",
+  "title": "Hi rise apartment building",
+  "author": "aitortilla01",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/f8c0a550cd1e441f85b46caeba6632f3",
+  "src": "src/ob/tower_flats.glb"
+ },
+ {
+  "name": "tower_ny",
+  "uid": "14e3d5743f7546d5bb7f3befc72c9057",
+  "dim": "h108",
+  "tris": 5000,
+  "cat": "infra",
+  "title": "New York styled hi rise apartment building",
+  "author": "aitortilla01",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/14e3d5743f7546d5bb7f3befc72c9057",
+  "src": "src/ob/tower_ny.glb"
+ },
+ {
+  "name": "windmill",
+  "uid": "b6608e5aa5f741db8bae554d4827f65c",
+  "dim": "h15",
+  "tris": 5000,
+  "cat": "infra",
+  "title": "Windmill01",
+  "author": "pigfinite",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/b6608e5aa5f741db8bae554d4827f65c",
+  "src": "src/ob/windmill.glb"
+ },
+ {
+  "name": "arab_city",
+  "uid": "d0a2441fb98f4ed68f7a9f49492815e7",
+  "dim": "l70",
+  "tris": 9000,
+  "cat": "infra",
+  "title": "Arabic+city",
+  "author": "3laa.alrfooh",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/d0a2441fb98f4ed68f7a9f49492815e7",
+  "src": "src/ob/arab_city.glb"
+ },
+ {
+  "name": "ferris_wheel",
+  "uid": "217ecd30faa54f20b03d8f0ad9ece9ee",
+  "dim": "h150",
+  "tris": 12000,
+  "cat": "infra",
+  "title": "Ferris Wheel",
+  "author": "KaitlynAndrus",
+  "license": "CC BY 4.0",
+  "url": "https://sketchfab.com/3d-models/217ecd30faa54f20b03d8f0ad9ece9ee",
+  "src": "src/ob/ferris_wheel.glb"
  }
 ]

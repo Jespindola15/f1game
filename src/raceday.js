@@ -1,33 +1,12 @@
 import * as T from 'three'
 import {canvas,random,label} from './art.js'
+import {THEMES} from './world/themes.js'
 
-const themes={
- monza:['#bd121c','#fbebdc','MONZA','ITALIA'],
- silverstone:['#092655','#ff7732','SILVERSTONE','GREAT BRITAIN'],
- spielberg:['#153576','#f43536','SPIELBERG','AUSTRIA'],
- suzuka:['#d21e37','#fff','SUZUKA','JAPAN']
-}
-function flag(id){
- return canvas(384,240,c=>{
-  c.fillStyle='white';c.fillRect(0,0,384,240)
-  if(id==='monza'){
-   c.fillStyle='#008951';c.fillRect(0,0,128,240)
-   c.fillStyle='#df2337';c.fillRect(256,0,128,240)
-  }else if(id==='spielberg'){
-   c.fillStyle='#ed1635';c.fillRect(0,0,384,80);c.fillRect(0,160,384,80)
-  }else if(id==='silverstone'){
-   c.fillStyle='#132d69';c.fillRect(0,0,384,240)
-   for(const [color,w] of [['white',42],['#e22135',16]]){
-    c.strokeStyle=color;c.lineWidth=w;c.beginPath()
-    c.moveTo(0,0);c.lineTo(384,240);c.moveTo(384,0);c.lineTo(0,240);c.stroke()
-   }
-   for(const [color,w] of [['white',77],['#e22135',45]]){
-    c.fillStyle=color;c.fillRect(192-w/2,0,w,240);c.fillRect(0,120-w/2,384,w)
-   }
-  }else{
-   c.fillStyle='#c90b35';c.beginPath();c.arc(192,120,72,0,7);c.fill()
-  }
- })
+// Banderas SVG de flag-icons (MIT). Sin navegador, en las pruebas, queda la tela lisa.
+function flag(code){
+ const map=canvas(384,240,c=>{c.fillStyle='white';c.fillRect(0,0,384,240)})
+ if(typeof Image!=='undefined'){const im=new Image();im.onload=()=>{map.image.getContext('2d').drawImage(im,0,0,384,240);map.needsUpdate=true};im.src='/flags/'+code+'.svg'}
+ return map
 }
 function cloth(map,clock){
  const mat=new T.MeshBasicMaterial({map,side:T.DoubleSide})
@@ -42,16 +21,16 @@ function cloth(map,clock){
  return mat
 }
 export function raceDay(scene,road,v,quality){
- const rng=random(313+v.id.length),clock={value:0},theme=themes[v.id]
- const [primary,accent,title,country]=theme
+ const rng=random(313+v.id.length),clock={value:0},theme=THEMES[v.id]
+ const [primary,accent]=theme.colors,[title,country]=theme.words,W=(s,side)=>v.file?road.sample(s,side).wall:16
  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),fabric=new T.PlaneGeometry(1,1,12,4)
  const solid=new T.MeshLambertMaterial(),basic=map=>new T.MeshBasicMaterial({map,side:T.DoubleSide})
- const national=cloth(flag(v.id),clock)
- const sign=basic(label('APEX   //   '+title,primary,'white',1536,144))
- const board=basic(label(country+'    /    APEX  02','#142038','#fafafa'))
- const bands=basic(label('APEX  //     '+title+'     •     APEX  //',primary,'white',1536,96))
+ const national=cloth(flag(theme.flag),clock)
+ const sign=basic(label('APEX   '+title,primary,'white',1536,144))
+ const board=basic(label(country+'   APEX','#142038','#fafafa'))
+ const bands=basic(label('APEX      '+title+'      APEX',primary,'white',1536,96))
  const batches=new Map(),obj=new T.Object3D()
- const steel='#75818a',coal='#192330',white='#eef0ea'
+ const lamp=new T.MeshBasicMaterial({color:'#fff8e6',toneMapped:false}),steel='#75818a',coal='#192330',white='#eef0ea'
  // Matrices are baked once. Only the flag shader clock changes each frame.
  function put(geo,mat,s,d,y,w,h,l,color=white,angle=0,xTilt=0){
   const p=road.sample(s,d)
@@ -69,8 +48,8 @@ export function raceDay(scene,road,v,quality){
  const crowdZones=[]
  // The existing grandstand is on the outside of the main straight.
  for(let s=-60;s<=100;s+=20){
-  banner(s,-18,8.3+rng()*2,-1)
-  if(v.file)banner(s,18,7.4,1)
+  banner(s,-W(s,-1)-2,8.3+rng()*2,-1)
+  if(v.file)banner(s,W(s,1)+2,7.4,1)
  }
  crowdZones.push(0)
  if(!v.file){
@@ -117,11 +96,12 @@ export function raceDay(scene,road,v,quality){
    while(Math.abs(road.sample(t).k)>.003&&t<s+180)t+=10
    if(t>=s+180)continue
    for(const side of [-1,1]){
-    box(t,side*14.5,3.8,1.1,7.6,1.45,coal)
-    box(t,side*14.5,1.3,1.3,2.6,1.7,primary)
+    box(t,side*(W(t,side)+1),3.8,1.1,7.6,1.45,coal)
+    box(t,side*(W(t,side)+1),1.3,1.3,2.6,1.7,primary)
    }
-   box(t,0,7.55,30,2.4,1.6,coal)
-   put(plane,s===58?sign:board,t-.83,0,7.55,30,2.35,1)
+   const wl=W(t,-1)+1,wr=W(t,1)+1,mid=(wr-wl)/2,span=wl+wr+1
+   box(t,mid,7.55,span,2.4,1.6,coal)
+   put(plane,s===58?sign:board,t-.83,mid,7.55,span,2.35,1)
    if(s===58){
     box(t,0,5.72,4.6,1.35,.5,'#0c0d10')
     for(let j=-2;j<=2;j++)for(let i=0;i<2;i++)box(t-.32,j*.83,5.42+i*.6,.42,.42,.15,i?'#5d1515':'#22ee79')
@@ -130,14 +110,15 @@ export function raceDay(scene,road,v,quality){
   for(let s=12;s<road.raw;s+=104){
    const side=rng()>.5?1:-1
    if(Math.abs(road.sample(s).k)>.022)continue
-   for(let i=-1;i<=1;i++)banner(s+6*i,side*16.6,6+rng(),side)
+   for(let i=-1;i<=1;i++)banner(s+6*i,side*(W(s+6*i,side)+.6),6+rng(),side)
   }
   for(let s=180;s<road.raw-100;s+=180){
    const side=s%360?1:-1
    if(Math.abs(road.sample(s).k)>.009)continue
-   put(plane,bands,s,side*15.5,.65,15,1,1,white,-side*Math.PI/2)
+   put(plane,bands,s,side*(W(s,side)-.1),.65,12,1,1,white,-side*Math.PI/2)
   }
-  horizon(scene,road,v,rng)
+  if(theme.night)for(let s=20;s<road.raw;s+=58){const side=Math.round(s/58)%2?1:-1,d=side*(W(s,side)+2.4);box(s,d,8.5,.34,17,.34,'#59636c');box(s,d-side*.5,16.6,.5,1.5,5,'#2b3138');put(cube,lamp,s,d-side*.85,16.5,.12,1.2,4.6)}
+  horizon(scene,road,theme,rng)
  }
  for(const [mat,{geo,items}] of batches){
   const batch=new T.InstancedMesh(geo,mat,items.length)
@@ -161,9 +142,9 @@ export function raceDay(scene,road,v,quality){
  }
 }
 
-function horizon(scene,road,v,rng){
+function horizon(scene,road,theme,rng){
  const points=[],colors=[],idx=[]
- const tall=v.id==='spielberg',height=tall?530:v.id==='monza'?140:62
+ const [height,low,high]=theme.horizon,dim=theme.night?(theme.dusk?.3:.09):1
  for(let layer=0;layer<2;layer++){
   const r=2250+layer*440
   for(let i=0;i<=360;i++){
@@ -172,7 +153,7 @@ function horizon(scene,road,v,rng){
    const k=points.length/3
    for(let j=0;j<4;j++){
     points.push(Math.sin(a)*r,j===0?-90:h*j/3,Math.cos(a)*r)
-    const col=new T.Color(layer?'#8298aa':j<2?'#557049':'#384e44').multiplyScalar(.76+rng()*.32)
+    const col=new T.Color(layer?'#8298aa':j<2?low:high).multiplyScalar(dim*.76+rng()*.32)
     colors.push(col.r,col.g,col.b)
     if(i&&j<3)idx.push(k+j-4,k+j,k+j+1,k+j-4,k+j+1,k+j-3)
    }

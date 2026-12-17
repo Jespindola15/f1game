@@ -16,7 +16,7 @@ export const teams = [
 ]
 // Pilotos ficticios.
 const names = ['M. Arrieta', 'L. Conti', 'J. Whitlock', 'K. Tanabe', 'S. Brandt', 'D. Okafor', 'P. Lacroix', 'N. Salvi', 'E. Haugen', 'R. Duarte', 'T. Moreau', 'B. Kessler', 'I. Novak', 'G. Sato', 'A. Ferreyra']
-export const levels = { Amateur: 0.9, Profesional: 0.955, Élite: 1 }
+export const levels = { Amateur: 0.9, Profesional: 0.955, Élite: 1, Adaptable: 0.94 }
 export const gridSlot = (i) => ({ s: -8 - 8 * i, d: i % 2 ? 2.9 : -2.9 })
 
 // Una sesión contiene a todos los autos. "trial" corre solo; "race" larga con semáforo.
@@ -42,11 +42,12 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
     while (used.size < teams.length && used.has(team)) team = (team + 1) % teams.length
     used.add(team)
     const skill = (levels[level] ?? 0.955) * (1 - 0.0035 * i) - 0.004 * random()
-    enter({ id: 'ai' + i, name: names[i % names.length], team, ai: true, remote: !simulateAI, compound: ['soft', 'medium', 'hard'][Math.floor(random() * 3)], think: simulateAI ? driver(line, { skill, seed: i + 1 }) : null })
+    enter({ id: 'ai' + i, name: names[i % names.length], team, ai: true, skill, remote: !simulateAI, compound: ['soft', 'medium', 'hard'][Math.floor(random() * 3)], think: simulateAI ? driver(line, { skill, seed: i + 1 }) : null })
   }
   const player = entries.find((e) => e.player)
   const S = { mode, laps, entries, player, line, phase: race ? 'grid' : 'run', t: 0, lights: 0, order: [...entries], events: [], best: 0, road }
   const marks = []
+  let tuneIn = 8, shift = 0
   const hold = 5.4 + random() * 1.6
   // Orden de parrilla: la IA más rápida adelante y las personas en el medio, salvo que se pida otro puesto.
   if (race) {
@@ -87,12 +88,21 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
       copy(e.old, c)
       if (e.remote) { e.sync?.(dt); continue }
       if (race) wake(c, cars, road)
+      if (e.retired) continue
       const cmd = frozen ? idle : e.finish && e.player ? { ...input, gas: Math.min(input.gas || 0, 0.35) } : e.ai ? e.think(c, cars, road, dt) : input
       step(c, cmd, road)
+    }
+    for (const e of entries) if (e.ai && e.think?.retired && !e.retired) { e.retired = e.car.out = true; S.events.push({ type: 'retire', name: e.name }) }
+    if (level === 'Adaptable' && S.phase === 'race' && (tuneIn -= dt) < 0) {
+      // Busca que la carrera se pelee: mide contra el rival que va a mitad del pelotón.
+      tuneIn = 4
+      const ai = S.order.filter((e) => e.ai && !e.retired), mid = ai[Math.floor(ai.length / 2)]
+      if (mid?.think) { const push = Math.max(-1, Math.min(1, (player.car.s - mid.car.s) / 250)); shift = Math.max(-0.1, Math.min(0.075, shift + push * 0.006)); for (const e of ai) e.think.skill = e.skill + shift }
     }
     if (entries.length > 1)
       for (let i = 0; i < entries.length; i++)
         for (let j = i + 1; j < entries.length; j++) {
+          if (entries[i].retired || entries[j].retired) continue
           const hit = collide(entries[i].car, entries[j].car, road)
           if (hit > 2.5 && (entries[i].player || entries[j].player)) S.events.push({ type: 'contact', with: entries[i].player ? entries[j].name : entries[i].name, v: hit })
         }
@@ -110,7 +120,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
       } else if (!race && e.clock.lap !== lap) S.events.push({ type: 'lap', entry: e })
     }
     if (race) {
-      S.order.sort((a, b) => (a.finish && b.finish ? (b.done - a.done) || a.finish - b.finish : a.finish ? -1 : b.finish ? 1 : b.car.s - a.car.s))
+      S.order.sort((a, b) => (!!a.retired - !!b.retired) || (a.finish && b.finish ? (b.done - a.done) || a.finish - b.finish : a.finish ? -1 : b.finish ? 1 : b.car.s - a.car.s))
       // Intervalo real: cuánto hace que el primero pasó por este mismo punto.
       S.order.forEach((e, i) => { e.pos = i + 1; const k = Math.floor((e.car.s + 400) / 10); if (marks[k] === undefined) marks[k] = S.t; e.gap = i && S.phase !== 'grid' ? S.t - marks[k] : 0 })
     }

@@ -1,9 +1,9 @@
 import { L, clamp } from './track.js'
-import { hitWall, freshDamage } from './collision.js'
+import { hitWall, freshDamage, LOOSE } from './collision.js'
 export const dt = 1 / 120,
   mass = 802,
   base = 3.52
-const mu = { asphalt: 1.61, kerb: 1.33, grass: 0.62, gravel: 0.79 },
+const mu = { asphalt: 1.61, kerb: 1.33, grass: 0.62, gravel: 0.79, runoff: 1.5 },
   ratios = [13.8, 10.7, 8.6, 7.25, 6.34, 5.6, 5.05, 4.62]
 export const compounds = {
   soft: { name: 'Blando', tag: 'S', color: '#ff3b3b', grip: 1.028, wear: 1.8, heat: 1.12 },
@@ -115,6 +115,8 @@ export function step(c, input, road) {
       c.d + x * Math.cos(c.e) + z * Math.sin(c.e),
     )
     w.surface = q.surface
+    // Sin rueda, esa esquina apoya en el fondo plano: roza, no tracciona ni gira.
+    const lost = dmg['w' + ((front ? 0 : 2) + (w.side > 0 ? 1 : 0))] >= LOOSE.wheel
     const bump =
       q.surface === 'kerb'
         ? 0.035 + 0.009 * Math.sin(c.s * 5)
@@ -143,13 +145,13 @@ export function step(c, input, road) {
     // La carcasa necesita rodar unos 30 cm para deformarse y generar fuerza lateral.
     w.relax += (w.alpha - w.relax) * (1 - Math.exp((-dt * Math.max(6, Math.abs(long))) / 0.3))
     const cap =
-      w.load * mu[w.surface] * (front ? 1 : 1.055) * tyre.grip * heatGrip(w.temp) * clamp(1.09 - w.load * 0.000032, 0.78, 1.05) * (1 - w.wear * 0.28)
+      w.load * mu[w.surface] * (front ? 1 : 1.055) * (lost ? 0.2 : 1) * tyre.grip * heatGrip(w.temp) * clamp(1.09 - w.load * 0.000032, 0.78, 1.05) * (1 - w.wear * 0.28)
     // Freno motor: sólo en el eje trasero y proporcional al régimen.
     const coast = front || gas > 0.04 || back ? 0 : -0.056 * c.rpm * clamp(speed / 14, 0, 1)
     const drive = front ? 0 : engine * 0.5 + coast + clamp((rear - w.omega) * 38, -1600, 1600)
     const reserve = assist ? clamp(0.94 - 3.2 * Math.abs(w.alpha), 0.32, 0.94) : 1
-    const demand = (assist ? Math.min(drive, cap * reserve) : drive) - brake * (front ? 8800 : 6700)
-    const limit = back ? -cap : assist ? -reserve * cap : -cap * 1.75
+    const demand = lost ? -0.9 * cap * Math.sign(long) * Math.min(1, Math.abs(long)) : (assist ? Math.min(drive, cap * reserve) : drive) - brake * (front ? 8800 : 6700)
+    const limit = lost ? -cap : back ? -cap : assist ? -reserve * cap : -cap * 1.75
     const slip = clamp(Math.max(limit, demand) / cap, -1.75, 1.8)
     w.slip += (slip - w.slip) * (1 - Math.exp(-dt * 34))
     const locked = !assist && brake > 0.4 && w.slip < -1.14
@@ -224,7 +226,7 @@ export function timer(length=L) {
       if (!this.time && c.u < 0.1) return
       this.time += dt
       // Las cuatro ruedas fuera de la pista anulan la vuelta.
-      if (c.wheels?.every((w) => w.surface === 'grass' || w.surface === 'gravel')) this.invalid = true
+      if (c.wheels?.every((w) => w.surface === 'grass' || w.surface === 'gravel' || w.surface === 'runoff')) this.invalid = true
       const distance = c.s - origin
       if (distance >= (this.splits.length === 0 ? (length===L?1850:length/3) : (length===L?4100:2*length/3)) && this.splits.length < 2) {
         this.splits.push(this.time)

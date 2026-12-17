@@ -60,5 +60,5 @@ test('snapshots move remote cars and survive packet loss', () => {
 test('hostile input is bounded', () => {
   assert.equal(cleanConfig({ laps: 1e9, rivals: 'x', track: 'nope' }, ['monza', 'suzuka']).laps, 20)
   assert.equal(cleanConfig({ track: 'nope' }, ['monza', 'suzuka']).track, 'suzuka')
-  assert.equal(validCar([1, 2, 3]), false); assert.equal(validCar(Array(12).fill(NaN)), false)
+  assert.equal(validCar([1, 2, 3]), false); assert.equal(validCar(Array(15).fill(NaN)), false)
 })

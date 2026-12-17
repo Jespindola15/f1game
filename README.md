@@ -1,8 +1,10 @@
 # APEX
 
-[Jugar en Netlify](https://f1-game-inibag.netlify.app/). Requiere WebGL 2. Cuatro circuitos (Suzuka 2001, Monza, Red Bull Ring y Silverstone), contrarreloj con fantasma, carreras contra IA y salas locales.
+[Jugar en Netlify](https://f1-game-inibag.netlify.app/). Requiere WebGL 2. Los 24 circuitos del calendario, seis de ellos nocturnos, contrarreloj con fantasma, carreras contra IA y salas locales.
 
-![Antes y después](docs/world-detail-update.jpg)
+![Circuitos y daños](docs/calendar-update.jpg)
+
+![Antes y después del mundo](docs/world-detail-update.jpg)
 
 ## Desarrollo
 
@@ -27,9 +29,12 @@ Con Node 22: `npm ci` y `npm run dev`. Para producción, `npm run build` y `npx 
 |---|---|
 | `src/physics.js` | Simulación a 120 Hz: neumático con pico de deriva y caída, longitud de relajación, temperatura, desgaste por compuesto, aire sucio y rebufo |
 | `src/collision.js` | Choques por impulso contra defensas y entre autos, con inercia de giro, fricción y daños |
-| `src/ai.js` | Trazada de mínima curvatura, perfil de velocidad y pilotos que adelantan y se defienden |
+| `src/ai.js` | Trazada de mínima curvatura, perfil de velocidad y pilotos con carácter propio: eligen carril, adelantan, se defienden, administran el ERS, se equivocan y abandonan si rompen |
+| `src/debris.js` | Alerones, ruedas y esquirlas que se desprenden y siguen su propia física |
+| `src/calendar.js` | Trazado, ancho, muros, escapes y desnivel de cada circuito |
 | `src/session.js` | Contrarreloj y carrera: parrilla, semáforo, intervalos, bandera y clasificación |
 | `src/net` | Salas: transporte, protocolo, estado autoritativo del anfitrión e interpolación |
+| `src/world/themes.js` | Identidad visual por sede: bioma, horario, agua, edificios, colores y banderas |
 | `src/world` | Modelos, LOD, impostores, público, personas animadas, terreno y colocación por circuito |
 | `src/ui.js` | Menú, información en pista, resultados y salas |
 
@@ -39,7 +44,7 @@ Las salas hoy usan `BroadcastChannel`: conectan ventanas del mismo navegador y n
 
 ### Modelos externos
 
-`public/world` contiene 122 modelos y 21 personas procesados. Cada circuito descarga sólo los tipos que usa y cada sector los pide al acercarse. Para regenerarlos: `cd tools/world && npm i && node fetch.mjs fuentes && node process.mjs manifest.json fuentes ../../public/world`. Las personas se convierten con `people.py` (módulo `bpy`) y `people.mjs`, y los impostores con `bake.html`. Procedencia, autor y licencia de cada uno en [CREDITS.md](CREDITS.md).
+`public/world` contiene 141 modelos y 21 personas procesados. Cada circuito descarga sólo los tipos que usa y cada sector los pide al acercarse. Para regenerarlos: `cd tools/world && npm i && node fetch.mjs fuentes && node process.mjs manifest.json fuentes ../../public/world`. Las personas se convierten con `people.py` (módulo `bpy`) y `people.mjs`, y los impostores con `bake.html`. Procedencia, autor y licencia de cada uno en [CREDITS.md](CREDITS.md).
 
 ### Rendimiento medido
 
@@ -47,10 +52,12 @@ Promedio y máximo de 14 puntos por vuelta, perfil Equilibrado:
 
 | Circuito | Draw calls | Miles de triángulos |
 |---|---|---|
-| Suzuka | 243 / 417 | 703 / 938 |
-| Monza | 123 / 191 | 778 / 1148 |
-| Red Bull Ring | 126 / 162 | 781 / 1074 |
-| Silverstone | 125 / 162 | 760 / 1130 |
+| Suzuka | 258 / 432 | 704 / 939 |
+| Monza | 142 / 210 | 785 / 1155 |
+| Mónaco | 137 / 177 | 590 / 795 |
+| Singapur | 145 / 204 | 695 / 863 |
+| Spa | 147 / 175 | 854 / 1141 |
+| Las Vegas | 129 / 173 | 724 / 893 |
 
 La escena cuesta 0,1 ms de CPU por cuadro y la simulación de 10 autos otros 0,1 ms. Si el equipo no llega a 60 FPS, la resolución interna baja de a pasos hasta 65 %.
 
@@ -68,6 +75,6 @@ RB22, Suzuka y cielo HDR provienen del repositorio. Los archivos originales cons
 
 ## Trazados
 
-Los enlaces directos son /?track=monza, /?track=spielberg y /?track=silverstone. Cada pista guarda su récord por separado.
+El enlace directo es `/?track=` más el identificador de `src/calendar.js` (por ejemplo `/?track=monaco`). Cada pista guarda su récord por separado. Después de cambiar un trazado hay que correr `node tools/outlines.mjs` para rehacer los dibujos del menú.
 
-Los tres trazados proceden de [F1 Circuits](https://github.com/bacinger/f1-circuits) de Tomislav Bacinger bajo licencia MIT (public/LICENSE-circuit.txt). El juego proyecta las coordenadas, suaviza y ajusta cada línea a la longitud indicada. Las elevaciones, anchuras y sectores por tercios son aproximaciones. Los edificios y elementos característicos siguen referencias reales, sin ser una reproducción a escala. Las ubicaciones de salida corresponden al inicio de los datos, que puede diferir de la parrilla actual.
+Salvo Suzuka, los trazados proceden de [F1 Circuits](https://github.com/bacinger/f1-circuits) de Tomislav Bacinger bajo licencia MIT (public/LICENSE-circuit.txt). El juego proyecta las coordenadas, suaviza y ajusta cada línea a la longitud oficial. El desnivel de los veinte circuitos nuevos sale de datos de elevación satelital, atenuados en ciudades donde los edificios los ensucian. Anchos, muros, escapes y sectores por tercios son aproximaciones, y en Bakú y Yeda se separaron tramos que en el plano casi se tocan. Los edificios y elementos característicos siguen referencias reales, sin ser una reproducción a escala.

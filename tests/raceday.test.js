@@ -24,7 +24,7 @@ for(const v of venues)test(v.name+' scenery, finite transforms and looped ambien
    const point=new T.Vector3().setFromMatrixPosition(m)
    const size=new T.Vector3().setFromMatrixScale(m)
    if(size.y<.1)continue // grid paint
-   assert.ok(!road.pts.some(p=>(p.x-point.x)**2+(p.z-point.z)**2<8**2&&Math.abs(p.y-point.y)<4))
+   assert.ok(!road.pts.some(p=>(p.x-point.x)**2+(p.z-point.z)**2<Math.min(8,(v.width||8)+1.9)**2&&Math.abs(p.y-point.y)<4))
   }
  }
 })

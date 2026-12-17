@@ -54,3 +54,31 @@ test('rooms: create, code, leave', async ({ page }) => {
   await expect(page.locator('#createroom')).toBeVisible()
   expect(errors).toEqual([])
 })
+test('wheels spin true and broken parts come off', async ({ page }) => {
+  const errors = watch(page)
+  await page.goto('/?track=monaco&test=1&still=1')
+  await page.waitForFunction('window.apex', null, { timeout: 150000 })
+  const r = await page.evaluate(() => {
+    const A = window.apex, car = A.S.player.car, root = A.scene.getObjectByName('RB22'), out = { runout: [], loose: 0 }
+    A.drive(); A.frame()
+    // Distancia de la cara externa al plano medio, en un punto fijo del aire, mientras la rueda gira.
+    const V = root.position.constructor
+    for (const name of ['FL', 'FR', 'RL', 'RR']) {
+      const spin = root.getObjectByName(name).getObjectByName('Spin'), tilt = spin.parent, tyre = spin.children[0], p = tyre.geometry.attributes.position, v = new V(), bins = Array.from({ length: 24 }, () => [1e9, -1e9])
+      spin.rotation.x = 0; root.updateMatrixWorld(true)
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const radius = Math.hypot(v.y, v.z); if (radius < 0.3) continue; const b = bins[Math.floor((Math.atan2(v.z, v.y) / Math.PI + 1) * 11.99)]; b[0] = Math.min(b[0], v.x); b[1] = Math.max(b[1], v.x) }
+      const ok = bins.filter((b) => b[0] < 1e8), mid = ok.map((b) => (b[0] + b[1]) / 2)
+      out.runout.push(Math.max(...mid) - Math.min(...mid)); out.tilt = [...(out.tilt || []), tilt.rotation.z]
+    }
+    car.damage.wl = car.damage.rear = car.damage.w1 = 1; car.hits++
+    A.frame()
+    A.scene.traverse((o) => { if (o.parent === A.scene && o.isGroup && o.getObjectByProperty("isMesh", true) && o.position.distanceTo(root.position) < 6 && o !== root) out.loose++ })
+    out.hidden = !root.getObjectByName('FR').getObjectByName('Camber').visible
+    return out
+  })
+  console.log(JSON.stringify(r))
+  for (const x of r.runout) expect(x).toBeLessThan(0.004)
+  expect(Math.abs(r.tilt[0])).toBeGreaterThan(0.04)
+  expect(r.hidden).toBe(true); expect(r.loose).toBeGreaterThanOrEqual(3)
+  expect(errors).toEqual([])
+})

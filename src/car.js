@@ -1,10 +1,12 @@
 import * as T from 'three'
+import {LOOSE} from './collision.js'
 import {vec,mesh,group,canvas} from './art.js'
 function baked(o){
  const g=o.geometry.clone().applyMatrix4(o.matrixWorld)
  g.computeBoundingBox()
  return g
 }
+const NOISE='float h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}float noise3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}\n'
 // Recorta una rueda del modelo original: triángulos cuyo centro cae en un cuadrante.
 function corner(o,side,front){
  const g=o.geometry,p=g.attributes.position,I=g.index,v=vec(),pos=[],nor=[],uv=[],idx=[],map=new Map(),normal=new T.Matrix3().getNormalMatrix(o.matrixWorld),n=vec()
@@ -33,8 +35,26 @@ function bandTexture(map,rgb){
  x.putImageData(im,0,0)
  const t=new T.CanvasTexture(c);t.flipY=map.flipY;t.wrapS=map.wrapS;t.wrapT=map.wrapT;t.colorSpace=T.SRGBColorSpace;t.anisotropy=8;return t
 }
+// Zonas desprendibles en coordenadas del auto: alerón delantero en dos mitades y alerón trasero.
+export const region=(x,y,z)=>z<-2.32&&y<.42&&Math.abs(x)>.13?(x<0?1:2):z>1.98&&y>.5?3:0
+export const CAMBER=2.9*Math.PI/180
+// Superficie de revolución con el color promedio de la rueda: a alta velocidad
+// reemplaza letras y radios, que a 60 Hz se verían saltar.
+function spunFace(cut,side,radius){
+ const N=22,prof=new Float32Array(N).fill(-9),sum=Array.from({length:N},()=>[0,0,0,0]),cache=new Map()
+ for(const [m,g] of cut){
+  const p=g.attributes.position,u=g.attributes.uv,n=g.attributes.normal
+  if(m.map?.image&&!cache.has(m)){const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d',{willReadFrequently:true});x.drawImage(m.map.image,0,0,256,256);cache.set(m,x.getImageData(0,0,256,256).data)}
+  const px=cache.get(m)
+  for(let i=0;i<p.count;i++){const k=Math.min(N-1,Math.floor(Math.hypot(p.getY(i),p.getZ(i))/radius*N)),x=p.getX(i)*side;if(x>prof[k])prof[k]=x
+   if(px&&n.getX(i)*side>.35&&x>.04){const a=u.getX(i),b=u.getY(i),q=(Math.floor((b-Math.floor(b))*255)*256+Math.floor((a-Math.floor(a))*255))*4;for(let j=0;j<3;j++)sum[k][j]+=(px[q+j]/255)**2.2;sum[k][3]++}}
+ }
+ for(let k=1;k<N;k++)if(prof[k]<-1)prof[k]=prof[k-1]
+ const pos=[],col=[],idx=[],S=40;for(let k=0;k<N;k++)for(let j=0;j<=S;j++){const a=j/S*Math.PI*2,R=(k+.5)/N*radius,c=sum[k];pos.push(side*(prof[k]+.004),Math.cos(a)*R,Math.sin(a)*R);for(let q=0;q<3;q++)col.push(c[3]?c[q]/c[3]*.8:.012);if(k&&j){const i=k*(S+1)+j;idx.push(i-S-2,i-1,i-S-1,i-S-1,i-1,i)}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals();return g
+}
 export function createCar(scene,{rb,parts}){
- const wreck={value:new T.Vector3()}
+ const wreck={value:new T.Vector4()},scars={value:new T.Vector4()}
  const root=group(scene,'RB22'),chassis=group(root,'Chassis')
  chassis.add(rb);rb.rotation.y=Math.PI;rb.position.set(0,.027,-.10)
  // Apply the yaw above the original GLB's X conversion, not on its mesh.
@@ -49,13 +69,28 @@ export function createCar(scene,{rb,parts}){
   if(/glass|mirror/.test(m.name)){m.roughness=.06;m.metalness=.6}
   if(/carbon/.test(m.name)){m.roughness=Math.min(m.roughness,.5);m.envMapIntensity=1.15}
   // Los alerones se doblan según el daño (ejes locales del GLB: y adelante, -z arriba).
+  const paintwork=/paint|decals|number|carbon|detail/.test(m.name)
   m.onBeforeCompile=s=>{
-   s.uniforms.wreck=wreck
-   s.vertexShader='uniform vec3 wreck;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;
-    float nose=smoothstep(1.95,2.75,position.y)*wreck.x;
-    transformed.z+=nose*(.09+.09*sin(position.x*4.3+.8));transformed.y-=nose*.2*abs(position.x);transformed.x+=nose*.05*sin(position.y*9.);
-    float tail=smoothstep(-1.75,-2.35,position.y)*smoothstep(-.62,-.85,position.z)*wreck.y;
-    transformed.z+=tail*(.1+.17*position.x);transformed.y-=tail*.07;`)
+   s.uniforms.wreck=wreck;s.uniforms.scars=scars
+   s.vertexShader='uniform vec4 wreck,scars; varying vec3 vBody;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;vBody=position;
+    float half_=position.x>0.?wreck.x:wreck.y;
+    float nose=smoothstep(1.95,2.75,position.y)*half_;
+    transformed.z+=nose*(.1+.34*abs(position.x));transformed.y-=nose*.3*abs(position.x);transformed.x+=nose*.06*sin(position.y*9.);
+    float tail=smoothstep(-1.75,-2.35,position.y)*smoothstep(-.62,-.85,position.z)*wreck.z;
+    transformed.z+=tail*(.1+.2*position.x);transformed.y-=tail*.12;
+    // Abolladuras: hundimientos irregulares en el costado golpeado.
+    float flank=smoothstep(.28,.5,abs(position.x))*(1.-smoothstep(1.5,2.2,abs(position.y)))*(position.x>0.?scars.z:scars.w);
+    float lump=sin(position.y*7.3+1.)*sin(position.z*11.+position.y*3.)*.5+.5;
+    transformed.x-=sign(position.x)*flank*lump*.075;transformed.z+=flank*lump*.02;`)
+   if(paintwork)s.fragmentShader='uniform vec4 wreck,scars; varying vec3 vBody;\n'+NOISE+s.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+    float at=max(max(smoothstep(1.2,2.6,vBody.y)*(vBody.x>0.?scars.x:scars.y),smoothstep(-1.2,-2.2,vBody.y)*wreck.w),smoothstep(.2,.55,abs(vBody.x))*(vBody.x>0.?scars.z:scars.w));
+    at=clamp(at*1.15,0.,1.);
+    float scrape=noise3(vec3(vBody.x*16.,vBody.y*3.2,vBody.z*95.))*.66+noise3(vBody*vec3(70.,40.,70.))*.34;
+    float chip=smoothstep(1.02-at*.72,1.07-at*.72,scrape);
+    float smear=smoothstep(.95-at*.6,1.15-at*.6,noise3(vec3(vBody.x*3.,vBody.y*1.1,vBody.z*7.)+4.))*.6;
+    diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*.32+vec3(.035,.03,.026),smear*step(.02,at));
+    diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(.018),vec3(.2,.2,.21),step(.72,noise3(vBody*130.))),chip*step(.02,at));`)
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.92,max(chip,smear));')
   }
  })
  parts.updateMatrixWorld(true)
@@ -85,16 +120,21 @@ export function createCar(scene,{rb,parts}){
   if(native){
    const cut=own.map(o=>[o.material,corner(o,side,front)]).filter(([,g])=>g.index.count)
    const size=new T.Box3();for(const [m,g] of cut)if(/sidewall/.test(m.name))size.union(g.boundingBox)
-   const mid=size.getCenter(vec()),radius=(size.max.y-size.min.y)/2
-   const hub=group(root,['FL','FR','RL','RR'][i],mid.x,radius,mid.z),rack=group(hub,'Steer'),spin=group(rack,'Spin')
+   const mid=size.getCenter(vec()),lean=front?side*CAMBER:0
+   const hub=group(root,['FL','FR','RL','RR'][i],mid.x,.35,mid.z),rack=group(hub,'Steer'),tilt=group(rack,'Camber'),spin=group(tilt,'Spin')
+   // La caída va en un nodo que no gira. Si queda dentro de la malla, la rueda bambolea.
+   tilt.rotation.z=lean;let radius=0
    cut.sort(([a])=>/sidewall/.test(a.name)?-1:1)
+   for(const [,g] of cut){g.translate(-mid.x,-mid.y,-mid.z);g.rotateZ(-lean);g.computeBoundingBox();radius=Math.max(radius,g.boundingBox.max.y)}
+   hub.position.y=radius
    for(const [m,g] of cut){
-    g.translate(-mid.x,-mid.y,-mid.z);let mat=m
+    let mat=m
     if(/discs/.test(m.name)){mat=m.clone();mat.emissive=new T.Color('#ff5a14');mat.emissiveIntensity=0;heat[i]=mat}
     if(/sidewall/.test(m.name)){mat=m;mat.roughness=.86;mat.metalness=0;mat.envMapIntensity=.55;if(!rubber.includes(mat))rubber.push(mat)}
     mesh(spin,g,mat)
    }
-   axle.push({hub,rack,spin,radius})
+   const blur=mesh(tilt,new T.BufferGeometry(),new T.MeshStandardMaterial({vertexColors:true,roughness:.85,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));blur.castShadow=false;blur.visible=false
+   axle.push({hub,rack,tilt,spin,radius,blur,lean,face:()=>{blur.geometry.dispose();blur.geometry=spunFace(cut,side,radius)}})
    continue
   }
   const hub=group(root,['FL','FR','RL','RR'][i],side*.804,.355,front?-1.86:1.66)
@@ -107,8 +147,27 @@ export function createCar(scene,{rb,parts}){
   axle.push({hub,rack,spin,radius:.355})
  }
  if(native)for(const o of own)o.removeFromParent()
+ // Separa las piezas que pueden soltarse compartiendo los mismos vértices.
+ const loose={1:[],2:[],3:[]}
+ if(native){const list=[];rb.traverse(o=>o.isMesh&&list.push(o))
+  for(const o of list){const p=o.geometry.attributes.position,I=o.geometry.index,v=vec(),R=new Uint8Array(p.count),sets=[[],[],[],[]]
+   for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).applyMatrix4(o.matrixWorld);R[i]=region(v.x,v.y,v.z)}
+   for(let i=0;i<I.count;i+=3){const a=I.getX(i),b=I.getX(i+1),c=I.getX(i+2),q=R[a]===R[b]||R[a]===R[c]?R[a]:R[b];sets[q].push(a,b,c)}
+   if(!sets[1].length&&!sets[2].length&&!sets[3].length)continue
+   for(const k of [1,2,3]){if(!sets[k].length)continue;const g=new T.BufferGeometry();for(const n in o.geometry.attributes)g.setAttribute(n,o.geometry.attributes[n]);g.setIndex(sets[k]);const part=new T.Mesh(g,o.material);part.castShadow=part.receiveShadow=true;part.position.copy(o.position);part.quaternion.copy(o.quaternion);part.scale.copy(o.scale);o.parent.add(part);loose[k].push(part)}
+   o.geometry.setIndex(sets[0])}
+ }
+ const gone={1:false,2:false,3:false,w0:false,w1:false,w2:false,w3:false},shed=[]
+ // Copia una pieza en coordenadas del mundo para que siga sola.
+ function detach(key){
+  const src=typeof key==='number'?loose[key]:[axle[+key[1]].spin],g=new T.Group(),box=new T.Box3();root.updateMatrixWorld(true)
+  for(const o of src){const c=o.clone(true);c.applyMatrix4(new T.Matrix4());o.matrixWorld.decompose(c.position,c.quaternion,c.scale);g.add(c)}
+  if(typeof key==='number'){for(const o of src)if(o.geometry.index.count){const p=o.geometry.attributes.position,I=o.geometry.index,v=vec();for(let i=0;i<I.count;i+=9)box.expandByPoint(v.fromBufferAttribute(p,I.getX(i)).applyMatrix4(o.matrixWorld))}}else box.setFromCenterAndSize(axle[+key[1]].hub.getWorldPosition(vec()),vec(.4,.7,.7))
+  const mid=box.getCenter(vec());for(const c of g.children)c.position.sub(mid);g.position.copy(mid)
+  return {key,g,size:box.getSize(vec())}
+ }
  const art=rubber[0]?.map,bandCache={}
- function setCompound(name){if(!art?.image)return;bandCache[name]??=name==='soft'?art:bandTexture(art,bands[name]);for(const m of rubber)m.map=bandCache[name]}
+ function setCompound(name){if(!art?.image)return;bandCache[name]??=name==='soft'?art:bandTexture(art,bands[name]);for(const m of rubber)m.map=bandCache[name];for(const a of axle)a.face?.()}
  const dashboard=group(chassis,'W11',0,.591,-.773)
  const wheel=steering.geometry
  wheel.rotateX(Math.PI/2);wheel.computeBoundingBox()
@@ -123,16 +182,25 @@ export function createCar(scene,{rb,parts}){
  ao.castShadow=false;ao.rotation.x=-Math.PI/2
  let last=''
  function animate(c){
-  if(c.damage)wreck.value.set(c.damage.front,c.damage.rear,0)
+  if(c.damage){const d=c.damage
+   wreck.value.set(d.wl,d.wr,d.rear,Math.max(d.rear,d.engine));scars.value.set(d.wl,d.wr,d.left,d.right)
+   const now={1:d.wl>=LOOSE.wing,2:d.wr>=LOOSE.wing,3:d.rear>=LOOSE.rear};for(let i=0;i<4;i++)now['w'+i]=d['w'+i]>=LOOSE.wheel
+   for(const k in now){if(now[k]===gone[k])continue;const key=k.length===1?+k:k
+    if(now[k]&&native)shed.push(detach(key))
+    gone[k]=now[k];if(key in loose)for(const o of loose[key])o.visible=!now[k];else if(axle[+k[1]].tilt)axle[+k[1]].tilt.visible=!now[k]}
+  }
   dashboard.rotation.z=-Math.atan(c.steer*7)*1.4
   chassis.rotation.x=-c.ax*.00076;chassis.rotation.z=c.ay*.0007
-  chassis.position.y=-Math.min(.02,c.u*c.u*.000003)
+  chassis.position.y=-Math.min(.02,c.u*c.u*.000003)-(gone.w0+gone.w1+gone.w2+gone.w3?.06:0);if(native&&(gone.w0||gone.w1||gone.w2||gone.w3)){chassis.rotation.z+=((gone.w0+gone.w2)-(gone.w1+gone.w3))*.035;chassis.rotation.x+=((gone.w2+gone.w3)-(gone.w0+gone.w1))*.016}
   for(let i=0;i<4;i++){
    const w=c.wheels[i],{hub,rack,spin}=axle[i]
    hub.position.y=axle[i].radius+Math.max(0,w.travel-w.load/110000)
    if(heat[i])heat[i].emissiveIntensity=Math.max(0,(w.brake-480)/260)
    rack.rotation.y=-w.angle
    spin.rotation.x=-w.spin
+   const {tilt,blur,lean}=axle[i]
+   if(tilt&&c.damage){const bent=c.damage['w'+i];tilt.rotation.z=lean-(i%2?1:-1)*bent*.16;rack.rotation.y=-w.angle+bent*.07*(i%2?1:-1)}
+   if(blur){const f=Math.min(1,Math.max(0,(Math.abs(w.omega)-58)/55));blur.visible=f>.02;blur.material.opacity=f*.9}
   }
   const km=Math.round(c.u*3.6),rpm=Math.round(c.rpm/100),key=[km,c.gear,rpm].join()
   if(key===last)return
@@ -141,5 +209,5 @@ export function createCar(scene,{rb,parts}){
   ctx.fillStyle='white';ctx.font='bold 146px Arial';ctx.fillText(c.gear,14,155);ctx.font='bold 84px Arial';ctx.fillText(km,130,112)
   ctx.fillStyle='#60ffdf';ctx.font='bold 32px Arial';ctx.fillText(rpm*100+' RPM',134,167);screen.needsUpdate=true
  }
- return {root,axle,dashboard,animate,setCompound}
+ return {root,axle,dashboard,animate,setCompound,shed}
 }
