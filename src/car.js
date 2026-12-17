@@ -25,7 +25,7 @@ function corner(o,side,front){
  out.setAttribute('position',new T.Float32BufferAttribute(pos,3));out.setAttribute('normal',new T.Float32BufferAttribute(nor,3));out.setAttribute('uv',new T.Float32BufferAttribute(uv,2));out.setIndex(idx);out.computeBoundingBox()
  return out
 }
-const bands={soft:[255,48,48],medium:[255,208,40],hard:[240,244,248]}
+const bands={soft:[255,48,48],medium:[255,208,40],hard:[240,244,248],inter:[58,205,92],wet:[58,128,235]}
 // El flanco original es rojo: se recolorea la banda según el compuesto.
 function bandTexture(map,rgb){
  const src=map.image,c=document.createElement('canvas');c.width=c.height=1024

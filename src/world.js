@@ -8,13 +8,13 @@ import {vec} from './art.js'
 import {MOODS,moodOf,solar,patchShaders,createSky,horizonTone} from './gfx/atmosphere.js'
 import {createSunlight} from './gfx/sunlight.js'
 import {tarmac,turf} from './gfx/ground.js'
-export function world(scene,renderer,road,options,{circuit,sky,skyMap,maps},venue){
+export function world(scene,renderer,road,options,{circuit,sky,skyMap,env2,skyMap2,maps},venue){
  const theme=THEMES[venue.id],quality=options.vegetation,level=options.materials,kind=moodOf(theme),mood=MOODS[kind],{dir,turn}=solar(kind),tone=horizonTone(kind)
  patchShaders(dir,mood.glow,mood.basic)
  sky.mapping=T.EquirectangularReflectionMapping
  scene.environment=sky;scene.environmentIntensity=kind==='night'?.36:kind==='dusk'?.62:1;scene.environmentRotation.y=turn
  scene.fog=new T.FogExp2(tone,(theme.haze?.0009+theme.haze*.25:.00105)*mood.density)
- const dome=createSky(scene,kind,skyMap,dir,turn,tone)
+ const dome=createSky(scene,kind,skyMap,dir,turn,tone.clone(),skyMap2)
  // El cielo ilumina desde arriba y el suelo devuelve parte del sol: las dos mitades salen del HDRI.
  const hemi=new T.HemisphereLight(new T.Color(...mood.fill),new T.Color(...mood.bounce),1);scene.add(hemi)
  const sunlight=createSunlight(scene,renderer,dir,mood),sun=sunlight.near
@@ -66,5 +66,5 @@ export function world(scene,renderer,road,options,{circuit,sky,skyMap,maps},venu
  const ambience=raceDay(scene,road,venue,quality,tone,mood.basic)
  const land=venue?.file?terrain(scene,road,venue,surfaces.grass,level):null
  const tick=(position,now,s)=>{land?.tick(now*.001);spin?.(now);return ambience(now,s)}
- return {tick,land,sun,surfaces,sunlight,dome,kind}
+ return {tick,land,sun,surfaces,sunlight,dome,kind,hemi,env2}
 }

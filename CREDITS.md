@@ -178,6 +178,20 @@ Licencias: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC0 1.0](
 | windmill | [Windmill01](https://sketchfab.com/3d-models/b6608e5aa5f741db8bae554d4827f65c) | pigfinite | CC BY 4.0 | 5525 → 3516 |
 | arab_city | [Arabic+city](https://sketchfab.com/3d-models/d0a2441fb98f4ed68f7a9f49492815e7) | 3laa.alrfooh | CC BY 4.0 | 171671 → 8559 |
 | ferris_wheel | [Ferris Wheel](https://sketchfab.com/3d-models/217ecd30faa54f20b03d8f0ad9ece9ee) | KaitlynAndrus | CC BY 4.0 | 50912 → 11784 |
+| mosque_blue | [Shah Alam, Blue Mosque](https://sketchfab.com/3d-models/3c61f7edc9d6436db22722b37dfdb696) | upto21 | CC BY 4.0 | 68228 → 28088 |
+| mosque_gold | [Mosque Cami](https://sketchfab.com/3d-models/91a3f0479b0e414485f65ce246af3574) | askardes | CC BY 4.0 | 183608 → 25999 |
+| church | [Neo Gothic Church](https://sketchfab.com/3d-models/37433005b0de43acaefa22fc8f5d0c32) | NienkeSt | CC BY 4.0 | 14591 → 12000 |
+| flats_red | [Apartment building and shop](https://sketchfab.com/3d-models/3765e750a77e4ddfa58bae42a2c6bb4c) | swjeta | CC BY 4.0 | 20933 → 15999 |
+| flats_tower | [Public library and apartment building](https://sketchfab.com/3d-models/9c8a3c2eb7a04dd7a1248dcf6eb5bcfe) | swjeta | CC BY 4.0 | 15495 → 12000 |
+| container_red | [Shipping Container](https://sketchfab.com/3d-models/5e5d7fab2bb24ec998c52b3bf3ffc7d3) | PatrikL | CC BY 4.0 | 6738 → 2542 |
+| container_blue | [Shipping Container](https://sketchfab.com/3d-models/7671b3e8ec374e2db75823f35384c275) | RMaull2002 | CC BY 4.0 | 2474 → 2399 |
+| racing_boat | [My Speed Boat...](https://sketchfab.com/3d-models/d10195be58b74ba98a047a97c31c446e) | MeRockNRollin | CC BY 4.0 | 64183 → 4793 |
+| jet_ski | [Travel jetski](https://sketchfab.com/3d-models/23e4027a42974d88b593c86abd3aff57) | 3DWorkbench | CC BY 4.0 | 25980 → 5999 |
+| beach_umbrella | [Beach umbrella](https://sketchfab.com/3d-models/bc2b553cf87142ada6a721e73d3d96b8) | damien59492 | CC BY 4.0 | 4992 → 1600 |
+| patio_umbrella | [Beach Umbrella](https://sketchfab.com/3d-models/e0c0ad33836d488da98ba8c4f807b1fe) | yacin_cheffai | CC BY 4.0 | 9192 → 1800 |
+| sun_lounger | [Summer lounger](https://sketchfab.com/3d-models/09f0f9801f354224a9c05b993a78ca0b) | 3DWorkbench | CC BY 4.0 | 16904 → 3500 |
+| garden_pavilion | [chinese pagoda](https://sketchfab.com/3d-models/0f3fd2f1d76d47aca7800045bdebad99) | protima | CC BY 4.0 | 57306 → 11864 |
+| wood_chapel | [Karelian Orthodox Chapel](https://sketchfab.com/3d-models/0dbc0ad6c0e5447cb817711f2167f76f) | andrea.notarstefano | CC BY 4.0 | 111233 → 13808 |
 
 ## Cielos
 

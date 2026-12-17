@@ -82,7 +82,7 @@ export function createProbe(renderer, scene) {
       hide(true)
       if (!primed || U.probePosB.value.distanceToSquared(car.position) > 4900) {
         // Salto de lugar (largada, recuperación): se rehace entero.
-        U.probeOn.value = 0; shown = old = 0; write = 1; face = 0; age = 1; primed = true
+        U.probeOn.value = 0; U.probeA.value = U.probeB.value = cubes[1].texture; shown = old = 0; write = 1; face = 0; age = 1; primed = true
         place(0, car, 0); for (let f = 0; f < 6; f++) shoot(0, f)
         show(); U.probeMix.value = U.probeOn.value = 1
       } else {

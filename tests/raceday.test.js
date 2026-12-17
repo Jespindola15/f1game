@@ -2,13 +2,13 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
 import {raceDay} from '../src/raceday.js'
-import {venues,layout} from '../src/calendar.js'
+import {venues,layout,roadOf} from '../src/calendar.js'
 import {track} from '../src/track.js'
 import fs from 'node:fs'
 
 for(const v of venues)test(v.name+' scenery, finite transforms and looped ambience',()=>{
  const data=JSON.parse(fs.readFileSync(v.file?'public/layouts/'+v.file+'.geojson':'public/contact.json'))
- const road=track(v.file?layout(v,data):data)
+ const road=roadOf(v,data)
  const scene=new T.Scene()
  globalThis.document={createElement:()=>({getContext:()=>new Proxy({},{get:()=>()=>{}})})}
  const tick=raceDay(scene,road,v,1)

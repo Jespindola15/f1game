@@ -22,7 +22,7 @@ function cloth(map,clock){
 }
 export function raceDay(scene,road,v,quality,air,day=1){
  const rng=random(313+v.id.length),clock={value:0},theme=THEMES[v.id]
- const [primary,accent]=theme.colors,[title,country]=theme.words,W=(s,side)=>v.file?road.sample(s,side).wall:16
+ const [primary,accent]=theme.colors,[title,country]=theme.words,W=(s,side)=>v.file?road.outer(s,side):16,P=road.pit,G=(s,side)=>P&&side===P.side&&P.at(s)?.sep?P.wall-.8:W(s,side)
  const cube=new T.BoxGeometry(),plane=new T.PlaneGeometry(),fabric=new T.PlaneGeometry(1,1,12,4)
  const solid=new T.MeshLambertMaterial(),basic=map=>new T.MeshBasicMaterial({map,side:T.DoubleSide})
  const national=cloth(flag(theme.flag),clock)
@@ -96,10 +96,10 @@ export function raceDay(scene,road,v,quality,air,day=1){
    while(Math.abs(road.sample(t).k)>.003&&t<s+180)t+=10
    if(t>=s+180)continue
    for(const side of [-1,1]){
-    box(t,side*(W(t,side)+1),3.8,1.1,7.6,1.45,coal)
-    box(t,side*(W(t,side)+1),1.3,1.3,2.6,1.7,primary)
+    box(t,side*(G(t,side)+1),3.8,1.1,7.6,1.45,coal)
+    box(t,side*(G(t,side)+1),1.3,1.3,2.6,1.7,primary)
    }
-   const wl=W(t,-1)+1,wr=W(t,1)+1,mid=(wr-wl)/2,span=wl+wr+1
+   const wl=G(t,-1)+1,wr=G(t,1)+1,mid=(wr-wl)/2,span=wl+wr+1
    box(t,mid,7.55,span,2.4,1.6,coal)
    put(plane,s===58?sign:board,t-.83,mid,7.55,span,2.35,1)
    if(s===58){

@@ -6,7 +6,7 @@ export function createRoom(transport, { code = null, host = false, config = {}, 
   const listeners = new Set(), me = cleanPlayer({ ...player, id: transport.id })
   code = cleanCode(code) || makeCode()
   const state = resume ? structuredClone(resume) : { v: VERSION, code, host: host ? me.id : null, phase: 'lobby', config: cleanConfig(config), players: host ? [me] : [], rev: 0 }
-  if (resume) { const mine = state.players.find((p) => p.id === me.id); if (mine) Object.assign(mine, { loaded: false }); state.phase = state.phase === 'race' ? 'loading' : state.phase }
+  if (resume) { const mine = state.players.find((p) => p.id === me.id); if (mine) Object.assign(mine, { loaded: false, qt: null }); state.phase = state.phase === 'race' ? 'loading' : state.phase }
   const seen = new Map(), chat = []
   let closed = false, lastBeat = 0, gone = 0, lastHost = transport.now(), joined = host || !!resume
   const isHost = () => state.host === me.id
@@ -39,7 +39,7 @@ export function createRoom(transport, { code = null, host = false, config = {}, 
       Object.assign(state, other); lastHost = transport.now()
       if (find(me.id)) joined = true
       else if (joined) { emit('kicked'); return }
-      if (before !== state.phase && state.phase === 'loading') me.loaded = false
+      if (before !== state.phase && state.phase === 'loading') { me.loaded = false; me.qt = null }
       emit('state', state)
       if (before !== state.phase) emit('phase', state.phase)
       // Por si el aviso de largada se perdió en un corte breve.
@@ -49,13 +49,13 @@ export function createRoom(transport, { code = null, host = false, config = {}, 
       if (known) Object.assign(known, { ...p, ready: known.ready, team: known.team })
       else if (state.players.length >= MAX_PLAYERS) return send('refused', { to: m.from, why: 'La sala está llena' })
       else if (state.phase !== 'lobby') return send('refused', { to: m.from, why: 'La carrera ya empezó' })
-      else { while (state.players.some((q) => q.team === p.team) && state.players.length < 10) p.team = (p.team + 1) % 10; state.players.push(p); emit('joined', p) }
+      else { while (state.players.some((q) => q.team === p.team) && state.players.length < 11) p.team = (p.team + 1) % 11; state.players.push(p); emit('joined', p) }
       publish()
     } else if (m.t === 'patch' && isHost() && find(m.from)) {
       const p = find(m.from); Object.assign(p, cleanPlayer({ ...p, ...m.player, id: p.id })); publish(); begin()
     } else if (m.t === 'beat' && isHost()) {
       // El pulso repite si ya cargó: el pedido original se pierde si el anfitrión estaba recargando.
-      const p = find(m.from); if (p && m.loaded && !p.loaded && state.phase === 'loading') { p.loaded = true; publish(); begin() }
+      const p = find(m.from); if (p && m.loaded && !p.loaded && state.phase === 'loading') { p.loaded = true; if (m.qt != null) p.qt = cleanPlayer({ qt: m.qt }).qt; publish(); begin() }
     } else if (m.t === 'refused' && m.to === me.id) emit('refused', m.why)
     else if (m.t === 'leave') { if (m.from === state.host) lastHost = -Infinity; drop(m.from); elect() }
     else if (m.t === 'chat' && find(m.from)) say(find(m.from).name, m.text)
@@ -73,12 +73,14 @@ export function createRoom(transport, { code = null, host = false, config = {}, 
   // Cuando todos cargaron el circuito, el anfitrión fija el instante común de largada.
   function begin() {
     if (!isHost() || state.phase !== 'loading' || !state.players.every((p) => p.loaded)) return
-    const m = { at: transport.now() + 1200, seed: 1 + Math.floor(Math.random() * 1e6) }
+    const m = { at: transport.now() + 1200, seed: 1 + Math.floor(Math.random() * 1e6), order: (state.config.quali && api.grid?.()) || null }
     state.phase = 'race'; state.go = m; send('go', m); publish(); started(m)
   }
   transport.open('lobby'); transport.open(code)
   if (!host && !resume) send('join', { player: me })
-  return {
+  const api = {
+    // La aplicación del anfitrión arma la parrilla con los tiempos de clasificación.
+    grid: null,
     code, state, chat, me: () => find(me.id) || me, isHost,
     on: (f) => { listeners.add(f); return () => listeners.delete(f) },
     update() {
@@ -87,18 +89,21 @@ export function createRoom(transport, { code = null, host = false, config = {}, 
       lastBeat = now
       if (!joined) return send('join', { player: me })
       if (isHost()) { send('state', { state }); announce(); for (const p of [...state.players]) if (p.id !== me.id && now - (seen.get(p.id) ?? (seen.set(p.id, now), now)) > patience()) drop(p.id); begin() }
-      else { send('beat', { loaded: me.loaded }); elect() }
+      else { send('beat', { loaded: me.loaded, qt: me.qt }); elect() }
     },
     patch(data) { if (isHost()) { Object.assign(find(me.id), cleanPlayer({ ...find(me.id), ...data, id: me.id })); publish(); begin() } else { Object.assign(me, data); const p = find(me.id); if (p) Object.assign(p, data); send('patch', { player: data }); emit('state', state) } },
     configure(c, tracks) { if (!isHost() || state.phase !== 'lobby') return; state.config = cleanConfig({ ...state.config, ...c }, tracks); state.players.forEach((p) => { if (p.id !== me.id) p.ready = false }); publish() },
     canStart: () => isHost() && state.phase === 'lobby' && state.players.every((p) => p.ready || p.id === state.host),
-    start() { if (!this.canStart()) return false; state.players.forEach((p) => (p.loaded = false)); state.phase = 'loading'; publish(); emit('phase', 'loading'); return true },
-    lobby() { if (!isHost()) return; state.phase = 'lobby'; state.players.forEach((p) => { p.ready = p.loaded = false }); publish(); emit('phase', 'lobby') },
+    start() { if (!this.canStart()) return false; state.players.forEach((p) => { p.loaded = false; p.qt = null }); state.phase = 'loading'; publish(); emit('phase', 'loading'); return true },
+    lobby() { if (!isHost()) return; state.phase = 'lobby'; state.players.forEach((p) => { p.ready = p.loaded = false; p.qt = null }); publish(); emit('phase', 'lobby') },
     say(text) { send('chat', { text }); say(this.me().name, text) },
     snap(data) { send('snap', data) },
+    // Campeonato de la sala: lo guarda el anfitrión y viaja con el estado, así sobrevive a un cambio de anfitrión.
+    season(s) { if (!isHost()) return; state.season = s; publish() },
     finish(data) { send('finish', data) },
     leave() { if (closed) return; send('leave'); closed = true; off(); transport.leave?.(code) },
   }
+  return api
 }
 // Lista de salas abiertas, armada con los anuncios que llegan al canal común.
 export function browseRooms(transport, changed) {

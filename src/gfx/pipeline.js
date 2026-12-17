@@ -1,11 +1,14 @@
 import { createProbe, probeUniforms } from './probe.js'
 import { createMirrors } from './mirrors.js'
 import { createPost } from './post.js'
+import { createPlanar, groundUniforms } from './planar.js'
+import { createRear } from './mirrors.js'
+import { Vector3 } from 'three'
 import { MOODS } from './atmosphere.js'
 // Orden de cada cuadro: sombras y escena en HDR, composición, y al final los trabajos que se
 // usan en el cuadro siguiente (una cara del reflejo, un espejo). Así el costo queda repartido.
 export function createPipeline({ renderer, scene, cam, car, road, options, mood, sunlight, field, dome }) {
-  const post = createPost(renderer), probe = createProbe(renderer, scene), mirrors = createMirrors(renderer, scene, car.root)
+  const post = createPost(renderer), probe = createProbe(renderer, scene), mirrors = createMirrors(renderer, scene, car.root), planar = createPlanar(renderer, scene), top = createRear(renderer, scene, car.root), up = new Vector3(0, 1, 0)
   const gl = renderer.getContext(), timer = gl.getExtension('EXT_disjoint_timer_query_webgl2')
   const passes = new Map(), pending = [], free = [], hero = { position: car.root.position, velocity: car.root.position.clone().set(0, 0, 0), s: 0 }
   let profiling = false, o = options, width = 0, height = 0, ratio = 1, open = false
@@ -28,7 +31,8 @@ export function createPipeline({ renderer, scene, cam, car, road, options, mood,
     while (pending.length && gl.getQueryParameter(pending[0][0], gl.QUERY_RESULT_AVAILABLE)) { const [q, p] = pending.shift(); p.gpu += gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6; p.g++; free.push(q) }
   }
   // Reflejos: el auto propio no aparece. Espejos: se ven sólo las ruedas traseras, como en el real.
-  const quiet = (on) => { dome.material.uniforms.disc.value = on ? 0 : 1 }
+  let floor = 0
+  const quiet = (on) => { dome.material.uniforms.disc.value = on ? 0 : 1; if (on) { floor = groundUniforms.planarOn.value; groundUniforms.planarOn.value = 0 } else groundUniforms.planarOn.value = floor }
   const hide = (on) => { car.root.visible = !on; quiet(on) }
   const front = car.root.children.filter((x) => !['RL', 'RR'].includes(x.name))
   const wheel = Object.fromEntries(car.root.children.map((x) => [x.name, x]))
@@ -37,6 +41,7 @@ export function createPipeline({ renderer, scene, cam, car, road, options, mood,
     width = w; height = h; ratio = dpr
     renderer.setPixelRatio(dpr); renderer.setSize(w, h)
     post.resize(Math.max(1, Math.floor(w * dpr)), Math.max(1, Math.floor(h * dpr)), o.aa)
+    planar.resize(w * dpr * o.road, h * dpr * o.road); top.resize(o.rear ? 640 : 0)
   }
   function apply(next) {
     o = next; probe.resize(o.reflect); mirrors?.resize(o.mirrors ? (o.shadow >= 2048 ? 640 : 384) : 0); sunlight.configure(o)
@@ -44,7 +49,8 @@ export function createPipeline({ renderer, scene, cam, car, road, options, mood,
   }
   apply(o)
   return {
-    post, probe, mirrors, passes, total, timer: !!timer, apply, resize, timed,
+    post, probe, mirrors, planar, velocity: hero.velocity, rearOn: false,
+    light(k) { post.setExposure(MOODS[mood].exposure * o.exposure * k, MOODS[mood].white) }, passes, total, timer: !!timer, apply, resize, timed,
     get options() { return o }, profile(on) { profiling = on; passes.clear() },
     jump() { probe.reset(); post.cut() },
     render(dt, car_, moving) {
@@ -54,8 +60,13 @@ export function createPipeline({ renderer, scene, cam, car, road, options, mood,
       if (!moving) hero.velocity.set(0, 0, 0)
       field?.round(cam)
       sunlight.follow(cam, car.root.position, dt)
+      // Con la pista seca el reflejo es tenue: alcanza con rehacerlo cada dos cuadros.
+      const water = groundUniforms.wetness.value > 0.05
+      if (o.road && (water || o.road >= 0.5) && (water || (this.beat = ((this.beat || 0) + 1) % 2))) timed('pista', () => { const g = car.root; up.set(0, 1, 0).applyQuaternion(g.quaternion); planar.update(cam, g.position, up) })
+      else if (!o.road) groundUniforms.planarOn.value = 0
       timed('escena', () => { renderer.setRenderTarget(post.target); renderer.render(scene, cam) })
       post.run(cam, o, dt, timed)
+      if (this.rearOn && o.rear) { timed('retrovisor', () => top.update(dt, o.rear, hide)); top.draw(post.look(), width, height, ratio) }
       if (o.reflect && (moving || !(this.skip = ((this.skip || 0) + 1) % 4))) timed('reflejos', () => probe.update(hero, road, moving ? o.faces : 1, hide))
       if (mirrors && o.mirrors) timed('retrovisores', () => mirrors.update(dt, o.mirrors, rear))
       total.calls = renderer.info.render.calls; total.triangles = renderer.info.render.triangles

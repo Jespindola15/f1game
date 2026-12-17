@@ -24,6 +24,7 @@
           <button id="play" class="go">Salir a pista</button>
           <button data-panel="tracks">Circuito</button>
           <button data-panel="race">Carrera</button>
+          <button data-panel="season">Campeonato</button>
           <button data-panel="rooms">Salas</button>
           <button data-panel="garage">Garaje</button>
           <button data-panel="settings" id="config">Ajustes</button>
@@ -46,13 +47,34 @@
 
       <section id="race" class="sheet" hidden>
         <h2>Carrera</h2>
-        <p>Largada con semáforo, rivales con inteligencia artificial y choques reales.</p>
-        <label>Vueltas<input id="laps" type="number" min="1" max="20" value="3" /></label>
-        <label>Rivales<input id="rivals" type="number" min="1" max="15" value="9" /></label>
+        <label>Clasificación antes de largar<input id="quali" type="checkbox" /></label>
+        <label>Vueltas<input id="laps" type="number" min="1" max="78" value="5" /></label>
+        <p class="hint" id="distance"></p>
+        <label>Rivales<input id="rivals" type="number" min="1" max="21" value="9" /></label>
+        <label>Clima<select id="weather"><option value="dry">Seco</option><option value="dynamic" selected>Variable</option><option value="light">Llovizna</option><option value="heavy">Lluvia fuerte</option></select></label>
         <label>Nivel<select id="level"><option>Amateur</option><option selected>Profesional</option><option>Élite</option><option value="Adaptable">Se adapta a vos</option></select></label>
         <label>Posición de salida<select id="gridpos"><option value="0">Primero</option><option value="mid" selected>Mitad de parrilla</option><option value="last">Último</option></select></label>
+        <label>Reglas y penalizaciones<input id="rules" type="checkbox" checked /></label>
+        <label>Auto de seguridad<input id="safety" type="checkbox" checked /></label>
         <label>Daños en el auto<input id="damage" type="checkbox" checked /></label>
         <button id="startrace" class="go">Ir a la parrilla</button>
+      </section>
+
+      <section id="season" class="sheet" hidden>
+        <h2>Campeonato</h2>
+        <div id="newseason">
+          <p>Puntos oficiales, equipos de dos autos y clasificación en cada fecha.</p>
+          <label>Calendario<select id="seasonrounds"><option value="24">Completo, 24 fechas</option><option value="12">12 fechas</option><option value="6" selected>6 fechas</option><option value="3">3 fechas</option></select></label>
+          <label>Distancia de carrera<select id="seasondist"><option value="0.1">10 %</option><option value="0.25">25 %</option><option value="0.5">50 %</option><option value="1">100 %</option></select></label>
+          <label>Nivel<select id="seasonlevel"><option>Amateur</option><option selected>Profesional</option><option>Élite</option><option value="Adaptable">Se adapta a vos</option></select></label>
+          <button id="createseason" class="go">Empezar campeonato</button>
+        </div>
+        <div id="runseason" hidden>
+          <p id="seasonnext"></p>
+          <button id="goseason" class="go"></button>
+          <div id="seasontables"></div>
+          <button id="dropseason">Terminar este campeonato</button>
+        </div>
       </section>
 
       <section id="rooms" class="sheet" hidden>
@@ -72,11 +94,15 @@
           <ul id="players"></ul>
           <div id="roomconfig">
             <label>Circuito<select data-cfg="track" id="roomtrack"></select></label>
-            <label>Vueltas<input data-cfg="laps" type="number" min="1" max="20" /></label>
-            <label>Rivales IA<input data-cfg="rivals" type="number" min="0" max="11" /></label>
+            <label>Clasificación<input data-cfg="quali" type="checkbox" /></label>
+            <label>Vueltas<input data-cfg="laps" type="number" min="1" max="78" /></label>
+            <label>Rivales IA<input data-cfg="rivals" type="number" min="0" max="14" /></label>
+            <label>Clima<select data-cfg="weather"><option value="dry">Seco</option><option value="dynamic">Variable</option><option value="light">Llovizna</option><option value="heavy">Lluvia fuerte</option></select></label>
+            <label>Campeonato<select data-cfg="season"><option value="0">No, carreras sueltas</option><option value="3">3 fechas</option><option value="6">6 fechas</option><option value="12">12 fechas</option><option value="24">24 fechas</option></select></label>
             <label>Nivel<select data-cfg="level"><option>Amateur</option><option>Profesional</option><option>Élite</option><option value="Adaptable">Se adapta a vos</option></select></label>
             <label>Daños<input data-cfg="damage" type="checkbox" /></label>
           </div>
+          <div id="roomseason"></div>
           <div id="chat"><ol></ol><form><input maxlength="120" placeholder="Mensaje" aria-label="Mensaje" /><button>Enviar</button></form></div>
           <button id="ready" class="go"></button>
           <button id="leaveroom">Salir de la sala</button>
@@ -88,7 +114,7 @@
         <label>Tu nombre<input id="name" maxlength="18" value="Vos" /></label>
         <fieldset id="compound"><legend>Neumáticos</legend></fieldset>
         <p id="compoundinfo"></p>
-        <label>Equipo en salas<select id="team"></select></label>
+        <label>Equipo<select id="team"></select></label>
       </section>
 
       <section id="settings" class="sheet" hidden>
@@ -96,7 +122,8 @@
         <label>Perfil gráfico<select id="profile"></select></label>
         <details id="gfx"><summary>Gráficos avanzados <span id="gfxstate"></span></summary><div id="gfxfields"></div></details>
         <button id="reload" type="button" hidden>Recargar para aplicar todos los cambios</button>
-        <label>Asistencias de manejo<input id="assist" type="checkbox" checked /></label>
+        <label>Ayudas de manejo<select id="aids"><option value="full" selected>Completas</option><option value="mid">Medias: dosificar gas y freno</option><option value="none">Ninguna</option></select></label>
+        <label>El equipo maneja en boxes<input id="pitassist" type="checkbox" checked /></label>
         <label>Auto fantasma<input id="ghost" type="checkbox" checked /></label>
         <label>Sensibilidad<input id="sensitivity" type="range" min="50" max="140" value="100" /></label>
         <label>Movimiento de cámara<input id="motion" type="range" value="65" /></label>
@@ -113,8 +140,11 @@
             <tr><td>Acelerar</td><td><kbd>W</kbd> <kbd>↑</kbd></td><td>RT</td></tr>
             <tr><td>Frenar y marcha atrás</td><td><kbd>S</kbd> <kbd>↓</kbd></td><td>LT</td></tr>
             <tr><td>Dirección</td><td><kbd>A</kbd> <kbd>D</kbd></td><td>Stick izquierdo</td></tr>
-            <tr><td>DRS en recta</td><td><kbd>E</kbd></td><td>RB</td></tr>
-            <tr><td>Energía ERS</td><td><kbd>Shift</kbd></td><td>A</td></tr>
+            <tr><td>Alerones en recta, sin ayudas</td><td><kbd>E</kbd></td><td>RB</td></tr>
+            <tr><td>Pedir o cancelar boxes</td><td><kbd>P</kbd></td><td>Cruceta arriba</td></tr>
+            <tr><td>Neumático para la parada</td><td><kbd>1</kbd> a <kbd>5</kbd></td><td>Cruceta a los costados</td></tr>
+            <tr><td>Limitador de boxes, sin ayuda</td><td><kbd>L</kbd></td><td>Cruceta abajo</td></tr>
+            <tr><td>Potencia eléctrica y adelantamiento</td><td><kbd>Shift</kbd></td><td>A</td></tr>
             <tr><td>Cambiar cámara</td><td><kbd>C</kbd></td><td>Y</td></tr>
             <tr><td>Mirar atrás</td><td><kbd>B</kbd></td><td>LB</td></tr>
             <tr><td>Reiniciar o volver a la pista</td><td><kbd>R</kbd></td><td>X</td></tr>
@@ -132,27 +162,38 @@
 
     <div id="hud" hidden>
       <ol id="tower" hidden></ol>
-      <div id="timing">
-        <div class="row"><span id="lap"></span><span id="position"></span></div>
-        <strong id="time">0:00.000</strong>
-        <div id="delta"><i></i><b></b></div>
-        <div id="sectors"><i></i><i></i><i></i></div>
-        <div class="row small"><span id="best"></span><span id="lastlap"></span></div>
-      </div>
-      <canvas width="430" height="215" id="map"></canvas>
+      <div id="flagbar" hidden></div>
       <div id="lights" hidden><i></i><i></i><i></i><i></i><i></i></div>
       <div id="notice" role="status"></div>
+      <div id="corner">
+        <canvas width="430" height="215" id="map"></canvas>
+        <div id="sky"><b id="skynow"></b><span id="skynext"></span><i class="bar"><i id="water"></i></i></div>
+        <ul id="control"></ul>
+      </div>
       <div id="sideL" class="side"></div>
       <div id="sideR" class="side"></div>
-      <div id="tyres">
-        <svg viewBox="0 0 60 104" aria-hidden="true"><path id="dwl" d="M14 4h15v7H11z" /><path id="dwr" d="M31 4h15l3 7H31z" /><path id="dw0" d="M3 16h8v16H3z" /><path id="dw1" d="M49 16h8v16h-8z" /><path id="dw2" d="M3 74h8v18H3z" /><path id="dw3" d="M49 74h8v18h-8z" /><path id="dleft" d="M27 14 22 48l-6 10v22l10 6V14z" /><path id="dright" d="M33 14l5 34 6 10v22l-10 6V14z" /><path id="dtail" d="M14 92h32v8H14z" /></svg>
-        <span></span><span></span><span></span><span></span>
+      <div id="left">
+        <div id="timing">
+          <div class="row"><span id="lap"></span><span id="position"></span></div>
+          <strong id="time">0:00.000</strong>
+          <div id="delta"><i></i><b></b></div>
+          <div id="sectors"><i></i><i></i><i></i></div>
+          <div class="row small"><span id="best"></span><span id="lastlap"></span></div>
+        </div>
+        <div id="tyres">
+          <svg viewBox="0 0 60 104" aria-hidden="true"><path id="dwl" d="M14 4h15v7H11z" /><path id="dwr" d="M31 4h15l3 7H31z" /><path id="dw0" d="M3 16h8v16H3z" /><path id="dw1" d="M49 16h8v16h-8z" /><path id="dw2" d="M3 74h8v18H3z" /><path id="dw3" d="M49 74h8v18h-8z" /><path id="dleft" d="M27 14 22 48l-6 10v22l10 6V14z" /><path id="dright" d="M33 14l5 34 6 10v22l-10 6V14z" /><path id="dtail" d="M14 92h32v8H14z" /></svg>
+          <span></span><span></span><span></span><span></span>
+          <em id="compoundtag"></em>
+        </div>
       </div>
-      <div id="dash">
-        <div id="leds"></div>
-        <div id="speed"></div>
-        <div class="gauges"><label>ERS<span class="bar"><i id="ers"></i></span></label><b id="drs">DRS</b></div>
-        <div class="pedals"><span class="bar"><i id="brake"></i></span><span class="bar"><i id="gas"></i></span></div>
+      <div id="right">
+        <div id="box"><div class="row"><b id="boxstate"></b><span id="boxkey"></span></div><div id="boxtyres"></div><p id="boxinfo"></p></div>
+        <div id="dash">
+          <div id="leds"></div>
+          <div id="speed"></div>
+          <div class="gauges"><label>Batería<span class="bar"><i id="ers"></i></span></label><b id="drs">Recta</b><b id="over">+1 s</b></div>
+          <div class="pedals"><span class="bar"><i id="brake"></i></span><span class="bar"><i id="gas"></i></span></div>
+        </div>
       </div>
       <pre id="debug" hidden></pre>
     </div>
@@ -160,8 +201,9 @@
     <div id="results" hidden>
       <div class="sheet">
         <h2 id="resulttitle"></h2>
-        <table><thead><tr><th>Pos.</th><th>Piloto</th><th>Tiempo</th><th>Mejor vuelta</th></tr></thead><tbody></tbody></table>
-        <div class="actions"><button id="again" class="go">Correr otra vez</button><button id="tomenu">Volver al menú</button></div>
+        <table><thead><tr id="resulthead"></tr></thead><tbody></tbody></table>
+        <div id="resultseason"></div>
+        <div class="actions"><button id="nextstep" class="go" hidden></button><button id="again" class="go">Correr otra vez</button><button id="tomenu">Volver al menú</button></div>
       </div>
     </div>
     <script type="module" src="/src/app.js"></script>

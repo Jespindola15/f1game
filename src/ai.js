@@ -1,10 +1,10 @@
 import { clamp } from './track.js'
-import { mass, lockAt } from './physics.js'
+import { mass, lockAt, wearGrip } from './physics.js'
 const base = 3.52
 // Trazada de mínima curvatura: relaja la segunda derivada de la posición,
 // primero con nodos separados y después con la malla completa.
 // Ganancias del seguimiento; se obtienen buscando la vuelta limpia más rápida en los cuatro trazados.
-export const tune = { ff: 0.171, look: 0.042, head: 0.32, lat: 0.24, range: 0.68, slow: 0.058, a: 1.05, b: 1.117, us: 0.000063 }
+export const tune = { ff: 0.171, look: 0.042, head: 0.32, lat: 0.24, range: 0.68, slow: 0.058, a0: 19, a1: 0.0056, b: 0.96, us: 0.000063 }
 export function racingLine(road, skill = 1) {
   const n = Math.round(road.raw / 6), ds = road.raw / n
   const node = Array.from({ length: n }, (_, i) => {
@@ -38,7 +38,7 @@ export function racingLine(road, skill = 1) {
     slope[i] = (line[b] - line[a]) / (4 * ds)
   }
   // Lateral disponible medida en la pista de derrape: a0 + a1·u².
-  const kk = smooth(k), a0 = 14.2 * tune.a * skill, a1 = 0.0043 * tune.a * skill
+  const kk = smooth(k), a0 = tune.a0 * skill, a1 = tune.a1 * skill
   for (let i = 0; i < n; i++) v[i] = Math.min(98, Math.sqrt(a0 / Math.max(1e-4, Math.abs(kk[i]) - a1)))
   for (let lap = 0; lap < 2; lap++)
     for (let i = n - 1; i >= 0; i--) {
@@ -68,7 +68,13 @@ export function driver(line, { skill = 0.97, seed = 1, character = traits(seed) 
     let limit = line.v(c.s + u * 0.06) * (pace + 0.006 * Math.sin(noise * 0.37))
     // Con el auto roto va más despacio; sin una rueda se corre y abandona.
     const broken = dmg.w0 >= 1 || dmg.w1 >= 1 || dmg.w2 >= 1 || dmg.w3 >= 1 || dmg.engine > 0.95
-    limit *= 1 - 0.13 * dmg.front - 0.12 * dmg.rear
+    limit *= 1 - (0.08 + 0.17 * Math.min(1, u / 70)) * Math.max(dmg.front, dmg.rear) - 0.05 * (dmg.front + dmg.rear) - 6 * Math.abs(dmg.steer)
+    // Gomas frías y pelotón apretado: la primera vuelta se corre con más cuidado.
+    if (c.s < 2600) limit *= 0.9 + 0.1 * clamp(c.s / 2600, 0, 1)
+    // Con agua o goma gastada baja el ritmo en la misma proporción que el agarre.
+    const rub = wearGrip(c.wheels.reduce((a, w) => a + w.wear, 0) / 4)
+    limit *= Math.sqrt((c.hold ?? 1) * rub)
+    if (c.yield) limit *= 0.95
 
     // ---- Lectura del tránsito ----
     near.length = 0
@@ -95,7 +101,7 @@ export function driver(line, { skill = 0.97, seed = 1, character = traits(seed) 
       const free = line.v(c.s + 20) * pace, width = road.sample(c.s + 25 + u * 0.3).width - 1.15
       let best = Infinity, pick = goal
       const now = line.d(c.s + 20)
-      for (const off of [0, -2.7, 2.7, -5.2, 5.2, goal]) {
+      for (const off of c.still && !near.some((o) => o._g > 0 && o._g < 140 && o.u < 14) ? [0] : [0, -2.7, 2.7, -5.2, 5.2, goal]) {
         const at = clamp(now + off, -width, width), lanes = at - now
         // Salirse de la trazada cuesta, y más en plena curva.
         let cost = 0.16 * Math.abs(lanes) * (until < 40 ? 2.2 : 1) + 0.3 * Math.abs(lanes - goal) * (held < 1.2 ? 2 : 1)
@@ -117,7 +123,7 @@ export function driver(line, { skill = 0.97, seed = 1, character = traits(seed) 
       }
       if (Math.abs(pick - goal) > 0.6) { held = 0; side = Math.sign(pick) }
       if (until < 30) side = 0
-      goal = pick
+      goal = c.toPit ? c.toPit * (width - 0.6) - line.d(c.s + 20) : c.yield ? (now > 0 ? -2.7 : 2.7) : pick
     }
     // En plena frenada el auto no admite cambios bruscos de línea.
     const agile = 3.4 - 2.3 * input.brake
@@ -129,7 +135,7 @@ export function driver(line, { skill = 0.97, seed = 1, character = traits(seed) 
       const g = o._g; if (g < 2.5) continue
       const od = o.d, overlap = Math.abs(od - c.d) < SIDE - 0.25, joining = Math.abs(o._o - (g > 40 ? goal : lane)) < SIDE - 0.2
       if (g > 60 ? !(overlap && joining) || o.u > u - 12 : !overlap && !(joining && g < 14)) continue
-      const room = g - LONG - 0.4 - u * (0.022 - 0.014 * aggr) - 1.2 - opening * u * 0.04
+      const room = g - LONG - 0.4 - u * (0.022 - 0.014 * aggr) - 1.2 - opening * u * 0.075
       // Cuenta con que el de adelante sigue frenando como viene.
       const pace_ = Math.max(0, o.u + Math.min(0, o.ax || 0) * 0.2)
       limit = Math.min(limit, pace_ + (room > 0 ? Math.sqrt(2 * (overlap ? 11 : 8) * room) : room * 2.4))
@@ -147,17 +153,18 @@ export function driver(line, { skill = 0.97, seed = 1, character = traits(seed) 
     dref = clamp(dref, -edge, edge)
     const off = dref - line.d(look), kl = line.k(future), k = kl / Math.max(0.6, 1 - kl * off)
     // El carril de adentro dobla más cerrado y el de afuera más abierto.
-    if (Math.abs(off) > 0.5) limit *= Math.min(1.01, Math.sqrt(Math.max(0.5, 1 - line.k(c.s + u * 0.4) * off))) * (1 - 0.006 * Math.min(4, Math.abs(off)))
+    if (Math.abs(off) > 0.5) limit *= Math.min(1.01, Math.sqrt(Math.max(0.5, 1 - line.k(c.s + u * 0.4) * off))) * (1 - 0.02 * Math.min(4, Math.abs(off)))
     const steer = Math.atan(base * k * (1 + u * u * tune.us)) + tune.head * (line.slope(look) + clamp(goal - lane, -1, 1) * 0.008 - c.e - Math.atan2(c.v, Math.max(8, u))) + clamp(((dref - c.d) * tune.lat) / (7 + u * tune.range), -0.16, 0.16)
     input.turn = clamp(steer / lockAt(u), -1, 1)
     limit *= 1 - clamp((Math.abs(dref - c.d) - 1.1) * tune.slow * 0.8, 0, 0.22)
+    if (c.cap !== undefined) limit = Math.min(limit, c.cap)
     const err = limit - u
     input.gas = clamp(err * 0.5 + 0.12, 0, 1)
     input.brake = err < -0.7 ? clamp(-err * 0.24, 0, 1) : 0
     const straight = Math.abs(line.k(c.s + u * 0.5)) < 0.003 && Math.abs(here.k) < 0.003
     // La batería se guarda para pelear; si está llena, se gasta en la recta.
-    input.ers = err > 3 && straight && (fight || gapA < 30 || gapB < 14 ? c.ers > 6 : c.ers > 55)
-    input.drs = Math.abs(here.k) < 0.002 && u > 45 && gapA < 60 && c.tow > 0.12
+    input.ers = err > 3 && straight && !c.still && (c.over ? c.ers > 4 : fight || gapA < 30 || gapB < 14 ? c.ers > 6 : c.ers > 55)
+    input.drs = err > -0.5 && Math.abs(goal - lane) < 0.5 && u > 40 && road.zone?.(c.s) !== false && Math.abs(here.k) < 0.002 && Math.abs(line.k(c.s + u * 0.8)) < 0.004
     // En la grava cuesta arrancar: sólo retrocede si de verdad tiene algo adelante.
     const boxed = Math.abs(c.d) > here.wall - 2.4 || Math.abs(c.e) > 1.2 || near.some((o) => o._g > 0 && o._g < 7 && Math.abs(o.d - c.d) < 2.4)
     if (here.surface !== 'asphalt' && u < 12) input.gas = Math.min(input.gas, 0.6)

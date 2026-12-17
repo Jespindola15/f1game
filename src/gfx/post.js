@@ -97,6 +97,7 @@ export function createPost(renderer) {
         draw(develop, flat); draw(edge, null)
       })
     },
+    look: () => ({ exposure: develop.uniforms.exposure.value, white: develop.uniforms.white.value }),
     setExposure(v, white = [1, 1, 1]) { develop.uniforms.exposure.value = v; develop.uniforms.white.value.set(...white) },
   }
 }

@@ -52,3 +52,31 @@ export function createMirrors(renderer, scene, root) {
     },
   }
 }
+
+// Espejo central siempre visible, dibujado sobre la imagen final arriba al medio.
+export const REAR = { w: 460, h: 112, top: 16 }
+export function createRear(renderer, scene, root) {
+  const cam = new T.PerspectiveCamera(15, REAR.w / REAR.h, 0.5, 900), rt = new T.WebGLRenderTarget(2, 2, { type: T.HalfFloatType, samples: 2 })
+  cam.layers.set(0); cam.layers.enable(AUX); cam.layers.enable(MOVER); cam.matrixAutoUpdate = false
+  const pose = new T.Object3D(); pose.position.set(0, 1.28, 2.3); pose.rotation.set(-0.035, Math.PI, 0, 'YXZ'); pose.updateMatrix()
+  const U = { view: { value: rt.texture }, exposure: { value: 1 }, white: { value: new T.Vector3(1, 1, 1) }, toneMappingExposure: { value: 1 }, size: { value: new T.Vector2(REAR.w, REAR.h) } }
+  const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: U, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 st;void main(){st=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: `
+    #include <common>
+    #include <tonemapping_pars_fragment>
+    varying vec2 st;uniform sampler2D view;uniform float exposure;uniform vec3 white;uniform vec2 size;
+    void main(){vec2 p=abs(st-.5)*size-(size*.5-10.);float d=length(max(p,0.))-10.,in_=smoothstep(.5,-.5,d+3.),edge=smoothstep(.5,-.5,d);
+      vec3 c=texture2D(view,vec2(1.-st.x,st.y)).rgb;c=ACESFilmicToneMapping(c*white*exposure);c=mix(pow(c,vec3(.41666))*1.055-.055,c*12.92,vec3(lessThanEqual(c,vec3(.0031308))));
+      gl_FragColor=vec4(mix(vec3(.05,.06,.07),c,in_),edge);}` }))
+  const stage = new T.Scene(), eye = new T.Camera(); quad.frustumCulled = false; stage.add(quad)
+  let wait = 1, width = 0
+  return {
+    resize(w) { if (w === width) return; width = w; if (w) rt.setSize(w, Math.round((w * REAR.h) / REAR.w)) },
+    update(dt, hz, hide) { wait += dt * hz; if (wait < 1 || !width) return; wait = Math.min(wait - 1, 1); cam.matrix.multiplyMatrices(root.matrixWorld, pose.matrix); cam.matrixWorld.copy(cam.matrix); cam.matrixWorldInverse.copy(cam.matrix).invert(); cam.matrixWorldNeedsUpdate = false; hide(true); renderer.setRenderTarget(rt); renderer.render(scene, cam); hide(false); renderer.setRenderTarget(null) },
+    draw(look, W, H, ratio) {
+      const k = Math.min(1, W / 1280) * Math.min(1.35, Math.max(1, H / 900)), w = REAR.w * k, h = REAR.h * k, clear = renderer.autoClear
+      U.exposure.value = look.exposure; U.white.value.copy(look.white); renderer.autoClear = false; renderer.setRenderTarget(null)
+      renderer.setViewport((W - w) / 2, H - h - REAR.top, w, h); renderer.render(stage, eye); renderer.setViewport(0, 0, W, H); renderer.autoClear = clear
+    },
+  }
+}

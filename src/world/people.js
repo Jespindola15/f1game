@@ -25,7 +25,7 @@ function cardMaterial(map,clock){
 const tone=new T.Color(),pale=new T.Color('#fff')
 export function createPeople(scene,assets,quality,map){
  const clock={now:{value:0},cheer:{value:.2}},material=cardMaterial(map,clock),quad=new T.PlaneGeometry(1.16,2.32).translate(0,1.1,0)
- const crowd=[],staff=[],o=new T.Object3D(),CAP=[4,9,16][quality],REACH=[26,42,58][quality]
+ const crowd=[],staff=[],o=new T.Object3D(),CAP=[6,14,22][quality],REACH=[26,42,58][quality]
  function cards(list,still){
   const g=quad.clone(),who=new Float32Array(list.length*2),mesh=new T.InstancedMesh(g,material,list.length)
   list.forEach((p,i)=>{o.position.set(p.x,p.y,p.z);o.rotation.set(0,0,0);o.scale.setScalar(p.k||1);o.updateMatrix();mesh.setMatrixAt(i,o.matrix);if(p.tint)mesh.setColorAt(i,tone.set(p.tint).lerp(pale,.25+.5*((i*.618)%1)));who[i*2]=p.who;who[i*2+1]=still?3:p.seed})
@@ -33,7 +33,7 @@ export function createPeople(scene,assets,quality,map){
  }
  const P={count:0,near:0,
   fans(list){const size=500;for(let i=0;i<list.length;i+=size)crowd.push(cards(list.slice(i,i+size)));P.count+=list.length},
-  add(name,clip,x,y,z,yaw=0,walk=0){const who=catalog.people.indexOf(name);if(who<0)throw Error('Persona '+name);staff.push({name,clip,x,y,z,yaw,walk,who,seed:(staff.length*.137)%1,ox:x,oz:z,slot:null});P.count++},
+  add(name,clip,x,y,z,yaw=0,walk=0){const who=catalog.people.indexOf(name);if(who<0)throw Error('Persona '+name);const p={name,clip,x,y,z,yaw,walk,who,seed:(staff.length*.137)%1,ox:x,oz:z,slot:null};staff.push(p);P.count++;return p},
   randomFan:r=>Math.floor(r*FANS),names:catalog.people,
  }
  let far=null,clips=null,timer=0;const pool=new Map(),active=new Set()
