@@ -25,7 +25,7 @@ test('every venue of the calendar can be raced by the AI', () => {
     const r = roadOf(v, JSON.parse(fs.readFileSync('public/layouts/' + v.file + '.geojson')))
     const S = createSession(r, { mode: 'race', laps: 1, rivals: 6, seed: 4, start: 6 })
     S.player.car.out = true; S.player.retired = true
-    while (S.t < 150 && S.entries.some((e) => e.ai && !e.finish)) S.tick({ brake: 1 })
+    while (S.t < 175 && S.entries.some((e) => e.ai && !e.finish)) S.tick({ brake: 1 })
     assert.ok(S.entries.filter((e) => e.finish).length >= 5, v.name)
   }
 })

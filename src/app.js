@@ -114,7 +114,7 @@ const lobbyActions = {
 
 // ---------- Sesión ----------
 function setSession(options) {
-  S = createSession(road, { venue, name: menu.value('name').trim() || 'Vos', team: menu.num('team'), ...options }); pole = options.order?.[0] || null; scored = false; $('nextstep').hidden = true
+  S = createSession(road, { venue, name: menu.value('name').trim() || 'Vos', team: menu.num('team'), ...options }); pole = options.order?.[0] || null; dressing.entries = S.entries; scored = false; $('nextstep').hidden = true
   const k = S.player.clock
   k.best = Number(localStorage.getItem(record + '.best')) || 0; k.bestSplits = read(record + '.splits') || []
   lap = []; shown = false; acc = 0; link?.stop(); link = null
@@ -390,7 +390,9 @@ async function init() {
   if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, car, road, pipe, rhythm, bench, input, climate, setSession, launch, qualify, goSeason, newSeason, outcome, ui: hud, menu, autopilot, gfx, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); climate.update(S.sky, 0.05, cam, pipe.velocity); pipe.light(climate.exposure); pipe.rearOn = true; showSafety(); pipe.post.cut(); pipe.render(0.016, S.player.car, true) },
     settle: () => pipe.settle(S.player.car),
     // Avanza la carrera un tiempo exacto y dibuja: sirve para filmar cuadro a cuadro.
-    advance: (t, now) => { for (let i = Math.round(t / dt); i > 0; i--) S.tick(pilot ? pilot(S.player.car, S.entries.map((e) => e.car), road, dt) : input); S.events.length = 0; place(1, t, now); effects.wheels(car.root, S.player.car, car.axle, S.sky); wreckage.update(S.entries, road, car, t); effects.update(t, renderer.domElement.height); rivals?.update(S.entries, road, cam, 1); dressing.update(cam, now, t, crowd, S.player.car); effects.spray(S.entries, road, cam, S.sky); climate.update(S.sky, t, cam, pipe.velocity); pipe.light(climate.exposure); pipe.rearOn = true; showSafety(); pipe.render(t, S.player.car, true); hud.update(S, input, now, road); hud.tower(S) },
+    // Avanza sólo la simulación, sin dibujar, hasta t segundos o hasta que se cumpla la condición.
+    skip: (t, until) => { for (let i = Math.round(t / dt); i > 0 && !until?.(S); i--) { S.tick(pilot ? pilot(S.player.car, S.entries.map((e) => e.car), road, dt) : input); S.events.length = 0 } },
+    advance: (t, now = performance.now()) => { for (let i = Math.round(t / dt); i > 0; i--) S.tick(pilot ? pilot(S.player.car, S.entries.map((e) => e.car), road, dt) : input); S.events.length = 0; place(1, t, now); effects.wheels(car.root, S.player.car, car.axle, S.sky); wreckage.update(S.entries, road, car, t); effects.update(t, renderer.domElement.height); rivals?.update(S.entries, road, cam, 1); dressing.update(cam, now, t, crowd, S.player.car); effects.spray(S.entries, road, cam, S.sky); climate.update(S.sky, t, cam, pipe.velocity); pipe.light(climate.exposure); pipe.rearOn = true; showSafety(); pipe.render(t, S.player.car, true); hud.update(S, input, now, road); hud.tower(S) },
     shoot: (v) => { const r = car.root; place(1, 0.05, 5000); cam.clearViewOffset(); cam.fov = v[6]; cam.updateProjectionMatrix(); cam.position.copy(r.localToWorld(vec(v[0], v[1], v[2]))); cam.lookAt(r.localToWorld(vec(v[3], v[4], v[5]))); cam.updateMatrixWorld(); dressing.update(cam, 5000, 0.05, crowd, S.player.car); dressing.field.update(cam, true); pipe.post.cut(); pipe.render(0.016, S.player.car, true) } }
   if (!query.has('still')) requestAnimationFrame(animate)
 }

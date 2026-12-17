@@ -12,7 +12,7 @@ vec2 ringlets(vec2 p,float t){vec2 c=floor(p),f=fract(p)-.5,o=vec2(gh(c),gh(c+19
 `
 const WET_FILM = (lane) => `gFilm=wetness*(1.-.55*dryline*${lane ? 'exp(-pow((vLane.x-vLane.z)/2.2,2.))' : '0.'});gPuddle=gFilm>.06?smoothstep(.80-.42*gFilm,.92-.36*gFilm,gf(vSoil.xz*.13+31.)*.72+gf(vSoil.xz*.52)*.28)*smoothstep(.1,.5,gFilm):0.;`
 const WET_MIX = (dry) => `{vec3 eye=cameraPosition-vSoil;float far_=length(eye);eye/=far_;vec3 wn=normalize((vec4(normal,0.)*viewMatrix).xyz);float nv=clamp(dot(eye,normalize(mix(vec3(0.,1.,0.),wn,.35))),0.,1.),F=.02+.98*pow(1.-nv,5.);
-  float water=clamp(gFilm*2.4,0.,1.),sheen=mix(${dry},mix(.62,1.,gPuddle),water);vec3 mirror=skyTone;
+  float water=clamp(gFilm*2.4,0.,1.),sheen=mix(${dry},mix(.40,.92,gPuddle),water);vec3 mirror=skyTone*.55;
   if(planarOn>.5){vec4 q=planarMatrix*vec4(vSoil,1.);vec2 uv=q.xy/q.w+wn.xz*mix(.03,.012,gPuddle);float lod=mix(planarTop*.74,mix(planarTop*.5,.4,gPuddle),water);vec3 a=textureLod(planar,uv,lod).rgb;
     // De cerca el reflejo se estira hacia el espectador, como en el agua real.
     a=.5*a+.25*textureLod(planar,uv+vec2(0.,.018+.02*(1.-gPuddle)),lod).rgb+.25*textureLod(planar,uv-vec2(0.,.018+.02*(1.-gPuddle)),lod).rgb;mirror=min(a,vec3(9.));}
@@ -68,7 +68,7 @@ export function tarmac(m, { lane = false, level = 2, tone = 1 } = {}) {
       col*=1.-clamp(rub,0.,.62)-lock*.35-seam-repair;col+=vec3(.105,.098,.085)*dust;
       gloss=clamp(rub*.75,0.,.42);` : ''}
       ${WET_FILM(lane)}
-      diffuseColor.rgb*=col*vec3(1.05,1.,.91)*mix(1.,.5,clamp(gFilm*1.9,0.,1.));`,
+      diffuseColor.rgb*=col*vec3(1.05,1.,.91)*mix(1.,.42,clamp(gFilm*1.9,0.,1.));`,
     // Áspero siempre: la goma apenas alisa. Nunca llega a verse mojado.
     rough: 'roughnessFactor=mix(clamp(.93-.10*big-gloss*.5+.05*mid,.62,1.),mix(.34,.07,gPuddle),clamp(gFilm*2.2,0.,1.));',
     normal: NORMALS + `
