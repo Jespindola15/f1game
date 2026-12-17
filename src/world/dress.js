@@ -1,6 +1,7 @@
 import * as T from 'three'
 import {canvas,random,label} from '../art.js'
-import {createField,laneMap} from './field.js'
+import {createField} from './field.js'
+import {laneMap} from './lane.js'
 import {createPeople} from './people.js'
 import {meshGround} from './terrain.js'
 import {THEMES} from './themes.js'
@@ -38,11 +39,13 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   if(r)taken.push([p.x,p.z,r])
   field.add(name,p.x,p.y+lift,p.z,facing(p,Math.sign(d)||1,f)+(rnd()-.5)*jitter,k,c);return p
  }
- function man(name,clip,s,d,f='in',walk=0){const p=at(s,d);if(p.y===null||land?.wet(p.x,p.z))return;people.add(name,clip,p.x,p.y,p.z,facing(p,Math.sign(d)||1,f),walk)}
+ function man(name,clip,s,d,f='in',walk=0,lift=0){const p=at(s,d);if(p.y===null||land?.wet(p.x,p.z))return;people.add(name,clip,p.x,p.y+lift,p.z,facing(p,Math.sign(d)||1,f),walk)}
  const wallOf=(s,side)=>Math.min(34,road.outer(s,side))
  // Los boxes van del lado que tenga más lugar.
  const space=side=>{let t=0;for(let s=-120;s<=105;s+=15)for(let d=24;d<100;d+=8){const p=road.sample(s,side*d);let ok=!land?.wet(p.x,p.z);for(const q of grid.get(cell(p.x,p.z))||[]){const g=Math.abs(((road.pts.indexOf(q)*road.ds-s+raw*1.5)%raw)-raw/2);if(g>70&&(q.x-p.x)**2+(q.z-p.z)**2<500)ok=false}t+=ok}return t}
- const pit=PL?.side??(!land||space(1)*1.12>=space(-1)?1:-1),W0=land?venue.wall||16:16,G=PL?PL.out:W0+7.4,Z=G-7.4,b0=PL?PL.boxes.at(-1).s:-108,b1=PL?PL.boxes[0].s:82,atP=(s,d)=>at(s,d*pit),putP=(n,s,d,f,o)=>put(n,s,d*pit,f,o),manP=(n,c,s,d,f,w)=>man(n,c,s,d*pit,f,w)
+ const pit=PL?.side??(!land||space(1)*1.12>=space(-1)?1:-1),W0=land?venue.wall||16:16,G=PL?PL.out:W0+7.4,Z=G-7.4,b0=PL?PL.boxes.at(-1).s:-108,b1=PL?PL.boxes[0].s:82,atP=(s,d)=>at(s,d*pit),
+  // La explanada del paddock está 12 cm sobre el terreno.
+  paved=(s,d)=>land&&s>b0-45&&s<b1+50&&d>G+12.6&&d<G+68?.12:0,putP=(n,s,d,f,o={})=>put(n,s,d*pit,f,{...o,lift:(o.lift||0)+paved(s,d)}),manP=(n,c,s,d,f,w=0)=>man(n,c,s,d*pit,f,w,paved(s,d))
  const bends=[];for(let i=0,n=road.pts.length;i<n;i++){const p=road.pts[i],q=road.pts[(i+n-1)%n];if(Math.abs(p.k)>=.0075&&Math.abs(q.k)<.0075&&(!bends.length||i*road.ds-bends.at(-1).s>150))bends.push({s:i*road.ds,side:-Math.sign(p.k),k:p.k})}
 
  const pitStyle=PITS[venue.id]||{post:'#e4e7e8',trim:'#f4f5f4',glass:theme.night?'#f3d9a0':'#34505f',roof:theme.biome==='desert'?'#d9cdb4':'#c3cacf',edge:theme.accent,top:9.2+(venue.id.length%3),over:3+venue.id.length%4*.7,fins:venue.id.length%2===0,podium:true}
@@ -62,7 +65,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   putP(i%2?'compressor':'compressor_small',s+3.4,garage-.2,'in',{force:true});putP('tyre_rack',s-6.6,garage,'in',{force:true})
   for(let j=0;j<3;j++){putP('rival_wheel_'+['fl','rl','fr'][j],s-1.8+j*.95,garage+1.2,'in',{lift:.35,force:true});putP('rival_wheel_rr',s+1.4+(j%2)*.9,garage+.9,'in',{lift:.35,force:true})}
   putP('trolley_jack',s+.4,garage-.6,'out',{force:true});putP('extinguisher',s+6.6,garage-.2,'in',{force:true})
-  if(i%3===0)putP('generator_small',s+7.8,garage,'in',{force:true});if(i%4===1)putP('jerrycan',s+7.4,garage-.1,'in',{force:true});if(i%3===1)putP('lpg_tank',s-8,garage,'in',{force:true});if(i%3===2)putP('hand_truck',s-8.2,garage-.1,'in',{force:true})
+  if(i%3===0)putP('generator_small',s+7.8,garage,'in',{force:true});if(i%4===1)putP('jerrycan',s+7.4,garage-.1,'in',{force:true});if(i%3!==1)putP('oil_drum',s+8.6,garage+.1,'in',{force:true});if(i%3===1)putP('lpg_tank',s-8,garage,'in',{force:true});if(i%3===2)putP('hand_truck',s-8.2,garage-.1,'in',{force:true})
   manP('fire_male_01',i%2?'work':'talk',s-1.2,garage-.4,'out');manP(pick(['construction_male_05','construction_male_03']),'crouch',s+1.5,garage-.6,'out');manP('fire_male_01','idle',s+2.9,garage-.2,'in');manP('construction_male_05',i%2?'look':'note',s-3.3,garage-.2,'in')
   // Muro de boxes: ingenieros frente a los monitores.
   
@@ -80,8 +83,11 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   putP('table_set',s+3,depth-2,'in',{r:1.3});putP('plastic_chair',s+5,depth-2.6,'out',{jitter:2});putP('planter',s-2,depth-3.6,'in');putP('planter_b',s+1,depth-3.6,'in');putP('trash_can',s+18,depth-3,'in')
   putP('street_lamp',s-5,depth-5,'in')
   manP(pick(people.names.slice(0,11)),'talk',s+3.4,depth-4.4,'fwd');manP(pick(people.names.slice(0,11)),'phone',s+4.4,depth-4.4,'back');manP(pick(people.names.slice(0,15)),'walk',s-3,depth-6.5,'fwd',between(10,20))
+  if(i%2)putP('vespa',s+7,depth-6.2,'fwd',{jitter:.5});else putP('road_bike',s+6.4,depth-4.6,'in',{jitter:.3});if(i%4===2)putP('oil_drum',s+13.2,depth-2.6,'in')
   if(i%3===1){putP('kiosk',s+20,depth-9,'in',{r:2.6});putP('golf_cart',s+16,depth-7,'fwd',{r:1.4})}
  }
+ // Camión clásico del desfile de pilotos, estacionado en el paddock.
+ putP('classic_truck',64,depth-6.6,'fwd',{force:true,r:3,lift:.1})
  putP('forklift',-124,depth+1,'fwd',{r:2});putP('satellite',116,depth+6,'in',{r:2});putP('broadcast_tower',128,depth+16,'in',{r:5});putP('motorbike',-120,depth-6,'fwd',{r:1.2});putP('quad',-117,depth-6,'fwd',{r:1.2});putP('aircon',92,depth-3,'in');putP('ladder',96,depth-1,'in')
  for(const [i,n] of ['office_a','office_c','office_b'].entries())if(venue.id!=='spielberg'&&!city)putP(n,-95+i*95,depth+62,'in',{r:13})
 
@@ -95,7 +101,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   put('extinguisher',s+.4,o,'in');put('extinguisher',s+.9,o,'in');put('megaphone',s-2.2,o+side*.6,'in');put('life_tools',s+2.6,o+side*.5,'in')
   put('kiosk',s-8,side*(w+5),'in',{r:2.4});put('utility_box',s+5,side*(w+3),'in');put('cone',s+4,side*(w+1.4),'in')
   // Grúa o tractor según la curva; ambulancia en una de cada tres.
-  put(i%3===0?'crane':i%3===1?'tractor':'forklift',s+24,side*(w+8),'in',{r:4});if(i%3===2)put(i%2?'ambulance_eu':'ambulance',s-22,side*(w+7.5),'fwd',{r:3.4})
+  put(['crane','telehandler','tractor','telehandler','forklift'][i%5],s+24,side*(w+8),'in',{r:4});if(i%3===2)put(i%2?'ambulance_eu':'ambulance',s-22,side*(w+7.5),'fwd',{r:3.4})
   // Plataforma de televisión con operador del lado externo de la curva.
   const p=at(s+46,side*(w+4.2));if(p.y!==null&&clear(p.x,p.z,14)&&(!mesh||mesh.free(p.x,p.z,2))){field.add('scissor_lift',p.x,p.y,p.z,facing(p,side,'fwd'),1,null);field.add('tripod',p.x,p.y+3.62,p.z,0,.8);field.add('video_camera',p.x,p.y+4.75,p.z,facing(p,side,'in'),3.2);people.add('male_adult_12','work',p.x-.5*Math.sin(p.h),p.y+3.62,p.z+.5*Math.cos(p.h),facing(p,side,'in'));taken.push([p.x,p.z,2.5])}
   for(let t=-20;t<=58;t+=1.52)solidS.push([s+t,side*(w-.55)])

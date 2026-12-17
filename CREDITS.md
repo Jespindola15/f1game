@@ -38,6 +38,11 @@ Licencias: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC0 1.0](
 | coupe | [BMW E36 M3](https://sketchfab.com/3d-models/762b90efd3dc413cb61c3e3c8097b8ac) | Bexxie | CC BY 4.0 | 67320 → 14915 |
 | supercar | [Fictional supercar - V12 Goblin](https://sketchfab.com/3d-models/0a20e49ad5774d778567cb5c3f345786) | ollitei | CC BY 4.0 | 86591 → 13998 |
 | covered_car | [Covered Car](https://polyhaven.com/a/covered_car) | MP | CC0 1.0 | 12592 → 4999 |
+| telehandler | [Day 151: JCB Telehandler](https://sketchfab.com/3d-models/94144b0a51fd409380ecc20503e02973) | uttamg911 | CC BY 4.0 | 92735 → 15757 |
+| vespa | [SM Vintage Scooter 01 A](https://sketchfab.com/3d-models/91b031e0cc1b438b8c94bcb6e87aa381) | sanchibbo | CC BY 4.0 | 115763 → 19054 |
+| road_bike | [3D road bike](https://sketchfab.com/3d-models/43860f8a9f174cb9b9cc15a3f6786fbf) | jamielynne69 | CC BY 4.0 | 82853 → 25459 |
+| oil_drum | [Oil Drum](https://sketchfab.com/3d-models/61b602b7e959408f9c6c5bf6392bc4b7) | kubassa | CC BY 4.0 | 11404 → 1599 |
+| classic_truck | [1938 Vairogs V8 flatbed truck (Ford based)](https://sketchfab.com/3d-models/1986239266ee44c788fd6effe4055704) | robinmikart | CC BY 4.0 | 36270 → 15999 |
 
 ## Boxes y paddock
 
@@ -217,6 +222,19 @@ Los 21 avatares y las 12 animaciones (aplaudir, festejar, saludar, conversar, tr
 ## Auto y rivales
 
 `rival_body` y `rival_wheel_*` se derivan del RB22 que ya estaba en `assets/rb22.glb`, sin calcomanías y con colores ficticios. Las ruedas del jugador ahora son las originales de ese mismo archivo.
+
+Carrocerías alternativas. Se les cambió la escala y la posición para usar las ruedas, la suspensión y los daños del juego; la pintura, los números y los nombres de equipo son ficticios y se dibujan por código.
+
+| Modelo | Original | Autor | Licencia | Triángulos |
+|---|---|---|---|---|
+| car_vista | [Formula1](https://sketchfab.com/3d-models/bdd6eb82428741c78117c606d3c4322b) | Vistra- | CC BY 4.0 | 188082 → 78000 |
+| car_base | [Formula Car](https://sketchfab.com/3d-models/c2a67fc6bd414ae4888e06d229e5a8f6) | carvalhoyan | CC BY 4.0 | 355008 → 64000 |
+
+## Texturas de suelo
+
+- Asfalto: [Asphalt Track](https://polyhaven.com/a/asphalt_track), Dimitrios Savva, CC0 1.0.
+- Grava: [Gravel Floor 02](https://polyhaven.com/a/gravel_floor_02), Jenelle van Heerden y Dimitrios Savva, CC0 1.0.
+- Pasto: generado para APEX con `tools/world/ground.py`. Los pianos se dibujan por código.
 
 ## Tipografías
 

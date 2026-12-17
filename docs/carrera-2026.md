@@ -5,6 +5,7 @@ Las reglas salen del Reglamento Deportivo de la FIA 2026, Sección B, edición 7
 | Tema | En el juego | Simplificación |
 |---|---|---|
 | Boxes | 80 km/h, 60 en Mónaco. Un puesto por equipo, salida sólo con el carril libre | La entrada y la salida tienen la longitud típica de cada pista, no la medida oficial. En Yas Marina la salida va por la derecha en vez del túnel |
+| Reparaciones | El cambio de gomas y el alerón delantero se hacen en la detención, y el auto se queda más tiempo | En una carrera real sólo se reparan unas pocas piezas. Acá el equipo arregla todo: cada pieza suma tiempo según su daño, de 3 s con el auto sano a cerca de 27 s muy roto. Los rivales sólo reparan lo grave |
 | Penalizaciones | 5 s, 10 s, paso por boxes y parada de 10 s. Se cumplen en la siguiente detención o se suman al final | La decisión es automática: no hay revisión |
 | Límites de pista | Cuatro ruedas afuera de la línea blanca. Tres avisos, bandera negra y blanca, y después penalización | |
 | Neumáticos | Dos compuestos de seco obligatorios desde 8 vueltas, salvo que se usen intermedios o lluvia | En carreras cortas no se exige. El desgaste se acelera para que haya estrategia |

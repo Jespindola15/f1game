@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { FINE } from './layers.js'
 // Trazada de ayuda pintada sobre el asfalto. El color compara la velocidad actual con la que admite
-// cada punto más adelante: verde para acelerar, amarillo para soltar y rojo para frenar.
+// cada punto más adelante: verde para acelerar, amarillo (unas cuatro décimas antes) para soltar y rojo para frenar.
 // Con boxes pedidos, la cinta se desvía y marca la entrada hasta el puesto del equipo.
 const N = 84, STEP = 3.4, FROM = 5
 const GO = [0.08, 1.1, 0.3], EASE = [1.5, 0.95, 0.02], STOP = [1.7, 0.05, 0.03], PIT = [0.1, 0.6, 1.6]
@@ -37,7 +37,7 @@ export function createGuide(scene, road, best, lift = 0.035) {
           // Para el límite de boxes se frena con una desaceleración normal.
           allowed = Math.min(allowed, at < pit.lo ? Math.sqrt(pit.limit ** 2 + 2 * 22 * (pit.lo - at)) : pit.limit)
         }
-        const past = B && q && at > B.s + 2.5, k = urgency(u, allowed), tone = k < 1 ? mix(lane > 0.5 ? PIT : GO, EASE, k) : mix(EASE, STOP, k - 1), far = i / N
+        const past = B && q && at > B.s + 2.5, k = Math.max(urgency(u, allowed), Math.min(1, urgency(u, best.v(s + u * 0.4) * hold))), tone = k < 1 ? mix(lane > 0.5 ? PIT : GO, EASE, k) : mix(EASE, STOP, k - 1), far = i / N
         const a = (past ? 0 : 1) * Math.min(1, i / 3) * (1 - far ** 3) * (mode === 'full' || lane > 0 ? 0.95 : mode === 'brake' ? 0.95 * Math.min(1, k * 1.4) : 0)
         for (let j = 0; j < 2; j++) { const p = road.sample(s, d + (j ? 0.6 : -0.6)), v = i * 2 + j; pos[v * 3] = p.x; pos[v * 3 + 1] = p.y + lift; pos[v * 3 + 2] = p.z; col.set(tone, v * 4); col[v * 4 + 3] = a; uv[v * 2] = j; uv[v * 2 + 1] = s % (2.6 * 4096) }
       }
