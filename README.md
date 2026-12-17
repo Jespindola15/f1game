@@ -2,6 +2,8 @@
 
 [Jugar en Netlify](https://f1-game-inibag.netlify.app/). Requiere WebGL 2. Los 24 circuitos del calendario, seis de ellos nocturnos, contrarreloj con fantasma, carreras contra IA y salas para jugar con otros.
 
+![Reflejos y ambiente, antes y después](docs/reflection-update.jpg)
+
 ![Circuitos y daños](docs/calendar-update.jpg)
 
 ![Antes y después del mundo](docs/world-detail-update.jpg)
@@ -35,6 +37,7 @@ Con Node 22: `npm ci` y `npm run dev`. Para producción, `npm run build` y `npx 
 | `src/session.js` | Contrarreloj y carrera: parrilla, semáforo, intervalos, bandera y clasificación |
 | `server` | Servidor de salas para internet (Cloudflare) |
 | `src/net` | Salas: transporte, protocolo, estado autoritativo del anfitrión e interpolación |
+| `src/gfx` | Canalización gráfica: reflejos dinámicos, retrovisores, sol en dos cascadas, atmósfera, acabados del auto, suelos, postprocesado, perfiles y medición por pase |
 | `src/world/themes.js` | Identidad visual por sede: bioma, horario, agua, edificios, colores y banderas |
 | `src/world` | Modelos, LOD, impostores, público, personas animadas, terreno y colocación por circuito |
 | `src/ui.js` | Menú, información en pista, resultados y salas |
@@ -51,20 +54,11 @@ Cada jugador simula su propio auto y el anfitrión también la IA. El servidor n
 
 `public/world` contiene 141 modelos y 21 personas procesados. Cada circuito descarga sólo los tipos que usa y cada sector los pide al acercarse. Para regenerarlos: `cd tools/world && npm i && node fetch.mjs fuentes && node process.mjs manifest.json fuentes ../../public/world`. Las personas se convierten con `people.py` (módulo `bpy`) y `people.mjs`, y los impostores con `bake.html`. Procedencia, autor y licencia de cada uno en [CREDITS.md](CREDITS.md).
 
-### Rendimiento medido
+### Gráficos
 
-Promedio y máximo de 14 puntos por vuelta, perfil Equilibrado:
+Cuatro perfiles (Rendimiento, Equilibrado, Alto y Ultra) y catorce ajustes sueltos en Ajustes, Gráficos avanzados. Se guardan en el navegador y casi todos se aplican sin recargar. F2 muestra CPU y GPU por pase, P95, P99, 1 % bajo y las llamadas sumadas de todos los pases. Técnicas, mediciones y límites en [docs/reflejos-y-ambiente.md](docs/reflejos-y-ambiente.md).
 
-| Circuito | Draw calls | Miles de triángulos |
-|---|---|---|
-| Suzuka | 258 / 432 | 704 / 939 |
-| Monza | 142 / 210 | 785 / 1155 |
-| Mónaco | 137 / 177 | 590 / 795 |
-| Singapur | 145 / 204 | 695 / 863 |
-| Spa | 147 / 175 | 854 / 1141 |
-| Las Vegas | 129 / 173 | 724 / 893 |
-
-La escena cuesta 0,1 ms de CPU por cuadro y la simulación de 10 autos otros 0,1 ms. Si el equipo no llega a 60 FPS, la resolución interna baja de a pasos hasta 65 %.
+Si el equipo no llega a 60 FPS, la resolución interna baja de a pasos hasta 65 %.
 
 ## Geometría
 
@@ -72,7 +66,7 @@ Los scripts de tools leen la malla de Suzuka. Con NumPy y SciPy, `python tools/c
 
 ## Recursos
 
-RB22, Suzuka y cielo HDR provienen del repositorio. Los archivos originales conservan sus licencias respectivas. El GeoJSON anterior no interviene en el recorrido.
+RB22 y Suzuka provienen del repositorio. Los cielos son HDRI CC0 de Poly Haven. Los archivos originales conservan sus licencias respectivas. El GeoJSON anterior no interviene en el recorrido.
 
 - [Neumáticos 2022 de zordew](https://sketchfab.com/3d-models/f1-tyres-pack-2022-hard-medium-soft-307a0557dde44cf1a7f6f2d1958c383d), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Queda como respaldo; el jugador usa las ruedas originales del RB22.
 - [Volante W11 de pawel7557](https://sketchfab.com/3d-models/f1-steering-wheel-w11-97e6f81365714a78a784c4bc92903b7b), licencia estándar de Sketchfab. Integrado en el juego con geometría reducida y pantalla funcional. No se concede licencia independiente sobre los modelos.

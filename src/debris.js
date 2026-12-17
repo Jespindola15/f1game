@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {MOVER,onlyLayer} from './gfx/layers.js'
 import {LOOSE} from './collision.js'
 import {region} from './car.js'
 import {teams} from './session.js'
@@ -7,7 +8,7 @@ import {teams} from './session.js'
 export function createDebris(scene,road,quality){
  const MAX=[8,16,26][quality],N=[40,110,200][quality],big=[],v=new T.Vector3(),q=new T.Quaternion(),o=new T.Object3D()
  const tri=new T.BufferGeometry();tri.setAttribute('position',new T.Float32BufferAttribute([-.5,0,-.3,.6,.03,-.1,.1,.05,.5,-.5,0,-.3,.1,.05,.5,-.45,-.02,.25],3));tri.computeVertexNormals()
- const shards=new T.InstancedMesh(tri,new T.MeshStandardMaterial({roughness:.55,metalness:.2,side:T.DoubleSide}),N);shards.frustumCulled=false;shards.castShadow=quality>0;scene.add(shards)
+ const shards=new T.InstancedMesh(tri,new T.MeshStandardMaterial({roughness:.55,metalness:.2,side:T.DoubleSide}),N);shards.frustumCulled=false;shards.castShadow=true;shards.layers.set(MOVER);scene.add(shards)
  const bits=Array.from({length:N},()=>({on:false,y:-99,s:0,d:0,vs:0,vd:0,vy:0,a:new T.Vector3(),q:new T.Quaternion(),k:1}));let next=0
  for(let i=0;i<N;i++){o.position.set(0,-999,0);o.updateMatrix();shards.setMatrixAt(i,o.matrix);shards.setColorAt(i,new T.Color('#15171a'))}
  const flow=c=>[c.u*Math.cos(c.e)-c.v*Math.sin(c.e),c.u*Math.sin(c.e)+c.v*Math.cos(c.e)],rnd=k=>(Math.random()-.5)*k
@@ -24,7 +25,7 @@ export function createDebris(scene,road,quality){
   part(obj,c,pos,size,wheel){
    const p=road.sample(c.s,c.d),dx=pos.x-p.x,dz=pos.z-p.z,f=[Math.sin(p.h),-Math.cos(p.h)],r=[Math.cos(p.h),Math.sin(p.h)],[vs,vd]=flow(c)
    if(big.length>=MAX)scene.remove(big.shift().obj)
-   scene.add(obj);const side=Math.sign(dx*r[0]+dz*r[1]-0)||1
+   scene.add(onlyLayer(obj,MOVER));const side=Math.sign(dx*r[0]+dz*r[1]-0)||1
    big.push({obj,s:c.s+dx*f[0]+dz*f[1],d:c.d+dx*r[0]+dz*r[1],y:Math.max(.2,pos.y-p.y),vs:vs*(wheel?1.04:.9)+rnd(5),vd:vd+side*(wheel?4:2)+rnd(4),vy:wheel?3.5+Math.random()*3:2+Math.random()*3.5,a:wheel?new T.Vector3(r[0],0,r[1]).multiplyScalar(-vs/.35):new T.Vector3(rnd(14),rnd(9),rnd(14)),q:obj.quaternion.clone(),r:wheel?.34:Math.max(.05,Math.min(size.x,size.y,size.z)*.35),wheel,rest:false})
   },
   burst(c,z,x,n,color){

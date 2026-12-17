@@ -3,7 +3,7 @@ import {build,painted} from './icons.js'
 // Torres lejanas: cajas instanciadas en un solo draw, con ventanas dibujadas en el shader.
 export function skyline(scene,list,night,dusk,neon){
  if(!list.length)return null
- const m=new T.MeshLambertMaterial(),on=night?1:0
+ const m=new T.MeshStandardMaterial({roughness:.9,envMapIntensity:night?.5:1}),on=night?1:0
  m.onBeforeCompile=s=>{
   s.vertexShader='varying vec3 vAt,vSide;varying float vId;\n'+s.vertexShader.replace('#include <begin_vertex>','vec3 transformed=position;vec3 sz=vec3(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz),length(instanceMatrix[2].xyz));vAt=(position+vec3(.5,0.,.5))*sz;vSide=normal;vId=fract(instanceMatrix[3].x*.137+instanceMatrix[3].z*.071);')
   s.fragmentShader='varying vec3 vAt,vSide;varying float vId;float hs(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}\n'+s.fragmentShader.replace('#include <map_fragment>',`
@@ -12,6 +12,7 @@ export function skyline(scene,list,night,dusk,neon){
    // De lejos las ventanas son más chicas que un píxel: se funden en su promedio.
    float fade=clamp(1.4-fwidth(g.y)*2.2,0.,1.),pane=step(.14,f.x)*step(f.x,.86)*step(.22,f.y)*step(f.y,.82);pane=mix(.46,pane,fade)*(1.-up);
    diffuseColor.rgb*=mix(1.,vId>.55?.34:.52,pane);diffuseColor.b*=1.+.1*pane;`)
+   .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(.9,.16+.2*vId,pane);').replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor=mix(0.,.55,pane);')
    .replace('#include <emissivemap_fragment>',`float lit=step(.6+vId*.2,hs(c+vId*91.));lit=mix(.27,lit,fade)*pane;vec3 tone=mix(vec3(1.,.78,.48),vec3(.78,.9,1.),step(.66,hs(c*1.7+3.)));
    totalEmissiveRadiance+=${on.toFixed(1)}*tone*lit*(.75+.5*vId);${neon?'float edge=step(.965,fract(vAt.y/(9.+vId*22.)))*(1.-up);totalEmissiveRadiance+=edge*(.5+.5*cos(6.283*(vId*3.+vec3(0.,.33,.67))))*1.5;':''}`)
  }

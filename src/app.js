@@ -7,10 +7,16 @@ import { world } from './world.js'
 import { createCar } from './car.js'
 import { createRivals, createGhost } from './rivals.js'
 import { createEffects } from './effects.js'
+import { loadOptions } from './gfx/options.js'
+import { createPipeline } from './gfx/pipeline.js'
+import { finishCar, occlude } from './gfx/finish.js'
+import { moodOf, MOODS } from './gfx/atmosphere.js'
+import { THEMES } from './world/themes.js'
 import { createDebris, createWreckage } from './debris.js'
 import { createAssets } from './world/assets.js'
 import { dressWorld } from './world/dress.js'
 import { createSession, teams } from './session.js'
+import { driver, racingLine } from './ai.js'
 import { createTransport } from './net/transport.js'
 import { createRoom, browseRooms } from './net/room.js'
 import { linkRace } from './net/sync.js'
@@ -21,11 +27,11 @@ import outlines from './outlines.json'
 
 const query = new URLSearchParams(location.search), venue = venues.find((v) => v.id === query.get('track')) || venues[0]
 const record = 'apex2.' + (venue.file ? venue.id : '2001'), names = Object.fromEntries(venues.map((v) => [v.id, v.name]))
-const frame = () => new Promise((r) => requestAnimationFrame(r)), quality = ['Rendimiento', 'Equilibrado', 'Calidad'].indexOf(localStorage.getItem('apex2.quality') || 'Equilibrado')
+const frame = () => new Promise((r) => requestAnimationFrame(r)), gfx = loadOptions(), quality = gfx.values.vegetation, sky = moodOf(THEMES[venue.id])
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 document.title = 'APEX: ' + venue.name
 
-let road, scene, renderer, cam, car, scenery, dressing, rivals, ghost, effects, wreckage, sound, menu, hud, S, lap = null
+let road, scene, renderer, pipe, cam, car, scenery, dressing, rivals, ghost, effects, wreckage, sound, menu, hud, S, lap = null
 let playing = false, acc = 0, prev = 0, stats = false, camIndex = 0, crowd = 0, ready = false, shown = false
 const keys = new Set(), pads = [], input = {}, visual = {}, offset = vec(), target = vec()
 const views = [
@@ -74,7 +80,8 @@ function heartbeat(on) {
   if (metronome) return
   metronome = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' })))
   metronome.onmessage = () => {
-    if (!document.hidden) return
+    // Chrome también frena los cuadros de una ventana tapada por otra, sin marcarla como oculta.
+    if (!document.hidden && performance.now() - prev < 400) return
     room?.update(); if (!playing) return
     const now = performance.now(), gap = Math.min(0.25, (now - prev) / 1000); prev = now; keys.clear(); simulate(gap)
   }
@@ -138,7 +145,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') change()
   if (e.code === 'KeyR') recover()
   if (/^Arrow|Space/.test(e.code)) e.preventDefault()
-  if (e.code === 'F2') { e.preventDefault(); stats = !stats; $('debug').hidden = !stats }
+  if (e.code === 'F2') { e.preventDefault(); stats = !stats; $('debug').hidden = !stats; pipe.profile(stats) }
 })
 addEventListener('keyup', (e) => keys.delete(e.code))
 addEventListener('blur', () => { keys.clear(); if (playing && !room) pause() })
@@ -224,10 +231,14 @@ function simulate(elapsed) {
   const t = performance.now()
   acc += elapsed
   if (room && S.phase === 'grid') S.t = Math.max(S.t, (transport.now() - startAt) / 1000)
-  while (acc >= dt) { S.tick(input); acc -= dt; if (S.player.car.hit > 1.4) effects.hit(car.root, S.player.car, S.player.car.hit) }
+  while (acc >= dt) { if (pilot) Object.assign(input, pilot(S.player.car, S.entries.map((e) => e.car), road, dt)); S.tick(input); acc -= dt; if (S.player.car.hit > 1.4) effects.hit(car.root, S.player.car, S.player.car.hit) }
   simMs += performance.now() - t
   link?.update(); events(); telemetry(); sound.update(S.player.car, input.gas, menu.num('volume') / 100, crowd)
 }
+const pace = new Float32Array(600)
+let beat = 0
+// Percentiles de los últimos cuadros: muestran los tirones que el promedio esconde.
+function rhythm() { const a = [...pace.subarray(0, Math.min(beat, pace.length))].sort((x, y) => x - y), n = a.length, q = (f) => a[Math.min(n - 1, Math.floor(n * f))] || 0, worst = a.slice(Math.floor(n * 0.99)); return { fps: n ? (1000 * n) / a.reduce((x, y) => x + y, 0) : 0, p50: q(0.5), p95: q(0.95), p99: q(0.99), low: worst.length ? (1000 * worst.length) / worst.reduce((x, y) => x + y, 0) : 0, max: a[n - 1] || 0 } }
 let since = 0, frames = 0, simMs = 0, ui = 0, slow = 0, board = 0, scale = 1
 function animate(now) {
   requestAnimationFrame(animate)
@@ -240,16 +251,30 @@ function animate(now) {
   dressing.update(cam, now, elapsed, crowd, S.player.car)
   if (playing && now - ui > 33) { hud.update(S, input, now, road); ui = now }
   if (now - board > 500) { board = now; const rows = hud.tower(S), k = S.player.clock; if (!rows) dressing.board([['', 'Vuelta ' + k.lap, fmt(k.time)], ['', 'Última', k.last ? fmt(k.last) : 'Sin tiempo'], ['', 'Mejor', k.best ? fmt(k.best) : 'Sin tiempo']], venue.name); else dressing.board(rows.map((r) => [r[0], r[1], r[2], r[3]]), `Vuelta ${Math.min(S.laps, S.order[0].done + 1)} de ${S.laps}`); if (shown) showResults(S, room) }
-  renderer.render(scene, cam); frames++
+  pipe.render(elapsed, S.player.car, playing); frames++; pace[beat++ % pace.length] = gap
+  if (measuring) { measuring.frames++; measuring.calls += pipe.total.calls; measuring.triangles += pipe.total.triangles; measuring.sim = simMs; measuring.cpu += performance.now() - now; return }
   if (now - since < 700) return
-  const ms = (now - since) / frames, info = renderer.info
+  const ms = (now - since) / frames, info = pipe.total, report = pipe.report(frames)
   // Resolución dinámica: baja de a poco si no llega a 60 y la recupera cuando sobra.
   if (playing && document.hasFocus()) { slow = ms > 18.5 ? slow + 1 : ms < 16.9 ? slow - 0.5 : slow; if (slow > 3 && scale > 0.65) { scale -= 0.1; slow = 0; resize() } else if (slow < -14 && scale < 1) { scale = Math.min(1, scale + 0.1); slow = 0; resize() } slow = clamp(slow, -15, 4) }
   if (stats) { const c = S.player.car, f = dressing.field.stats
-    $('debug').textContent = [`${(1000 / ms).toFixed(1)} FPS   ${ms.toFixed(2)} ms   escala ${Math.round(scale * 100)} %`, `${info.render.calls} draws   ${info.render.triangles} tris`, `Sim ${(simMs / frames).toFixed(2)} ms/cuadro   ${info.memory.textures} tex`, `${f.models} modelos   ${f.visible}/${f.instances} objetos`, `${dressing.people.near} personas 3D   ${dressing.people.count} en total`, `${(c.u * 3.6).toFixed(1)} km/h   ${(c.steer * 57.296).toFixed(1)}°   s ${c.s.toFixed(0)}   d ${c.d.toFixed(2)}`, `daño ${c.damage.front.toFixed(2)} ${c.damage.rear.toFixed(2)}   rebufo ${c.tow.toFixed(2)}`, ...c.wheels.map((w, i) => `${['DI', 'DD', 'TI', 'TD'][i]} ${Math.round(w.load)} N   ${(w.alpha * 57.296).toFixed(1)}°   ${w.slip.toFixed(2)}   ${w.surface}`)].join('\n') }
+    $('debug').textContent = [`${(1000 / ms).toFixed(1)} FPS   ${ms.toFixed(2)} ms   escala ${Math.round(scale * 100)} %`, ((r) => `P95 ${r.p95.toFixed(1)}   P99 ${r.p99.toFixed(1)}   1 % bajo ${r.low.toFixed(0)} FPS`)(rhythm()), `${info.calls} draws   ${(info.triangles / 1e6).toFixed(2)} M tris (todos los pases)`, `Sim ${(simMs / frames).toFixed(2)} ms/cuadro   ${renderer.info.memory.textures} tex   ${pipe.memory().toFixed(0)} MB en buffers`, ...Object.entries(report).map(([k, p]) => `${k.padEnd(13)} CPU ${p.cpu.toFixed(2)}  GPU ${p.gpu == null ? 'sin dato' : p.gpu.toFixed(2)}  ${p.calls.toFixed(0)} draws`), `${f.models} modelos   ${f.visible}/${f.instances} objetos`, `${dressing.people.near} personas 3D   ${dressing.people.count} en total`, `${(c.u * 3.6).toFixed(1)} km/h   ${(c.steer * 57.296).toFixed(1)}°   s ${c.s.toFixed(0)}   d ${c.d.toFixed(2)}`, `daño ${c.damage.front.toFixed(2)} ${c.damage.rear.toFixed(2)}   rebufo ${c.tow.toFixed(2)}`, ...c.wheels.map((w, i) => `${['DI', 'DD', 'TI', 'TD'][i]} ${Math.round(w.load)} N   ${(w.alpha * 57.296).toFixed(1)}°   ${w.slip.toFixed(2)}   ${w.surface}`)].join('\n') }
   since = now; frames = simMs = 0
 }
-function resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); renderer.setPixelRatio(Math.min(devicePixelRatio, [0.75, 1, 1.5][quality]) * scale); renderer.setSize(innerWidth, innerHeight) }
+let pilot = null
+const autopilot = (on = true) => { pilot = on ? driver(racingLine(road), { skill: 0.9, seed: 3 }) : null }
+// Medición reproducible: conduce la IA por el circuito y separa CPU y GPU de cada pase.
+async function bench(seconds = 8, values = null) {
+  if (values) { Object.assign(gfx.values, values); pipe.apply(gfx.values); resize() }
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+  scale = 1; resize(); await wait(1500); pipe.profile(true); beat = 0; measuring = { frames: 0, calls: 0, triangles: 0, sim: 0, cpu: 0 }
+  await wait(seconds * 1000)
+  const m = measuring, n = m.frames || 1, passes = pipe.report(n); measuring = null; pipe.profile(stats)
+  const gpu = Object.values(passes).reduce((a, p) => a + (p.gpu || 0), 0)
+  return { ...rhythm(), gpu: pipe.timer ? gpu : null, cpu: m.cpu / n, sim: m.sim / n, calls: m.calls / n, triangles: m.triangles / n, passes, memory: pipe.memory(), textures: renderer.info.memory.textures, size: renderer.domElement.width + 'x' + renderer.domElement.height, focus: document.hasFocus(), hidden: document.hidden }
+}
+let measuring = null
+function resize() { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); pipe.resize(innerWidth, innerHeight, Math.min(devicePixelRatio, 1.5) * pipe.options.scale * scale) }
 
 async function init() {
   const get = async (v) => { const r = await fetch(v.file ? '/layouts/' + v.file + '.geojson' : '/contact.json'); if (!r.ok) throw Error('No se pudo leer el trazado de ' + v.name); const data = await r.json(); return track(v.file ? layout(v, data) : data) }
@@ -259,17 +284,19 @@ async function init() {
   const report = (n, s) => { document.querySelector('progress').value = n; paths[1].style.strokeDashoffset = length * (1 - n / 100); if (s) $('stage').textContent = s }
   report(2, 'Cargando ' + venue.name); road = await pending
   scene = new T.Scene(); cam = new T.PerspectiveCamera(60, innerWidth / innerHeight, 0.08, 4800)
-  const surface = document.createElement('canvas'), context = surface.getContext('webgl2', { antialias: quality > 0, powerPreference: 'high-performance', alpha: true })
+  const surface = document.createElement('canvas'), context = surface.getContext('webgl2', { antialias: false, powerPreference: 'high-performance', alpha: true })
   if (!context) throw Error('WebGL 2 no está disponible. Activá la aceleración gráfica de Chrome y reiniciá el navegador.')
   renderer = new T.WebGLRenderer({ canvas: surface, context })
-  renderer.shadowMap.enabled = quality > 0; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.98
-  document.body.append(renderer.domElement); addEventListener('resize', resize); resize(); await frame()
-  const models = await loadModels((n) => report(2 + n * 0.66), !!venue.file)
-  scenery = world(scene, renderer, road, quality, models, venue); car = createCar(scene, models); effects = createEffects(scene, quality)
+  renderer.shadowMap.enabled = gfx.values.shadow > 0; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.NoToneMapping; renderer.setSize(innerWidth, innerHeight)
+  document.body.append(renderer.domElement); await frame()
+  const models = await loadModels((n) => report(2 + n * 0.66), !!venue.file, sky)
+  scenery = world(scene, renderer, road, gfx.values, models, venue); car = createCar(scene, models); effects = createEffects(scene, quality, MOODS[sky].basic)
+  await occlude(car.root); finishCar(car.root, gfx.values.materials)
+  pipe = createPipeline({ renderer, scene, cam, car, road, options: gfx.values, mood: sky, sunlight: scenery.sunlight, dome: scenery.dome, field: { round: (c) => dressing?.field.round(c) } }); addEventListener('resize', resize); resize()
   report(72, 'Armando el paddock y las tribunas'); await frame()
   const assets = createAssets(renderer)
-  ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality), createGhost(scene, assets)])
-  menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, onQuality: () => location.reload(), onPanel: (p) => { if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
+  ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, distance: gfx.values.distance, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality, gfx.values.materials), createGhost(scene, assets)])
+  menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, gfx, onGraphics: (values) => { scale = 1; pipe.apply(values); resize() }, onPanel: (p) => { if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
   wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)
   hud = createHud(road); lobby = lobbyView({ ...lobbyActions, online: transport.online }); trial()
   place(1, 0, 0)
@@ -277,8 +304,9 @@ async function init() {
   const t0 = performance.now(); let most = 1
   do { dressing.update(cam, performance.now(), 0.016, 0, S.player.car); most = Math.max(most, assets.pending); report(74 + 20 * (1 - assets.pending / most)); await new Promise((r) => setTimeout(r, 60)) } while ((assets.pending || performance.now() - t0 < 400) && performance.now() - t0 < 15000)
   dressing.field.update(cam, true); report(96, 'Compilando materiales'); await frame()
+  renderer.setRenderTarget(pipe.post.target)
   if (renderer.extensions.has('KHR_parallel_shader_compile')) await renderer.compileAsync(scene, cam); else renderer.compile(scene, cam)
-  renderer.render(scene, cam); report(100); await frame()
+  pipe.settle(S.player.car); report(100); await frame()
   ready = true; $('loading').hidden = true; $('menu').hidden = false; since = prev = performance.now()
   // Vuelve a la sala si el cambio de circuito recargó la página.
   const invite = query.get('sala')
@@ -286,7 +314,11 @@ async function init() {
   if (saved?.players?.some((p) => p.id === transport.id) && (openLobby(), await connect())) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
   else if (invite) { openLobby(); lobbyActions.onJoin(invite.toUpperCase()) }
   // Acceso de prueba para las capturas automáticas.
-  if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, road, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); renderer.render(scene, cam) } }
+  if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, car, road, pipe, rhythm, bench, autopilot, gfx, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); pipe.post.cut(); pipe.render(0.016, S.player.car, true) },
+    settle: () => pipe.settle(S.player.car),
+    // Avanza la carrera un tiempo exacto y dibuja: sirve para filmar cuadro a cuadro.
+    advance: (t, now) => { for (let i = Math.round(t / dt); i > 0; i--) S.tick(pilot ? pilot(S.player.car, S.entries.map((e) => e.car), road, dt) : input); S.events.length = 0; place(1, t, now); effects.wheels(car.root, S.player.car, car.axle); wreckage.update(S.entries, road, car, t); effects.update(t, renderer.domElement.height); rivals?.update(S.entries, road, cam, 1); dressing.update(cam, now, t, crowd, S.player.car); pipe.render(t, S.player.car, true); hud.update(S, input, now, road); hud.tower(S) },
+    shoot: (v) => { const r = car.root; place(1, 0.05, 5000); cam.clearViewOffset(); cam.fov = v[6]; cam.updateProjectionMatrix(); cam.position.copy(r.localToWorld(vec(v[0], v[1], v[2]))); cam.lookAt(r.localToWorld(vec(v[3], v[4], v[5]))); cam.updateMatrixWorld(); dressing.update(cam, 5000, 0.05, crowd, S.player.car); dressing.field.update(cam, true); pipe.post.cut(); pipe.render(0.016, S.player.car, true) } }
   if (!query.has('still')) requestAnimationFrame(animate)
 }
 init().catch((e) => { $('stage').textContent = 'No se pudo iniciar. ' + e.message; console.error(e) })

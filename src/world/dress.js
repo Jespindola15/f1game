@@ -9,10 +9,10 @@ import {stand,seat,ROWS,tecpro,banking,wing,steelArch,helipad,painted,pits,PITS,
 
 const TEAMS=['#15306f','#c41420','#0c8d80','#e9760f','#0c5b48','#1c68c8','#12357d','#23272c','#d8dce0','#74b9e2']
 
-export async function dressWorld({scene,road,venue,circuit,quality,assets,land,surfaces}){
+export async function dressWorld({scene,road,venue,circuit,quality,distance=1,assets,land,surfaces}){
  const theme=THEMES[venue.id],rnd=random(venue.id.length*977+5),[trees,crowd]=await Promise.all([assets.sheet('trees'),assets.sheet('crowd')])
  const street=venue.verge==='street',city=theme.biome==='city'||street,ticks=[]
- const field=createField(scene,assets,quality,trees,theme.night?(name,m)=>/^office_[a-e]|^tower|grand_hotel|japanese|arab/.test(name)?lightWindows(m):m:null),people=createPeople(scene,assets,quality,crowd),mesh=land?null:meshGround(circuit,road),taken=[],fans=[],raw=road.raw
+ const field=createField(scene,assets,quality,trees,theme.night?(name,m)=>/^office_[a-e]|^tower|grand_hotel|japanese|arab/.test(name)?lightWindows(m):m:null,distance),people=createPeople(scene,assets,quality,crowd),mesh=land?null:meshGround(circuit,road),taken=[],fans=[],raw=road.raw
  const thin=[.45,.8,1][quality],pick=a=>a[Math.floor(rnd()*a.length)],between=(a,b)=>a+(b-a)*rnd()
  // Distancia real a cualquier tramo del circuito, no sólo al más cercano en s.
  const grid=new Map(),cell=(x,z)=>Math.floor(x/30)+','+Math.floor(z/30)
@@ -42,7 +42,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,assets,land,s
 
  const pitStyle=PITS[venue.id]||{post:'#e4e7e8',trim:'#f4f5f4',glass:theme.night?'#f3d9a0':'#34505f',roof:theme.biome==='desert'?'#d9cdb4':'#c3cacf',edge:theme.accent,top:9.2+(venue.id.length%3),over:3+venue.id.length%4*.7,fins:venue.id.length%2===0,podium:true}
  // ---------- Edificio de boxes, calle y explanada ----------
- const solid=(g,x=0,y=0,z=0,yaw=0,mat=painted())=>{const m=new T.Mesh(g,mat);m.position.set(x,y,z);m.rotation.y=yaw;m.receiveShadow=true;scene.add(m);return m}
+ const solid=(g,x=0,y=0,z=0,yaw=0,mat=painted())=>{const m=new T.Mesh(g,mat);m.position.set(x,y,z);m.rotation.y=yaw;m.receiveShadow=true;if(mat.vertexColors)m.castShadow=true;scene.add(m);return m}
  if(land){
   const apron=surfaces.asphalt.clone();apron.color.set('#b9bdbf');apron.polygonOffset=true;apron.polygonOffsetFactor=-1
   solid(strip(atP,-150,165,W0+.3,W0+7.4),0,0,0,0,apron);solid(strip(atP,-150,150,W0+20,W0+76,.12),0,0,0,0,apron)
@@ -119,7 +119,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,assets,land,s
  if(land)grandstand(10,-pit,13,true,true)
  const straight=[];for(let s=300;s<raw-220;s+=20)if([-50,-25,0,25,50].every(d=>Math.abs(road.sample(s+d).k)<.0028))straight.push(s)
  const picked=[];for(const b of bends){const c=straight.filter(s=>Math.abs(b.s-s)<190&&b.s>s).at(-1);if(c&&!picked.some(p=>Math.abs(p-c)<240)){picked.push(c);grandstand(c,b.side,venue.id==='silverstone'?5:4,venue.id!=='spielberg'||picked.length%2===0)}}
- if(blocks.length){for(const roof of [true,false]){const list=blocks.filter(b=>b.roof===roof);if(!list.length)continue;standGeo=stand(theme.seats[0],theme.accent,roof);const o=new T.Object3D(),mat=painted();for(let i=0;i<list.length;i+=5){const part=list.slice(i,i+5),m=new T.InstancedMesh(standGeo,mat,part.length);part.forEach((b,j)=>{o.position.set(b.x,b.y,b.z);o.rotation.y=b.yaw;o.updateMatrix();m.setMatrixAt(j,o.matrix)});m.receiveShadow=true;m.castShadow=quality===2;m.computeBoundingSphere();scene.add(m)}}}
+ if(blocks.length){for(const roof of [true,false]){const list=blocks.filter(b=>b.roof===roof);if(!list.length)continue;standGeo=stand(theme.seats[0],theme.accent,roof);const o=new T.Object3D(),mat=painted();for(let i=0;i<list.length;i+=5){const part=list.slice(i,i+5),m=new T.InstancedMesh(standGeo,mat,part.length);part.forEach((b,j)=>{o.position.set(b.x,b.y,b.z);o.rotation.y=b.yaw;o.updateMatrix();m.setMatrixAt(j,o.matrix)});m.receiveShadow=true;m.castShadow=true;m.computeBoundingSphere();scene.add(m)}}}
  // Suzuka conserva su gran tribuna original.
  if(!land)for(let s=-118;s<142;s+=.72)for(let r=0;r<13;r++){if(rnd()>.62*thin)continue;const d=-(21.4+r*1.18),p=road.sample(s+rnd()*.3,d);fans.push({x:p.x,y:p.y+2.55+(-d-21.4)*.46,z:p.z,who:people.randomFan(rnd()),seed:rnd()*.98,k:.96})}
  // Resto de las gradas de Suzuka: se reconocen en la malla por su pendiente escalonada.
@@ -146,7 +146,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,assets,land,s
  if(!city)lot(30,-118*pit,24,5,false)
 
  // ---------- Pantallas gigantes con la clasificación en vivo ----------
- const screen=canvas(512,288,()=>{}),sctx=screen.image.getContext('2d'),smat=new T.MeshBasicMaterial({map:screen,toneMapped:false}),spots=[...picked.slice(0,5).map((s,i)=>[s+55,-1]),[70,-1]]
+ const screen=canvas(512,288,()=>{}),sctx=screen.image.getContext('2d'),smat=new T.MeshBasicMaterial({map:screen,color:new T.Color(1.35,1.35,1.35),toneMapped:false}),spots=[...picked.slice(0,5).map((s,i)=>[s+55,-1]),[70,-1]]
  for(const [s] of spots)for(const side of [1,-1]){const w=wallOf(s,side),p=at(s,side*(w+13));if(p.y===null||!clear(p.x,p.z,w+6)||!room(p.x,p.z,3)||(mesh&&!mesh.free(p.x,p.z,3)))continue
   taken.push([p.x,p.z,3.5]);const yaw=facing(p,side,'in')+side*.5;field.add('billboard',p.x,p.y,p.z,yaw,1.35);const q=new T.Mesh(new T.PlaneGeometry(8.5,4.8),smat);q.position.set(p.x+Math.sin(yaw)*.5,p.y+9.35,p.z+Math.cos(yaw)*.5);q.rotation.y=yaw;scene.add(q);break}
  if(!land||!city)for(const s of [raw*.28,raw*.58]){put('billboard_big',s,(rnd()>.5?1:-1)*46,'in',{r:7})}
@@ -176,7 +176,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,assets,land,s
   for(const f of [.06,.2,.37,.5,.66,.86])for(const side of [1,-1]){if(put('torii',raw*f,side*(wallOf(raw*f,side)+12),'in',{r:5})){put('japanese_house',raw*f,side*(wallOf(raw*f,side)+30),'in',{r:9});break}}
   icons.push({name:'Noria y torii'})
  }
- const strong=quality>0,far=[]
+ const strong=true,far=[]
  // Busca un lugar libre y seco cerca de un punto del trazado, alejándose de a poco.
  function site(f,side,from,radius,dry=true){for(let d=from;d<from+420;d+=14)for(const ds of [0,40,-40,90,-90]){const p=road.sample(f*raw+ds,side*d);if(clear(p.x,p.z,radius+W0+3)&&room(p.x,p.z,radius)&&(!dry||!land.wet(p.x,p.z,radius*.6)))return {x:p.x,z:p.z,y:land.height(p.x,p.z),h:p.h,side}}return null}
  function mark(id,f,side,from,radius,{yaw,scale=1,lift=0}={}){const g=new T.Group(),q=site(f,side,from,radius);if(!q)return null;MARKS[id](g,theme.night,ticks);g.position.set(q.x,q.y-.4+lift,q.z);g.rotation.y=yaw??facing({h:q.h},side,'in');g.scale.setScalar(scale);g.traverse(o=>{if(o.isMesh){o.castShadow=strong&&!o.material.transparent}});scene.add(g);taken.push([q.x,q.z,radius]);icons.push({name:id,x:q.x,y:q.y,z:q.z,h:60*scale});return q}

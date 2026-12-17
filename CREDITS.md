@@ -179,6 +179,19 @@ Licencias: [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), [CC0 1.0](
 | arab_city | [Arabic+city](https://sketchfab.com/3d-models/d0a2441fb98f4ed68f7a9f49492815e7) | 3laa.alrfooh | CC BY 4.0 | 171671 → 8559 |
 | ferris_wheel | [Ferris Wheel](https://sketchfab.com/3d-models/217ecd30faa54f20b03d8f0ad9ece9ee) | KaitlynAndrus | CC BY 4.0 | 50912 → 11784 |
 
+## Cielos
+
+Cuatro HDRI de [Poly Haven](https://polyhaven.com), licencia CC0, convertidos con `tools/sky.py` a un fondo de 4K y un entorno chico sin el disco solar:
+
+| Archivo | Original | Autores |
+|---|---|---|
+| fair | [Kloofendal 48d Partly Cloudy (Pure Sky)](https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest |
+| clear | [Qwantani (Pure Sky)](https://polyhaven.com/a/qwantani_puresky) | Greg Zaal, Jarod Guest |
+| overcast | [Kloofendal Overcast (Pure Sky)](https://polyhaven.com/a/kloofendal_overcast_puresky) | Greg Zaal |
+| dusk | [Belfast Sunset (Pure Sky)](https://polyhaven.com/a/belfast_sunset_puresky) | Greg Zaal, Dimitrios Savva, Jarod Guest |
+
+El cielo nocturno se genera por código. La oclusión del auto (`public/ao.bin`) se calcula con `tools/ao.c` sobre el propio RB22.
+
 ## Banderas
 
 SVG de [flag-icons](https://github.com/lipis/flag-icons), de Panayiotis Lipiridis, licencia MIT (`public/LICENSE-flags.txt`).

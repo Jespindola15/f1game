@@ -46,7 +46,7 @@ export function createPeople(scene,assets,quality,map){
    list.loading=true
    Promise.all([assets.person(p.name),assets.clips()]).then(([g,c])=>{list.loading=false;if(!g||!c)return;clips=c
     const root=clone(g.scene);root.visible=false;const slot={root,user:null,mixer:new T.AnimationMixer(root),lods:['lod0','lod1'].map(n=>root.getObjectByName(n)),skip:0}
-    root.traverse(m=>{if(m.isMesh){m.frustumCulled=false;m.castShadow=quality>0;m.material.envMapIntensity=.7}});scene.add(root);list.push(slot)})
+    root.traverse(m=>{if(m.isMesh){m.frustumCulled=false;m.castShadow=true;m.material.envMapIntensity=.7}});scene.add(root);list.push(slot)})
    return null
   }
   s.user=p;s.mixer.stopAllAction();const clip=clips.find(c=>c.name===p.clip)||clips[0];const a=s.mixer.clipAction(clip);a.play();a.time=p.seed*clip.duration;s.root.visible=true;return s

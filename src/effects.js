@@ -1,12 +1,13 @@
 import * as T from 'three'
+import {FINE} from './gfx/layers.js'
 // Chispas, humo, polvo y marcas de neumático con reservas fijas: no se crea basura por cuadro.
-export function createEffects(scene,quality){
+export function createEffects(scene,quality,day=1){
  const N=[120,260,420][quality],pos=new Float32Array(N*3).fill(-1e4),vel=new Float32Array(N*3),life=new Float32Array(N),max=new Float32Array(N).fill(1),kind=new Float32Array(N),data=new Float32Array(N*4)
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3).setUsage(T.DynamicDrawUsage));g.setAttribute('data',new T.BufferAttribute(data,4).setUsage(T.DynamicDrawUsage))
- const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{px:{value:700}},
+ const m=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{px:{value:700},day:{value:day}},
   vertexShader:'attribute vec4 data; varying vec4 v; uniform float px; void main(){v=data;vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=min(220.,data.x*px/max(.3,-p.z));}',
-  fragmentShader:'varying vec4 v; void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;vec3 c=v.z<.5?mix(vec3(1.,.35,.05),vec3(1.,.93,.6),v.y):v.z<1.5?vec3(.86):v.z<2.5?vec3(.55,.46,.33):v.z<3.5?vec3(.07):v.z<4.5?vec3(.1,.1,.11):mix(vec3(1.,.2,.02),vec3(1.,.8,.3),v.y);float a=v.z<.5?1.-r*r:(1.-r)*v.w*v.y;gl_FragColor=vec4(c,a);}'})
- const points=new T.Points(g,m);points.frustumCulled=false;points.renderOrder=5;scene.add(points)
+  fragmentShader:'varying vec4 v; uniform float day; void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;vec3 c=v.z<.5?mix(vec3(1.,.35,.05),vec3(1.,.93,.6),v.y):v.z<1.5?vec3(.86):v.z<2.5?vec3(.55,.46,.33):v.z<3.5?vec3(.07):v.z<4.5?vec3(.1,.1,.11):mix(vec3(1.,.2,.02),vec3(1.,.8,.3),v.y);float a=v.z<.5?1.-r*r:(1.-r)*v.w*v.y;c*=v.z<.5||v.z>4.5?7.:day;gl_FragColor=vec4(c,a);}'})
+ const points=new T.Points(g,m);points.frustumCulled=false;points.renderOrder=5;points.layers.set(FINE);scene.add(points)
  let next=0
  function emit(k,x,y,z,vx,vy,vz,t){const i=next++%N;pos.set([x,y,z],i*3);vel.set([vx,vy,vz],i*3);life[i]=max[i]=t;kind[i]=k}
  const S=[200,500,900][quality],skid=new Float32Array(S*12).fill(-1e4),shade=new Float32Array(S*4),index=[];for(let i=0;i<S;i++)index.push(i*4,i*4+1,i*4+2,i*4+2,i*4+1,i*4+3)
