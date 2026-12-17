@@ -12,7 +12,7 @@ export function world(scene,renderer,road,options,{circuit,sky,skyMap,maps},venu
  const theme=THEMES[venue.id],quality=options.vegetation,level=options.materials,kind=moodOf(theme),mood=MOODS[kind],{dir,turn}=solar(kind),tone=horizonTone(kind)
  patchShaders(dir,mood.glow,mood.basic)
  sky.mapping=T.EquirectangularReflectionMapping
- scene.environment=sky;scene.environmentIntensity=kind==='night'?.17:kind==='dusk'?.62:1;scene.environmentRotation.y=turn
+ scene.environment=sky;scene.environmentIntensity=kind==='night'?.36:kind==='dusk'?.62:1;scene.environmentRotation.y=turn
  scene.fog=new T.FogExp2(tone,(theme.haze?.0009+theme.haze*.25:.00105)*mood.density)
  const dome=createSky(scene,kind,skyMap,dir,turn,tone)
  // El cielo ilumina desde arriba y el suelo devuelve parte del sol: las dos mitades salen del HDRI.

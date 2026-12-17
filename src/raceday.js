@@ -30,7 +30,7 @@ export function raceDay(scene,road,v,quality,air,day=1){
  const board=basic(label(country+'   APEX','#142038','#fafafa'))
  const bands=basic(label('APEX      '+title+'      APEX',primary,'white',1536,96))
  const batches=new Map(),obj=new T.Object3D()
- const lamp=new T.MeshBasicMaterial({color:new T.Color('#fff8e6').multiplyScalar(7),toneMapped:false}),steel='#75818a',coal='#192330',white='#eef0ea'
+ const lamp=new T.MeshBasicMaterial({color:new T.Color('#fff8e6').multiplyScalar(16),toneMapped:false}),steel='#75818a',coal='#192330',white='#eef0ea'
  // Matrices are baked once. Only the flag shader clock changes each frame.
  function put(geo,mat,s,d,y,w,h,l,color=white,angle=0,xTilt=0){
   const p=road.sample(s,d)
@@ -117,7 +117,7 @@ export function raceDay(scene,road,v,quality,air,day=1){
    if(Math.abs(road.sample(s).k)>.009)continue
    put(plane,bands,s,side*(W(s,side)-.1),.65,12,1,1,white,-side*Math.PI/2)
   }
-  if(theme.night)for(let s=20;s<road.raw;s+=58){const side=Math.round(s/58)%2?1:-1,d=side*(W(s,side)+2.4);box(s,d,8.5,.34,17,.34,'#59636c');box(s,d-side*.5,16.6,.5,1.5,5,'#2b3138');put(cube,lamp,s,d-side*.85,16.5,.12,1.2,4.6)}
+  if(theme.night)for(let s=20;s<road.raw;s+=29){const side=Math.round(s/29)%2?1:-1,d=side*(W(s,side)+2.4);box(s,d,8.5,.34,17,.34,'#59636c');box(s,d-side*.5,16.6,.5,1.5,5,'#2b3138');put(cube,lamp,s,d-side*.85,16.5,.12,1.2,4.6)}
   horizon(scene,road,theme,rng,air,day)
  }
  for(const [mat,{geo,items}] of batches){

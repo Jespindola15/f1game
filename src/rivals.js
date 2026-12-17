@@ -24,16 +24,18 @@ export async function createRivals(scene,assets,quality,level=2){
     diffuseColor.rgb=mix(diffuseColor.rgb,mix(vA,vB,clamp(stripe,0.,1.)),step(.5,vPaint));
     float sc=max(vHarm.w*smoothstep(.2,.5,abs(vAt.x)),max(vHarm.x,vHarm.y)*smoothstep(-1.2,-2.4,vAt.z));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035),step(1.02-sc*.6,hh(vec3(vAt.x*26.,vAt.y*60.,vAt.z*7.))*.6+hh(vAt*11.)*.4)*step(.03,sc));`)
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vPaint>.5)roughnessFactor=.2;')
-   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nif(vPaint>.5)metalnessFactor=.1;')
+   .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nif(vPaint>.5)metalnessFactor=.1;')+' '
+  s.fragmentShader=s.fragmentShader.replace(/}\s*$/,'gl_FragColor.a=0.;}')
  }
  const make=(g,m,n,shadow)=>{const o=new T.InstancedMesh(g,m,n);o.count=0;o.frustumCulled=false;o.castShadow=shadow;o.layers.set(MOVER);o.receiveShadow=true;o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);return o}
  const shells=body.lods.map((g,l)=>{const h=g.clone();const a=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3),b=new T.InstancedBufferAttribute(new Float32Array(MAX*3),3);h.setAttribute('tintA',a);h.setAttribute('tintB',b);const harm=new T.InstancedBufferAttribute(new Float32Array(MAX*4),4);h.setAttribute('harm',harm);const m=make(h,paint,MAX,l===0);m.userData={a,b,harm};return m})
- const rims=wheels.map(w=>w.lods.slice(0,2).map((g,l)=>make(g,w.material,MAX,l===0)))
+ const still=m=>{const k=m.clone();k.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace(/}\s*$/,'gl_FragColor.a=0.;}')};k.customProgramCacheKey=()=>'nitido';return k}
+ const rims=wheels.map(w=>w.lods.slice(0,2).map((g,l)=>make(g,still(w.material),MAX,l===0)))
  // Rueda a alta velocidad: perfil de revolución sin letras ni radios que parpadeen.
  const spun=wheels.map((wh,j)=>{const g=wh.lods[0],p=g.attributes.position,side=j%2?1:-1,N=14,prof=new Float32Array(N).fill(-9);g.computeBoundingBox();const R=g.boundingBox.max.y;for(let i=0;i<p.count;i++){const k=Math.min(N-1,Math.floor(Math.hypot(p.getY(i),p.getZ(i))/R*N));prof[k]=Math.max(prof[k],p.getX(i)*side)}for(let k=1;k<N;k++)if(prof[k]<-1)prof[k]=prof[k-1]
   const ring=[],tone=[];for(let k=0;k<N;k++){const f=(k+.5)/N;ring.push([side*prof[k],f*R]);tone.push(f<.13?[.32,.34,.2]:f<.66?[.016,.017,.02]:f<.71?[.02,.025,.07]:f<.9?[.11,.014,.014]:[.013,.013,.014])}ring.push([side*(prof[N-1]-.03),R],[-side*(prof[N-1]-.06),R],[-side*(prof[N-2]),R*.9]);tone.push([.014,.014,.015],[.014,.014,.015],[.01,.01,.01])
   const pos=[],col=[],idx=[],S=26;ring.forEach(([x,r],k)=>{for(let q=0;q<=S;q++){const a=q/S*6.28319;pos.push(x,Math.cos(a)*r,Math.sin(a)*r);col.push(...tone[k]);if(k&&q){const i=k*(S+1)+q;idx.push(i-S-2,i-1,i-S-1,i-S-1,i-1,i)}}})
-  const b=new T.BufferGeometry();b.setAttribute('position',new T.Float32BufferAttribute(pos,3));b.setAttribute('color',new T.Float32BufferAttribute(col,3));b.setIndex(idx);b.computeVertexNormals();return make(b,new T.MeshStandardMaterial({vertexColors:true,roughness:.85,side:T.DoubleSide}),MAX,false)})
+  const b=new T.BufferGeometry();b.setAttribute('position',new T.Float32BufferAttribute(pos,3));b.setAttribute('color',new T.Float32BufferAttribute(col,3));b.setIndex(idx);b.computeVertexNormals();return make(b,still(new T.MeshStandardMaterial({vertexColors:true,roughness:.85,side:T.DoubleSide})),MAX,false)})
  const dark=new T.MeshBasicMaterial({color:0,transparent:true,opacity:.42,depthWrite:false}),blob=make(new T.PlaneGeometry(1.9,5.2).rotateX(-Math.PI/2),dark,MAX,false);blob.receiveShadow=false;blob.renderOrder=1
  const root=new T.Object3D(),part=new T.Object3D(),M=new T.Matrix4(),colors=teams.map(t=>t.colors.map(c=>new T.Color(c))),hubs=[[-.775,.349,-1.801],[.775,.349,-1.801],[-.736,.351,1.601],[.736,.351,1.601]]
  return {

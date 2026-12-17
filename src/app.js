@@ -80,7 +80,8 @@ function heartbeat(on) {
   if (metronome) return
   metronome = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' })))
   metronome.onmessage = () => {
-    if (!document.hidden) return
+    // Chrome también frena los cuadros de una ventana tapada por otra, sin marcarla como oculta.
+    if (!document.hidden && performance.now() - prev < 400) return
     room?.update(); if (!playing) return
     const now = performance.now(), gap = Math.min(0.25, (now - prev) / 1000); prev = now; keys.clear(); simulate(gap)
   }
@@ -315,6 +316,8 @@ async function init() {
   // Acceso de prueba para las capturas automáticas.
   if (query.has('test')) window.apex = { get S() { return S }, assets, dressing, renderer, scene, cam, car, road, pipe, rhythm, bench, autopilot, gfx, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); pipe.post.cut(); pipe.render(0.016, S.player.car, true) },
     settle: () => pipe.settle(S.player.car),
+    // Avanza la carrera un tiempo exacto y dibuja: sirve para filmar cuadro a cuadro.
+    advance: (t, now) => { for (let i = Math.round(t / dt); i > 0; i--) S.tick(pilot ? pilot(S.player.car, S.entries.map((e) => e.car), road, dt) : input); S.events.length = 0; place(1, t, now); effects.wheels(car.root, S.player.car, car.axle); wreckage.update(S.entries, road, car, t); effects.update(t, renderer.domElement.height); rivals?.update(S.entries, road, cam, 1); dressing.update(cam, now, t, crowd, S.player.car); pipe.render(t, S.player.car, true); hud.update(S, input, now, road); hud.tower(S) },
     shoot: (v) => { const r = car.root; place(1, 0.05, 5000); cam.clearViewOffset(); cam.fov = v[6]; cam.updateProjectionMatrix(); cam.position.copy(r.localToWorld(vec(v[0], v[1], v[2]))); cam.lookAt(r.localToWorld(vec(v[3], v[4], v[5]))); cam.updateMatrixWorld(); dressing.update(cam, 5000, 0.05, crowd, S.player.car); dressing.field.update(cam, true); pipe.post.cut(); pipe.render(0.016, S.player.car, true) } }
   if (!query.has('still')) requestAnimationFrame(animate)
 }

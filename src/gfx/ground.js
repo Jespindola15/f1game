@@ -63,8 +63,8 @@ export function turf(m, { level = 2, tint = [1, 1, 1], key = '' } = {}) {
       float a=gf(vSoil.xz*.013),b=gf(vSoil.xz*.11+3.),c=gn(vSoil.xz*1.7);
       // El verde se apaga en manchas secas y se aclara donde el corte cambia de sentido.
       float lum=dot(soil,vec3(.2126,.7152,.0722));vec3 dry=lum*vec3(1.42,1.16,.62);
-      soil=mix(soil,vec3(lum)*vec3(.98,1.04,.74),.34);
-      soil=mix(soil,dry,clamp((a-.42)*1.5+(b-.5)*.8,0.,.62));
+      soil=mix(soil,vec3(lum)*vec3(.96,1.06,.7),.2);
+      soil=mix(soil,dry,clamp((a-.42)*1.5+(b-.5)*.8,0.,.45));
       diffuseColor.rgb*=soil*(.72+.42*b)*(.9+.2*c)*vec3(${tint.map((x) => x.toFixed(3))});`,
     rough: '', normal: NORMALS,
   })

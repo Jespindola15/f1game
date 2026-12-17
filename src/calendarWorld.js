@@ -79,6 +79,8 @@ export function calendarWorld(scene,road,venue,surfaces,theme,level=2){
   c.fillStyle='#ff6038';c.fillText(venue.name.toUpperCase(),360,70)
  }))
  ad.map.wrapS=T.RepeatWrapping
+ // De noche la cartelería es de LED: emite luz y se ve reflejada en el auto.
+ if(theme.night){ad.emissive.set(0xffffff);ad.emissiveMap=ad.map;ad.emissiveIntensity=theme.dusk?.5:1.1}
  // Distance boards mark the approach to a bend after a fast section.
  const boards=[150,100,50].map(distance=>[distance,mat(0xffffff,canvas(256,128,c=>{
   c.fillStyle='#fafafa';c.fillRect(0,0,256,128)

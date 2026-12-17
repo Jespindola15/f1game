@@ -54,7 +54,7 @@ export const MOODS = {
   clear: { basic: 1.75, fill: [1.45, 1.75, 2.4], bounce: [1.55, 1.4, 1.15], key: 6.9, tint: [1, 0.89, 0.74], exposure: 0.76, white: [1.05, 1, 0.9], glow: [0.34, 0.25, 0.13], density: 0.9 },
   overcast: { basic: 1.45, fill: [2.55, 2.65, 2.85], bounce: [0.95, 0.95, 0.9], key: 1.7, tint: [1, 0.97, 0.93], exposure: 0.84, white: [1.06, 1, 0.9], glow: [0.07, 0.07, 0.06], density: 1.35 },
   dusk: { basic: 0.95, fill: [1.0, 0.9, 1.15], bounce: [0.75, 0.6, 0.55], key: 2.3, tint: [1, 0.93, 0.84], exposure: 1.1, white: [1.04, 1, 0.94], glow: [0.5, 0.2, 0.06], density: 0.8 },
-  night: { basic: 0.95, fill: [0.5, 0.56, 0.7], bounce: [0.42, 0.4, 0.38], key: 2.5, tint: [0.96, 0.98, 1], exposure: 1.25, white: [1, 1, 1], glow: [0, 0, 0], density: 0.8 },
+  night: { basic: 0.95, fill: [1.0, 1.04, 1.16], bounce: [0.85, 0.83, 0.8], key: 2.9, tint: [0.96, 0.98, 1], exposure: 1.5, white: [1, 1, 1], glow: [0, 0, 0], density: 0.8 },
 }
 export const moodOf = (theme) => (theme.night ? (theme.dusk ? 'dusk' : 'night') : theme.sky || 'fair')
 // Dirección del sol: la altura es la del HDRI; el rumbo se conserva de la versión anterior.
