@@ -67,8 +67,9 @@ export function createSurround(data, road, theme, venue, quality) {
     cover(m, tint) {
       const own = m.onBeforeCompile, key = m.customProgramCacheKey?.()
       m.onBeforeCompile = (s, r) => { own?.call(m, s, r); s.uniforms.coverMap = { value: map }; s.uniforms.coverBox = { value: new T.Vector4(x0, z0, W, H) }
-        s.fragmentShader = 'uniform sampler2D coverMap;uniform vec4 coverBox;\n' + s.fragmentShader.replace('#include <color_fragment>', `{vec2 q=(vSoil.xz-coverBox.xy)/coverBox.zw;vec4 k=texture2D(coverMap,q);k.a*=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);vec3 rgb=k.rgb*(.82+.26*gn(vSoil.xz*.35)+.16*gn(vSoil.xz*2.7)*(1.-smoothstep(20.,90.,length(vViewPosition))));diffuseColor.rgb=mix(diffuseColor.rgb*vec3(${tint.map((x) => x.toFixed(2))}),rgb,k.a);}\n#include <color_fragment>`) }
-      m.customProgramCacheKey = () => key + 'cover' + tint; return m
+        s.vertexShader = 'varying vec3 vCov;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvCov=(modelMatrix*vec4(transformed,1.)).xyz;')
+        s.fragmentShader = 'uniform sampler2D coverMap;uniform vec4 coverBox;varying vec3 vCov;float ch(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float cn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(ch(i),ch(i+vec2(1.,0.)),f.x),mix(ch(i+vec2(0.,1.)),ch(i+vec2(1.,1.)),f.x),f.y);}\n' + s.fragmentShader.replace('#include <color_fragment>', `{vec2 q=(vCov.xz-coverBox.xy)/coverBox.zw;vec4 k=texture2D(coverMap,q);k.a*=step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.);vec3 rgb=k.rgb*(.82+.26*cn(vCov.xz*.35)+.16*cn(vCov.xz*2.7)*(1.-smoothstep(20.,90.,length(vViewPosition))));diffuseColor.rgb=mix(diffuseColor.rgb*vec3(${tint.map((x) => x.toFixed(2))}),rgb,k.a);}\n#include <color_fragment>`) }
+      m.customProgramCacheKey = () => (key || '') + 'cover' + tint; return m
     } }
 }
 // ---------- Edificios ----------
