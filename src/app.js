@@ -445,8 +445,8 @@ function telemetry() {
 // El auto destruido vuelve al garaje: deja de estar en pista y la cámara queda en su puesto.
 function garage() { const B = road.pit.boxes[S.player.team % road.pit.boxes.length], c = S.player.car; Object.assign(c, { s: B.s + Math.floor(c.s / road.raw) * road.raw, d: Math.sign(B.d) * (road.pit.out + 4.4), e: 0, u: 0, v: 0, r: 0 }); Object.assign(S.player.old, { s: c.s, d: c.d, e: 0 }) }
 // ---------- Lo que se oye y lo que se siente ----------
-const radio = createRadio({ show: (t) => hud?.radio(t), tone: (on) => sound?.radio(on), mode: () => menu?.value('radiomode') || 'voz' }), haptics = createHaptics()
-const engineer = createEngineer((text, level) => playing && radio.say(text, level, menu.num('volume') / 100))
+const radio = createRadio({ show: (t) => hud?.radio(t, S?.player), tone: () => sound?.radio(), on: () => menu?.value('radioshow') !== false }), haptics = createHaptics()
+const engineer = createEngineer((text, level) => playing && radio.say(text, level))
 let padNow = null, thud = 0, guns = null
 // Cada auto suena desde su lugar: distancia, lado y si se acerca o se aleja de la cámara.
 const ear = vec(), side = vec(), spotNow = vec()

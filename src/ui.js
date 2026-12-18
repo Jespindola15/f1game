@@ -48,7 +48,7 @@ const portrait = (team) => `/cars/${((team % teams.length) + teams.length) % tea
 const bestOf = (v) => Number(localStorage.getItem('apex2.' + (v.file ? v.id : '2001') + '.best')) || 0
 
 // ---------- Menú ----------
-const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team', 'radiomode', 'rumble', 'setpreset', 'setfront', 'setrear', 'setstiff', 'setbias', 'sharelaps']
+const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team', 'radioshow', 'rumble', 'setpreset', 'setfront', 'setrear', 'setstiff', 'setbias', 'sharelaps']
 export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, onResume, onRestart, onQuit, gfx, onGraphics, onAgain, onMenu }) {
   const value = (k) => ($(k).type === 'checkbox' ? $(k).checked : $(k).value)
   teams.forEach((t, i) => $('team').add(new Option(t.name, i)))
@@ -170,7 +170,7 @@ export function createHud(track) {
   }
   return {
     note(s, ms = 1700, flag = false) { text($('notice'), s); $('notice').classList.toggle('flag', flag); until = performance.now() + ms },
-    radio(t) { $('radio').hidden = !t; if (t) text($('radio').lastChild, t) },
+    radio(t, me) { const r = $('radio'); r.hidden = !t; if (!t) return; const [head, , p] = r.children; text(head.firstChild, String(me?.name || '').split(' ').at(-1)); text(head.lastChild, 'Radio del equipo'); r.style.setProperty('--c', tint(me?.team || 0)); text(p, `“${t}”`); r.classList.remove('in'); void r.offsetWidth; r.classList.add('in') },
     lights(n, show) { $('lights').hidden = !show; lights.forEach((l, i) => l.classList.toggle('on', i < n)) },
     update(S, input, now, road) {
       const e = S.player, c = e.car, k = e.clock, race = S.mode === 'race', kind = compounds[c.compound]

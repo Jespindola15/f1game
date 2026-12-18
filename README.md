@@ -57,7 +57,7 @@ Con Node 22: `npm ci` y `npm run dev`. Para producción, `npm run build` y `npx 
 ### Sonido, radio, repetición y récords
 
 - `src/sound`: motor sintetizado explosión por explosión en un AudioWorklet, más viento, gomas, lluvia, choques y público. No hay grabaciones.
-- `src/engineer.js` decide qué dice el ingeniero; `src/radio.js` lo lee con la voz en castellano del navegador, o sólo con texto.
+- `src/engineer.js` decide qué dice el ingeniero; `src/radio.js` lo muestra como cartel en pantalla.
 - `src/setup.js`: puesta a punto. El valor neutro es exactamente el auto de siempre.
 - `src/replay.js` graba doce estados por segundo de cada auto, hasta 34 minutos. `src/podium.js` arma la ceremonia.
 - `server/src/board.js` guarda las mejores vueltas con su fantasma. El servidor revisa que la vuelta sea posible y que el fantasma la respalde, pero no simula la carrera: alguien decidido podría falsificar un tiempo.

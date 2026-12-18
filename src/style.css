@@ -231,8 +231,13 @@ h1 { font: 700 clamp(52px, 6.6vw, 116px)/.84 var(--num) }
 #sky { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 8px 12px; font: 600 17px/1.25 var(--num) }
 #sky span { color: #c5ced6; text-align: right } #sky .bar { grid-column: 1 / -1; height: 5px } #water { background: #4da3ff !important }
 #control { display: grid; gap: 4px; font: 600 16px/1.25 var(--num) }
-#radio { display: flex; align-items: center; gap: 4px; padding: 9px 12px; background: #10161dee; border-radius: 3px; border-left: 5px solid var(--flag) } #radio p { margin-left: 8px; font: 600 18px/1.25 var(--num) } #radio i { flex: none; width: 4px; height: 8px; background: var(--flag); animation: talk .5s ease-in-out infinite alternate } #radio i:nth-child(2) { animation-delay: -.2s } #radio i:nth-child(3) { animation-delay: -.37s }
-@keyframes talk { to { height: 22px } } @media (prefers-reduced-motion: reduce) { #radio i { animation: none; height: 14px } }
+/* Radio del equipo, como el cartel de una transmisión: franja del equipo, onda y mensaje entre comillas. */
+#radio { overflow: hidden; background: #10161df2; border-top: 5px solid var(--c); border-radius: 2px } #radio.in { animation: slide .28s cubic-bezier(.2, .8, .2, 1) }
+#radio header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 9px 14px 0 } #radio b { font: italic 700 27px/1 var(--num); overflow: hidden; text-overflow: ellipsis; white-space: nowrap } #radio span { flex: none; font: 600 16px/1 var(--num); color: #c5ced6 }
+#radio .wave { display: flex; align-items: center; gap: 3px; height: 34px; padding: 0 14px } #radio .wave i { flex: 1; height: 5px; border-radius: 1px; background: var(--c); animation: talk .42s ease-in-out infinite alternate }
+#radio .wave i:nth-child(3n) { animation-duration: .31s } #radio .wave i:nth-child(4n+1) { animation-duration: .53s; animation-delay: -.2s } #radio .wave i:nth-child(5n+2) { animation-duration: .37s; animation-delay: -.33s } #radio .wave i:nth-child(7n) { animation-delay: -.11s }
+#radio p { padding: 2px 14px 13px; font: 600 20px/1.22 var(--num) }
+@keyframes talk { to { height: 26px } } @keyframes slide { from { opacity: 0; transform: translateX(30px) } } @media (prefers-reduced-motion: reduce) { #radio.in, #radio .wave i { animation: none } #radio .wave i:nth-child(even) { height: 15px } }
 #control li { padding: 6px 12px; background: #10161dd9; border-left: 5px solid #8a97a3; border-radius: 2px }
 #control .yellow { border-color: var(--flag) } #control .bad { border-color: var(--red) } #control .green { border-color: var(--green) }
 #tyres em { position: absolute; left: 50%; top: 8px; translate: -50% 0; font: 700 0/1 var(--num) }

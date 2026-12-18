@@ -5,9 +5,9 @@ import code from './engine.worklet.js?raw'
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 export function audio() {
   const ctx = new AudioContext({ latencyHint: 'interactive' }), now = () => ctx.currentTime, rate = ctx.sampleRate
-  const master = ctx.createGain(), limit = ctx.createDynamicsCompressor(), bus = ctx.createGain(), duck = ctx.createGain(), fx = ctx.createGain()
+  const master = ctx.createGain(), limit = ctx.createDynamicsCompressor(), bus = ctx.createGain(), fx = ctx.createGain()
   Object.assign(limit.threshold, { value: -14 }); limit.ratio.value = 5; limit.attack.value = 0.004; limit.release.value = 0.16
-  bus.connect(duck).connect(limit); fx.connect(limit); limit.connect(master).connect(ctx.destination); master.gain.value = 0
+  bus.connect(limit); fx.connect(limit); limit.connect(master).connect(ctx.destination); master.gain.value = 0
   const set = (p, v, t = 0.04) => p.setTargetAtTime(v, now(), t)
   const buffer = (sec, fill) => { const b = ctx.createBuffer(1, Math.ceil(rate * sec), rate); fill(b.getChannelData(0)); return b }
   const white = buffer(3, (d) => { for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1 })
@@ -48,8 +48,8 @@ export function audio() {
     gun(at = 0) { for (let i = 0; i < 9; i++) burst({ hz: 2100 + i * 60, q: 3, v: 0.12, d: 0.03, at: at + i * 0.034 }); beep(148, at, 0.32, 0.05, 'sawtooth') },
     thunder() { for (let i = 0; i < 4; i++) burst({ buf: brown, type: 'lowpass', hz: 190 + Math.random() * 120, hz2: 45, v: 0.28 + Math.random() * 0.3, a: 0.08 + Math.random() * 0.2, d: 1.2 + Math.random() * 1.6, at: i * (0.18 + Math.random() * 0.5), pan: Math.random() - 0.5 }) },
     cheer(v = 1) { burst({ hz: 900, hz2: 700, q: 0.7, v: 0.3 * v, a: 0.5, d: 2.6 }); burst({ hz: 2200, hz2: 1500, q: 1, v: 0.1 * v, a: 0.4, d: 2.2 }) },
-    // Apertura y cierre de la radio. Mientras habla el ingeniero baja el resto.
-    radio(on) { if (on) { beep(1180, 0, 0.07, 0.07); beep(1560, 0.08, 0.08, 0.07); burst({ hz: 2400, q: 1.4, v: 0.05, d: 0.12, at: 0.16 }) } else { burst({ hz: 2100, q: 1.2, v: 0.07, d: 0.09 }); beep(920, 0.06, 0.06, 0.05) } set(duck.gain, on ? 0.42 : 1, on ? 0.06 : 0.25) },
+    // Los dos tonos cortos que abren la radio.
+    radio() { beep(1180, 0, 0.07, 0.05); beep(1560, 0.08, 0.08, 0.05) },
     tone: beep, burst,
     fanfare() { const N = [392, 523.25, 659.25, 783.99, 659.25, 783.99, 1046.5]; let t = 0; N.forEach((f, i) => { const len = i === 6 ? 1.5 : i === 3 ? 0.5 : 0.22; for (const [k, v] of [[1, 0.09], [0.5, 0.05], [1.5, 0.035], [2, 0.02]]) beep(f * k, t, len, v, 'sawtooth'); t += len * 0.96 }) },
     // m: todo lo que se oye en este cuadro. own: auto propio visto desde la cámara; others: los demás.
