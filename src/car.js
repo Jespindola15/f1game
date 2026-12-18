@@ -1,5 +1,6 @@
 import * as T from 'three'
 import {LOOSE} from './collision.js'
+import {treaded} from './gfx/tread.js'
 import {vec,mesh,group,canvas} from './art.js'
 import {LIVERY_RB as LIVERY,liveryText,linear} from './livery.js'
 import {BODIES,bodyOf,shellMaterial,helmetGeometry,helmetMaterial} from './bodies.js'
@@ -100,7 +101,7 @@ export function createCar(scene,{rb,parts}){
   }
  })
  parts.updateMatrixWorld(true)
- const wheels=[],axle=[]
+ const wheels=[],axle=[],treadKind={value:0},treadBlur={value:0}
  let steering,tyre
  parts.traverse(o=>{
   if(!o.isMesh)return
@@ -136,7 +137,7 @@ export function createCar(scene,{rb,parts}){
    for(const [m,g] of cut){
     let mat=m
     if(/discs/.test(m.name)){mat=m.clone();mat.emissive=new T.Color('#ff5a14');mat.emissiveIntensity=0;heat[i]=mat}
-    if(/sidewall/.test(m.name)){mat=m;mat.roughness=.86;mat.metalness=0;mat.envMapIntensity=.55;if(!rubber.includes(mat))rubber.push(mat)}
+    if(/sidewall/.test(m.name)){mat=m;mat.roughness=.86;mat.metalness=0;mat.envMapIntensity=.55;if(!rubber.includes(mat)){rubber.push(mat);const own_=mat.onBeforeCompile;mat.onBeforeCompile=(s,r)=>{own_.call(mat,s,r);s.uniforms.treadKind=treadKind;s.uniforms.treadBlur=treadBlur;treaded(s,'treadKind','treadBlur');s.fragmentShader='uniform float treadKind,treadBlur;\n'+s.fragmentShader}}}
     mesh(spin,g,mat)
    }
    const blur=mesh(tilt,new T.BufferGeometry(),new T.MeshStandardMaterial({vertexColors:true,roughness:.85,transparent:true,opacity:0,side:T.DoubleSide,depthWrite:false}));blur.castShadow=false;blur.visible=false
@@ -195,7 +196,7 @@ export function createCar(scene,{rb,parts}){
   return {key,g,size:box.getSize(vec())}
  }
  const art=rubber[0]?.map,bandCache={}
- function setCompound(name){if(!art?.image)return;bandCache[name]??=name==='soft'?art:bandTexture(art,bands[name]);for(const m of rubber)m.map=bandCache[name];for(const a of axle)a.face?.()}
+ function setCompound(name){treadKind.value=name==='wet'?2:name==='inter'?1:0;if(!art?.image)return;bandCache[name]??=name==='soft'?art:bandTexture(art,bands[name]);for(const m of rubber)m.map=bandCache[name];for(const a of axle)a.face?.()}
  dashboard=group(chassis,'W11',0,.591,-.773)
  const wheel=steering.geometry
  wheel.rotateX(Math.PI/2);wheel.computeBoundingBox()
@@ -210,6 +211,7 @@ export function createCar(scene,{rb,parts}){
  ao.castShadow=false;ao.rotation.x=-Math.PI/2
  let last=''
  function animate(c){
+  treadBlur.value=Math.min(1,Math.max(0,(Math.abs(c.wheels[0].omega)-14)/22))
   if(c.damage){const d=c.damage
    wreck.value.set(d.wl,d.wr,d.rear,Math.max(d.rear,d.engine));scars.value.set(d.wl,d.wr,d.left,d.right)
    const now={1:d.wl>=LOOSE.wing,2:d.wr>=LOOSE.wing,3:d.rear>=LOOSE.rear};for(let i=0;i<4;i++)now['w'+i]=d['w'+i]>=LOOSE.wheel

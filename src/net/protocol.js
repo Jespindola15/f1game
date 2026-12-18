@@ -19,7 +19,7 @@ export function cleanConfig(c = {}, tracks = null) {
 }
 export const cleanPlayer = (p) => ({
   id: String(p?.id || '').slice(0, 24), name: cleanName(p?.name), team: Math.round(num(p?.team, 0, 10, 0)),
-  compound: ['soft', 'medium', 'hard'].includes(p?.compound) ? p.compound : 'medium', ready: !!p?.ready, loaded: !!p?.loaded,
+  compound: ['soft', 'medium', 'hard', 'inter', 'wet'].includes(p?.compound) ? p.compound : 'medium', ready: !!p?.ready, loaded: !!p?.loaded,
   // Tiempo de clasificación: null si todavía no salió, 0 si no marcó una vuelta válida.
   qt: p?.qt == null ? null : num(p.qt, 0, 900, 0),
 })

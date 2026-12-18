@@ -66,13 +66,13 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
     b.dataset.team = i; b.style.setProperty('--c', tint(i)); b.onclick = () => { $('team').value = i; fire($('team')) }; $('grid').append(b)
   })
   graphics(gfx, onGraphics); enhance()
-  for (const [id, c] of Object.entries(compounds).filter(([, c]) => !c.rain)) {
-    const i = node('i'); i.style.setProperty('--c', c.color)
+  for (const [id, c] of Object.entries(compounds)) {
+    const i = node('i', { className: c.rain || '' }); i.style.setProperty('--c', c.color)
     const input = node('input', { type: 'radio', name: 'compound', value: id, checked: id === compound })
     input.onchange = () => { compound = id; info(); save(); onPanel('compound') }
     $('compound').append(node('label', {}, input, i, c.name))
   }
-  const info = () => text($('compoundinfo'), { soft: 'Agarra más y se gasta rápido. Ideal para una vuelta.', medium: 'Equilibrio entre ritmo y duración.', hard: 'Aguanta carreras largas, tarda en dar ritmo.' }[compound])
+  const info = () => text($('compoundinfo'), { soft: 'Agarra más y se gasta rápido. Ideal para una vuelta.', medium: 'Equilibrio entre ritmo y duración.', hard: 'Aguanta carreras largas, tarda en dar ritmo.', inter: 'Para pista húmeda o llovizna. En seco agarra menos y se recalienta.', wet: 'Para lluvia fuerte. Sus surcos sacan el agua. En seco agarra mucho menos y se recalienta.' }[compound])
   info(); hud(); pilot()
   const full = fullLaps(venue.id, venue.length), far = () => { const n = Number($('laps').value) || 1; text($('distance'), `${Math.round((n / full) * 100)} % de la distancia oficial (${full} vueltas).${n >= 8 ? ' Dos compuestos obligatorios.' : ' Desde 8 vueltas, dos compuestos obligatorios.'}`) }
   far(); $('laps').oninput = () => { far(); pilot() }; refresh()

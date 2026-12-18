@@ -96,10 +96,12 @@ kbd { display: inline-block; min-width: 28px; padding: 1px 7px; border: 1px soli
 #grid img { display: block; width: 100%; height: auto } #grid span { display: block; margin-top: 8px; font: 600 17px/1.1 var(--num); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .sheet #grid button:hover { background: #dfe5e9 } .sheet #grid button[aria-pressed='true'] { background: #fff; box-shadow: 0 0 0 3px var(--ink) }
 fieldset { display: flex; gap: 8px; border: 0; padding: 0 0 8px; margin: 0 } legend { padding: 26px 0 8px; font: 600 24px/1.2 var(--num) }
-.sheet fieldset label { flex: 1; justify-content: center; gap: 12px; padding: 10px 0; border: 0; border-radius: 3px; background: #eef1f3; font: 600 20px/1 var(--num); cursor: pointer; position: relative }
+.sheet fieldset label { flex: 1; flex-direction: column; justify-content: center; gap: 8px; min-width: 0; padding: 12px 0 10px; border: 0; border-radius: 3px; background: #eef1f3; font: 600 18px/1 var(--num); cursor: pointer; position: relative }
 fieldset label:hover { background: #dfe5e9 } .sheet fieldset label:has(:checked) { background: #fff; box-shadow: 0 0 0 3px var(--ink) } fieldset label:has(:focus-visible) { outline: 3px solid var(--flag); outline-offset: 3px }
 fieldset input { position: absolute; opacity: 0 }
 fieldset i { width: 44px; height: 44px; border-radius: 50%; background: radial-gradient(circle, #c3cad0 0 24%, #20262c 25% 47%, var(--c) 48% 58%, #20262c 59%) }
+/* Las de lluvia muestran el dibujo en el borde. */
+fieldset i:is(.inter, .wet) { background: radial-gradient(circle, #c3cad0 0 24%, #20262c 25% 47%, var(--c) 48% 58%, #0000 59%), repeating-conic-gradient(#20262c 0 11deg, #79858f 11deg 15deg) } fieldset i.wet { background: radial-gradient(circle, #c3cad0 0 24%, #20262c 25% 47%, var(--c) 48% 58%, #0000 59%), repeating-conic-gradient(#20262c 0 14deg, #79858f 14deg 22.5deg) }
 
 /* Circuitos */
 #where { flex: 1; align-self: flex-end; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; padding: 90px 40px 34px; min-width: 0; flex-wrap: wrap; color: #fff; background: linear-gradient(#0c162000, #0c1620a6) }
