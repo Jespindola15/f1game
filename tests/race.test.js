@@ -78,3 +78,9 @@ test('la goma de lluvia elegida en el garaje se respeta y los rivales usan la qu
   assert.equal(storm.player.car.compound, 'inter'); assert.ok(storm.entries.filter((e) => e.ai).every((e) => e.car.compound === 'wet'))
   assert.equal(createSession(road, { mode: 'race', rivals: 1, compound: 'soft', weather: 'heavy' }).player.car.compound, 'wet')
 })
+test('cuando llega la lluvia la IA baja el ritmo y cambia gomas: no abandona media parrilla', () => {
+  const v = venues.find((x) => x.id === 'monza'), road = roadOf(v, JSON.parse(fs.readFileSync('public/layouts/' + v.file + '.geojson')))
+  const S = createSession(road, { mode: 'race', laps: 6, rivals: 21, venue: v, weather: 'dynamic', seed: 22 }); S.park(S.player)
+  let wet = 0; for (let i = 0; i < 120 * 480; i++) { S.tick({}); S.events.length = 0; wet = Math.max(wet, S.sky.wet) }
+  const left = S.entries.filter((e) => e.ai && !e.retired); assert.ok(wet > 0.9); assert.ok(left.length >= 17, 'siguen ' + left.length); assert.ok(left.filter((e) => e.car.compound === 'wet' || e.car.compound === 'inter').length >= left.length - 2)
+})

@@ -16,8 +16,8 @@ import { THEMES } from './world/themes.js'
 import { PROFILES, FIELDS, saveOptions } from './gfx/options.js'
 export const $ = (id) => document.getElementById(id)
 export const fmt = (t) => Math.floor(t / 60) + ':' + (Math.floor((t % 60) * 1000 + 1e-6) / 1000).toFixed(3).padStart(6, '0')
-const text = (el, s) => { if (el.textContent !== s) el.textContent = s }
-const node = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
+export const text = (el, s) => { if (el.textContent !== s) el.textContent = s }
+export const node = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e }
 
 // ---------- Controles del menú ----------
 // Cada control propio refleja un campo nativo, que sigue guardando el valor: botones en lugar de
@@ -45,7 +45,7 @@ function enhance() {
   }
   $('menu').addEventListener('input', refresh); $('menu').addEventListener('change', refresh)
 }
-const portrait = (team) => `/cars/${((team % teams.length) + teams.length) % teams.length}.webp`
+export const portrait = (team) => `/cars/${((team % teams.length) + teams.length) % teams.length}.webp`
 const bestOf = (v) => Number(localStorage.getItem('apex2.' + (v.file ? v.id : '2001') + '.best')) || 0
 
 // ---------- Menú ----------
@@ -94,7 +94,7 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   const measure = () => (width = innerWidth < 760 || $('menu').hidden ? 0 : $('rail').offsetWidth + (open ? $(open).offsetWidth : 0)); addEventListener('resize', measure)
   function panel(id) {
     open = id === open ? null : id
-    for (const s of ['tracks', 'race', 'season', 'records', 'rooms', 'garage', 'settings', 'keys']) $(s).hidden = s !== open
+    for (const s of ['tracks', 'race', 'career', 'season', 'records', 'rooms', 'garage', 'settings', 'keys']) $(s).hidden = s !== open
     document.querySelectorAll('[data-panel]').forEach((b) => b.setAttribute('aria-expanded', b.dataset.panel === open))
     if (open) $(open).scrollTop = 0; refresh(); record(); measure(); onPanel(open)
   }
@@ -222,17 +222,17 @@ export function createHud(track) {
   }
 }
 // Nombre con la franja de su escudería, y el auto de quien encabeza arriba de la tabla.
-const who = (name, team) => { const i = node('i'); i.style.setProperty('--c', tint(team ?? 0)); return node('td', { className: 'who' }, i, name) }
+export const who = (name, team) => { const i = node('i'); i.style.setProperty('--c', tint(team ?? 0)); return node('td', { className: 'who' }, i, name) }
 function crown(team, line) { $('resultcar').hidden = team == null; if (team != null) $('resultcar').src = portrait(team); text($('resultwho'), line) }
-const cells = (tag, list) => list.map((v) => (v instanceof Node ? v : node(tag, { textContent: v })))
-export const raceTime = (e, first) => (e.dsq ? 'Descalificado' : e.retired ? 'DNF' : e.finish ? (e.pos === 1 || !first ? fmt(e.finish) : '+' + (e.finish - first).toFixed(3)) + (e.penalty ? ` (+${e.penalty} s)` : '') : 'En pista')
-export function showResults(S, { room, season, points, me = 'me', next } = {}) {
+export const cells = (tag, list) => list.map((v) => (v instanceof Node ? v : node(tag, { textContent: v })))
+export const raceTime = (e, first, laps = 0) => (e.dsq ? 'Descalificado' : e.retired ? 'DNF' : e.finish ? (e.pos === 1 || !first ? fmt(e.finish) : laps > e.done ? `+${laps - e.done} ${laps - e.done === 1 ? 'vuelta' : 'vueltas'}` : '+' + (e.finish - first).toFixed(3)) + (e.penalty ? ` (+${e.penalty} s)` : '') : 'En pista')
+export function showResults(S, { room, season, points, me = 'me', next, extra = [] } = {}) {
   const list = S.order.filter((e) => !e.out), first = list[0]?.finish, mine = S.player
   text($('resulttitle'), mine.dsq ? 'Descalificado: ' + mine.dsq : mine.retired ? 'Abandono' : mine.pos === 1 ? 'Ganaste la carrera' : `Terminaste ${mine.pos}.º`)
   crown(list[0]?.team, list[0] && !list[0].player && list[0].finish ? `Ganó ${list[0].name}, ${teams[list[0].team % teams.length].name}` : teams[mine.team % teams.length].name)
   $('resulthead').replaceChildren(...cells('th', ['Pos.', 'Piloto', 'Tiempo', 'Mejor vuelta', 'Paradas', ...(points ? ['Puntos'] : [])]))
-  $('results').querySelector('tbody').replaceChildren(...list.map((e) => node('tr', { className: e.player ? 'me' : '' }, ...cells('td', [e.retired ? '' : e.pos, who(e.name, e.team), raceTime(e, first), e.bestLap ? fmt(e.bestLap) : '', e.stops || '', ...(points ? [points[e.id] || ''] : [])]))))
-  $('resultseason').replaceChildren(...(season ? [node('h3', { textContent: finished(season) ? `${standings(season)[0].name} es campeón` : `Campeonato, fecha ${season.at} de ${season.rounds.length}` }), table(season, me, 8)] : []))
+  $('results').querySelector('tbody').replaceChildren(...list.map((e) => node('tr', { className: e.player ? 'me' : '' }, ...cells('td', [e.retired ? '' : e.pos, who(e.name, e.team), raceTime(e, first, list[0].done), e.bestLap ? fmt(e.bestLap) : '', e.stops || '', ...(points ? [points[e.id] || ''] : [])]))))
+  $('resultextra').replaceChildren(...extra); $('resultseason').replaceChildren(...(season ? [node('h3', { textContent: finished(season) ? `${standings(season)[0].name} es campeón` : `Campeonato, fecha ${season.at} de ${season.rounds.length}` }), table(season, me, 8)] : []))
   buttons(next, room ? 'Volver a la sala' : 'Correr otra vez', !!season && !room)
 }
 function buttons(next, again, hide = false) { $('replay').hidden = $('podiumgo').hidden = true; $('nextstep').hidden = !next; if (next) { $('nextstep').textContent = next[0]; $('nextstep').onclick = next[1] } $('again').hidden = hide || !again; $('again').textContent = again || ''; $('results').hidden = false }
@@ -242,7 +242,7 @@ export function showQuali(Q, board, keep, next) {
   const lead = board[0]?.time ? board[0] : null; crown(lead?.team, lead ? `Más rápido: ${lead.name}, ${fmt(lead.time)}` : 'Todavía no hay tiempos')
   $('resulthead').replaceChildren(...cells('th', ['Pos.', 'Piloto', 'Tiempo', 'Diferencia', ...(Q.phase === 'run' ? ['Vueltas'] : [])]))
   $('results').querySelector('tbody').replaceChildren(...board.map((r, i) => node('tr', { className: [r.me ? 'me' : '', i === keep ? 'cut' : ''].join(' ') }, ...cells('td', [i + 1, who(r.name, r.team), r.time ? fmt(r.time) : 'Sin tiempo', r.time && i ? '+' + (r.time - first).toFixed(3) : '', ...(Q.phase === 'run' ? [r.done ? 'Terminó' : r.laps] : [])]))))
-  $('resultseason').replaceChildren(); buttons(next, null)
+  $('resultextra').replaceChildren(); $('resultseason').replaceChildren(); buttons(next, null)
 }
 // ---------- Campeonato ----------
 export function table(season, me, limit = 99) {
@@ -250,7 +250,7 @@ export function table(season, me, limit = 99) {
   return node('table', {}, node('thead', {}, node('tr', {}, ...cells('th', ['Pos.', 'Piloto', 'Victorias', 'Podios', 'Puntos']))), node('tbody', {}, ...list.map((d) => node('tr', { className: d.id === me ? 'me' : '' }, ...cells('td', [rows.indexOf(d) + 1, who(d.name, d.team), d.wins, d.pods, d.pts])))))
 }
 // Lista de fechas con su bandera: las corridas, la que sigue y las que faltan.
-const roundList = (s, name) => node('div', { className: 'rounds' }, ...s.rounds.map((r, i) => node('i', { className: i < s.at ? 'past' : i === s.at ? 'now' : '', title: name(r) }, node('img', { src: `/flags/${THEMES[r]?.flag}.svg`, alt: '', width: 20, height: 15 }), name(r))))
+export const roundList = (s, name) => node('div', { className: 'rounds' }, ...s.rounds.map((r, i) => node('i', { className: i < s.at ? 'past' : i === s.at ? 'now' : '', title: name(r) }, node('img', { src: `/flags/${THEMES[r]?.flag}.svg`, alt: '', width: 20, height: 15 }), name(r))))
 // Elegir circuitos: se tocan en el orden en que se van a correr. Los dos modos comparten la última elección.
 function roundPicker(box, venues, onChange) {
   const all = [...venues].sort((a, b) => SEASON_ORDER.indexOf(a.id) - SEASON_ORDER.indexOf(b.id)), ids = all.map((v) => v.id), KEEP = 'apex2.rounds'; let list = []

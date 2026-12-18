@@ -282,3 +282,18 @@ h1 { font: 700 clamp(52px, 6.6vw, 116px)/.84 var(--num) }
 .picks i { flex: none; display: grid; place-items: center; align-self: stretch; width: 30px; font: italic 700 20px/1 var(--num) } .picks img { flex: none; outline: 1px solid #0002 } .picks span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .sheet .picks button[aria-pressed='true'] { background: var(--ink); color: #fff } .picks [aria-pressed='true'] i { background: var(--flag); color: var(--ink) }
 #roomcup, #roomstart { width: 100%; margin-top: 14px }
+
+/* Modo carrera */
+#career { --w: clamp(500px, 40vw, 640px) } #careergo { width: 100% }
+.deals { display: grid; gap: 8px } .sheet .deals h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 16px 0 0 } .deals h3 b { font: 700 26px/1 var(--num) }
+.sheet .deal { display: flex; align-items: center; gap: 16px; width: 100%; height: auto; min-height: 74px; padding: 8px 16px 8px 12px; border: 0; background: #eef1f3; color: var(--ink); text-align: left } .sheet .deal:hover { background: #dfe5e9 }
+.deal img { flex: none; width: 168px; height: auto } .deal span { flex: 1; min-width: 0 } .deal b { display: block; font: 600 23px/1.1 var(--num) } .deal small { display: block; color: var(--tar); font: 500 15px/1.25 var(--text) } .deal em { flex: none; padding: 8px 14px; background: var(--flag); font: 600 19px/1 var(--num); font-style: normal }
+.sheet .deal[aria-pressed='true'] { background: var(--ink); color: #fff } .deal[aria-pressed='true'] small { color: #c4ced7 }
+.badge { display: flex; align-items: center; gap: 18px; padding: 10px 16px; background: #eef1f3 } .badge img { width: 46%; height: auto } .badge b { font: 700 28px/1.05 var(--num) }
+.goals { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none } .goals li { padding: 8px 14px; background: #eef1f3; border-left: 6px solid #8a97a3; font: 600 20px/1.2 var(--num) } .goals .done { border-color: #0b7d45 } .goals .miss { border-color: var(--red); color: var(--tar) } .goals .done::after { content: ': cumplido'; color: #0b7d45 } .goals .miss::after { content: ': no se cumplió' }
+#resultextra { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; margin-bottom: 10px } #resultextra h3 { display: none } #results .goals { flex: 1 1 320px; margin: 0 } .gain { font: 600 21px/1.2 var(--num) }
+.part { display: flex; align-items: center; gap: 14px; padding: 8px 8px 8px 14px; background: #eef1f3 } .part > span { flex: 1; min-width: 0 } .part b { display: block; font: 600 21px/1.1 var(--num) } .part small, .fame small { color: var(--tar); font: 500 15px/1.25 var(--text) } .sheet .part button { width: 158px; height: 42px; padding: 0 8px; font-size: 18px }
+.pips { display: flex; gap: 3px } .pips i { width: 12px; height: 22px; background: #c9d1d7 } .pips .on { background: var(--ink) }
+.fame { padding: 10px 14px 12px; background: #eef1f3; margin-top: 8px } .fame span { display: flex; justify-content: space-between; font: 600 21px/1.1 var(--num) } .bar { display: block; height: 8px; margin: 8px 0; background: #c9d1d7 } .bar i { display: block; height: 100%; background: var(--flag) }
+#careertables table { width: 100%; margin: 14px 0 } #careertables td { font: 500 18px/1.1 var(--num) } #careertables .me { background: #fff3bd; font-weight: 700 } #careertables :is(th, td):nth-child(n+3) { text-align: right } #careerdrop { width: 100%; margin-top: 18px }
+@media (max-width: 560px) { .deal img { width: 104px } .part { flex-wrap: wrap } .part > span { flex: 1 1 60% } .sheet .part button { width: 100% } }

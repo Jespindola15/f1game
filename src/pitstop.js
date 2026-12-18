@@ -46,7 +46,8 @@ export function pitControl(e, road, traffic, events, random, now) {
     } else v = Math.min(v, Math.sqrt(2 * 7 * Math.max(0.02, left)) + 0.35)
   }
   // Si quedó trabado contra un muro, los mecánicos lo acomodan.
-  if (p.slow > 240 && !traffic.some((o) => Math.abs(P.local(o.s) - s) < 7)) { const to = path(s); c.d += clamp(to - c.d, -1, 1) * 0.02; c.e += (slope - c.e) * 0.04; if (p.slow > 480) c.s += 0.02 }
+  // Si dos autos quedan trabados entre sí, a los diez segundos sale primero el de adelante.
+  if (p.slow > 240 && !traffic.some((o) => { const g = P.local(o.s) - s; return p.slow > 1200 ? g > 0 && g < 7 : Math.abs(g) < 7 })) { const to = path(s); c.d += clamp(to - c.d, -1, 1) * 0.02; c.e += (slope - c.e) * 0.04; if (p.slow > 480) c.s += 0.02 }
   const err = v - c.u
   return { gas: clamp(err * 0.45 + 0.1, 0, 1), brake: err < -0.5 ? clamp(-err * 0.22, 0, 1) : 0, turn: steerTo(c, road, ahead, slope), ers: 0, drs: 0, assist: true, tc: 2, abs: 2, stab: 1 }
 }

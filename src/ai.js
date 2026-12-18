@@ -74,6 +74,8 @@ export function driver(line, { skill = 0.97, seed = 1, character = traits(seed) 
     // Con agua o goma gastada baja el ritmo en la misma proporción que el agarre.
     const rub = wearGrip(c.wheels.reduce((a, w) => a + w.wear, 0) / 4)
     limit *= Math.sqrt((c.hold ?? 1) * rub)
+    // Con lisas en el agua no se corre: se vuelve despacio a boxes. También con la goma justa en mucha agua.
+    if (c.hold < 0.8) { const thin = clamp((0.8 - c.hold) / 0.4, 0, 1); limit = Math.min(limit * (1 - 0.2 * thin), 88 - 42 * thin) }
     if (c.yield) limit *= 0.95
 
     // ---- Lectura del tránsito ----
