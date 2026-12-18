@@ -25,6 +25,7 @@
           <button data-panel="tracks">Circuito<small id="navtrack"></small></button>
           <button data-panel="race">Carrera<small id="navrace"></small></button>
           <button data-panel="season">Campeonato<small id="navseason"></small></button>
+          <button data-panel="records">Récords<small id="navrecord"></small></button>
           <button data-panel="rooms">Salas<small id="navroom"></small></button>
           <button data-panel="garage">Garaje<small id="navtyre"></small></button>
           <button data-panel="settings" id="config">Ajustes</button>
@@ -77,6 +78,18 @@
           <div id="seasontables"></div>
           <button id="dropseason">Terminar este campeonato</button>
         </div>
+      </section>
+
+      <section id="records" class="sheet" hidden>
+        <h2 id="recordtitle">Récords</h2>
+        <div id="recordmine"><p>Tu mejor vuelta<b id="recordbest"></b></p><p id="recordpos"></p></div>
+        <div id="recordtools"><button id="recordsend" class="go">Subir mi vuelta</button><button id="recordlink" hidden>Copiar desafío</button></div>
+        <label>Subir solas mis mejores vueltas<input id="sharelaps" type="checkbox" /></label>
+        <p class="hint">Se publican tu nombre, tu escudería, el tiempo y el recorrido de la vuelta.</p>
+        <p id="foe" hidden><span></span><button id="foeoff">Volver a mi fantasma</button></p>
+        <p id="recordnote" role="status"></p>
+        <table id="recordtable" hidden><thead><tr><th>Pos.</th><th>Piloto</th><th>Tiempo</th><th></th></tr></thead><tbody></tbody></table>
+        <button id="recordforget" hidden>Borrar mis tiempos</button>
       </section>
 
       <section id="rooms" class="sheet" hidden>

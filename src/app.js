@@ -20,6 +20,7 @@ import { driver, racingLine } from './ai.js'
 import { createTransport } from './net/transport.js'
 import { createRoom, browseRooms } from './net/room.js'
 import { linkRace } from './net/sync.js'
+import { createRecords } from './net/records.js'
 import { audio } from './sound/audio.js'
 import { createEngineer } from './engineer.js'
 import { createRadio } from './radio.js'
@@ -27,7 +28,7 @@ import { createHaptics } from './haptics.js'
 import { createTape, cameraSpots, pickSpot } from './replay.js'
 import { createPodium } from './podium.js'
 import { vec } from './art.js'
-import { $, fmt, createMenu, createHud, showResults, showQuali, seasonView, lobbyView } from './ui.js'
+import { $, fmt, createMenu, createHud, showResults, showQuali, seasonView, lobbyView, recordsView } from './ui.js'
 import { loadDetails } from './gfx/ground.js'
 import { createArms } from './driver.js'
 import { BODIES } from './bodies.js'
@@ -418,23 +419,28 @@ function events() {
     if (e.type === 'finish') { engineer.finish(); sound?.cheer(1.4); if (room) room.finish({ time: S.player.finish, dsq: S.player.dsq }); hud.note('Terminaste ' + S.player.pos + '.º', 4000, true); setTimeout(() => { if (S.player.finish) { outcome(); shown = true } }, 2600) }
     if (e.type === 'lap' && e.entry.player) {
       const k = e.entry.clock; engineer.lap(e.entry)
-      if (k.last && k.best === k.last) { localStorage.setItem(record + '.best', k.best); localStorage.setItem(record + '.splits', JSON.stringify(k.bestSplits)); if (lap.length > 60) try { localStorage.setItem(record + '.ghost', JSON.stringify(lap)); ghostLap = lap } catch {} hud.note('Mejor vuelta: ' + fmt(k.best), 3500, true) }
+      if (k.last && k.best === k.last) { localStorage.setItem(record + '.best', k.best); localStorage.setItem(record + '.splits', JSON.stringify(k.bestSplits)); if (lap.length > 60) try { localStorage.setItem(record + '.ghost', JSON.stringify(lap)); ghostLap = lap } catch {} hud.note('Mejor vuelta: ' + fmt(k.best), 3500, true); if (S.mode === 'trial' && menu.value('sharelaps')) board_.send(true).then((r) => r?.better && playing && hud.note(`Récords: quedaste ${r.mine.pos}.º de ${r.total}`, 4500, true)); else board_.draw() }
+      else if (foe && S.mode === 'trial' && k.lastValid) hud.note(`${fmt(k.last)}, ${k.last < foe.time ? 'le ganaste a' : 'a ' + (k.last - foe.time).toFixed(3) + ' de'} ${foe.name}`, 4500, true)
       else hud.note(fmt(k.last), 2500)
       if (S.quali?.canLeave()) hud.note(`${fmt(k.last)}${k.lastValid ? '' : ', no cuenta'}. P deja el auto y espera a los demás`, 6000)
       lap = []
     }
   }
 }
-let ghostLap = read(record + '.ghost')
+let ghostLap = read(record + '.ghost'), foe = null, board_ = null
+const records = createRecords()
+// Una vuelta se puede subir si su fantasma es de esa misma vuelta.
+const local = () => { const time = Number(localStorage.getItem(record + '.best')) || 0; return { time, ready: !!time && !!ghostLap && Math.abs(ghostLap.length - time * 10) <= 15, ghost: ghostLap, splits: read(record + '.splits') || [], team: menu?.num('team') || 0, name: menu && !/^vos$/i.test(menu.value('name').trim()) && menu.value('name').trim() || 'Piloto ' + records.id.slice(0, 3).toUpperCase() } }
 // Guarda la vuelta a 10 Hz y compara en vivo contra la mejor a igual distancia.
 function telemetry() {
   const k = S.player.clock, c = S.player.car
   if (S.mode !== 'trial') return
   const at = ((c.s % road.raw) + road.raw) % road.raw, i = Math.floor(k.time * 10)
   while (lap.length <= i && lap.length < 4000) lap.push([+at.toFixed(1), +c.d.toFixed(2), +c.e.toFixed(3)])
-  if (menu.value('ghost')) ghost?.show(ghostLap, k.time, road); else ghost?.hide()
+  if (menu.value('ghost')) ghost?.show(foe?.ghost || ghostLap, k.time, road); else ghost?.hide()
   k.live = null
-  if (ghostLap && k.time > 1 && k.best) { let a = 0, b = ghostLap.length - 1; while (b - a > 1) { const m = (a + b) >> 1; ghostLap[m][0] < at ? (a = m) : (b = m) } const p = ghostLap[a], q = ghostLap[b], f = q[0] > p[0] ? (at - p[0]) / (q[0] - p[0]) : 0; k.live = k.time - (a + clamp(f, 0, 1)) / 10 }
+  const ref = foe?.ghost || ghostLap
+  if (ref && k.time > 1 && (k.best || foe)) { let a = 0, b = ref.length - 1; while (b - a > 1) { const m = (a + b) >> 1; ref[m][0] < at ? (a = m) : (b = m) } const p = ref[a], q = ref[b], f = q[0] > p[0] ? (at - p[0]) / (q[0] - p[0]) : 0; k.live = k.time - (a + clamp(f, 0, 1)) / 10 }
 }
 // El auto destruido vuelve al garaje: deja de estar en pista y la cámara queda en su puesto.
 function garage() { const B = road.pit.boxes[S.player.team % road.pit.boxes.length], c = S.player.car; Object.assign(c, { s: B.s + Math.floor(c.s / road.raw) * road.raw, d: Math.sign(B.d) * (road.pit.out + 4.4), e: 0, u: 0, v: 0, r: 0 }); Object.assign(S.player.old, { s: c.s, d: c.d, e: 0 }) }
@@ -563,9 +569,10 @@ async function init() {
   const assets = createAssets(renderer)
   shelf = assets; repaint(); await fine; await car.crew(createArms).catch((e) => console.warn('Piloto no disponible:', e.message))
   ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, distance: gfx.values.distance, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality, gfx.values.materials), createGhost(scene, assets)])
-  menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, gfx, onGraphics: (values) => { scale = 1; pipe.apply(values); resize() }, onPanel: (p) => { if (p === 'setup' && !playing && S.mode === 'trial' && !room) trial(); if (p === 'identity') repaint(); if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { closeup = performance.now() + 2600; car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
+  menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, gfx, onGraphics: (values) => { scale = 1; pipe.apply(values); resize() }, onPanel: (p) => { if (p === 'records') board_.load(); if (p === 'setup' && !playing && S.mode === 'trial' && !room) trial(); if (p === 'identity') repaint(); if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { closeup = performance.now() + 2600; car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
   wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)
-  tapeUI()
+  tapeUI(); board_ = recordsView({ venue, records, local, onRace: () => { if (room) return lobby.error('Salí de la sala para correr contra un fantasma'); trial(); drive(); hud.note(`Contra ${foe.name}: ${fmt(foe.time)}`, 3500, true) }, onFoe: (g) => (foe = g) })
+  if (/^[A-Za-z0-9_-]{8,24}$/.test(query.get('rival') || '') && records.on) board_.pick(query.get('rival'), false).then(() => foe && menu.open !== 'records' && menu.panel('records'))
   hud = createHud(road); seasonPanel = seasonView({ venues, onCreate: newSeason, onGo: goSeason, onDrop: () => { season = null; saveSeason(null); seasonPanel(null) } }); seasonPanel(season); lobby = lobbyView({ ...lobbyActions, online: transport.online }); trial()
   place(1, 0, 0)
   // Primer sector: se esperan los modelos visibles; el resto llega mientras se maneja.
