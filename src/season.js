@@ -6,6 +6,10 @@ import { wetGrip, DRY } from './weather.js'
 // El mismo objeto sirve sin conexión (navegador) y en una sala (lo administra el anfitrión).
 export const CALENDARS = { full: 24, half: 12, short: 6, mini: 3 }
 export function createSeason({ rounds, laps, level, weather, quali = true, rivals = 21, name = 'Campeonato 2026' }) { return { v: 1, name, rounds: [...rounds], at: 0, laps, level, weather, quali, rivals, drivers: {}, races: [] } }
+// Fechas válidas, sin repetir y en el orden elegido. ids: circuitos que existen, en orden de calendario.
+export const cleanRounds = (list, ids) => [...new Set(Array.isArray(list) ? list : [])].filter((r) => ids.includes(r))
+// n fechas repartidas a lo largo del calendario.
+export const spread = (n, ids) => Array.from({ length: Math.min(n, ids.length) }, (_, i) => ids[Math.floor((i * ids.length) / Math.min(n, ids.length))])
 const blank = (e) => ({ name: e.name, team: e.team, human: !!e.human, pts: 0, wins: 0, pods: 0, poles: 0, dnf: 0, at: [] })
 // list: clasificación final, del primero al último. part: fracción de la distancia corrida.
 export function scoreRace(season, list, { pole = null, part = 1, track = season.rounds[season.at] } = {}) {

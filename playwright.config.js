@@ -11,7 +11,9 @@ export default defineConfig({
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   webServer: {
-    command: 'npx vite preview --port 4188 --strictPort',
+    // Compila siempre antes de probar: si no, se revisaría una versión vieja sin darse cuenta.
+    command: 'npx vite build --outDir .prueba --emptyOutDir && npx vite preview --outDir .prueba --port 4188 --strictPort',
+    timeout: 180000,
     url: 'http://localhost:4188',
     reuseExistingServer: false,
   },

@@ -104,3 +104,5 @@ export function layout(v,data){
 
 // Trazado listo para usar, con su calle de boxes.
 export const roadOf=(v,data)=>track({...(v.file?layout(v,data):data),pit:v.pit})
+// Orden del calendario 2026. La lista de circuitos empieza por el que abre el juego, que no es la primera fecha.
+export const SEASON_ORDER = ['melbourne', 'shanghai', 'suzuka', 'sakhir', 'jeddah', 'miami', 'montreal', 'monaco', 'barcelona', 'spielberg', 'silverstone', 'spa', 'budapest', 'zandvoort', 'monza', 'madrid', 'baku', 'singapore', 'austin', 'mexico', 'interlagos', 'lasvegas', 'lusail', 'yasmarina']

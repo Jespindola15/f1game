@@ -7,7 +7,8 @@ import '@fontsource/barlow-condensed/700-italic.css'
 import { compounds } from './physics.js'
 import { fullLaps, label } from './rules.js'
 import { repairs, estimate } from './pitstop.js'
-import { standings, teamStandings, finished } from './season.js'
+import { standings, teamStandings, finished, cleanRounds, spread } from './season.js'
+import { SEASON_ORDER } from './calendar.js'
 import { teams, tint } from './teams.js'
 import { PRESETS, summary } from './setup.js'
 import { outlinePath } from './outline.js'
@@ -248,13 +249,29 @@ export function table(season, me, limit = 99) {
   const rows = standings(season), list = rows.filter((d, i) => i < limit || d.id === me)
   return node('table', {}, node('thead', {}, node('tr', {}, ...cells('th', ['Pos.', 'Piloto', 'Victorias', 'Podios', 'Puntos']))), node('tbody', {}, ...list.map((d) => node('tr', { className: d.id === me ? 'me' : '' }, ...cells('td', [rows.indexOf(d) + 1, who(d.name, d.team), d.wins, d.pods, d.pts])))))
 }
+// Lista de fechas con su bandera: las corridas, la que sigue y las que faltan.
+const roundList = (s, name) => node('div', { className: 'rounds' }, ...s.rounds.map((r, i) => node('i', { className: i < s.at ? 'past' : i === s.at ? 'now' : '', title: name(r) }, node('img', { src: `/flags/${THEMES[r]?.flag}.svg`, alt: '', width: 20, height: 15 }), name(r))))
+// Elegir circuitos: se tocan en el orden en que se van a correr. Los dos modos comparten la última elección.
+function roundPicker(box, venues, onChange) {
+  const all = [...venues].sort((a, b) => SEASON_ORDER.indexOf(a.id) - SEASON_ORDER.indexOf(b.id)), ids = all.map((v) => v.id), KEEP = 'apex2.rounds'; let list = []
+  const load = () => { try { list = cleanRounds(JSON.parse(localStorage.getItem(KEEP)), ids) } catch { list = [] } if (!list.length) list = spread(6, ids) }
+  const info = node('b'), grid = node('div', { className: 'picks' }); grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Circuitos del campeonato')
+  const tiles = all.map((v) => { const b = node('button', { type: 'button', title: v.name }, node('i'), node('img', { src: `/flags/${THEMES[v.id].flag}.svg`, alt: '', width: 24, height: 18 }), node('span', { textContent: v.name })); b.dataset.round = v.id; b.onclick = () => set(list.includes(v.id) ? list.filter((r) => r !== v.id) : [...list, v.id]); return b })
+  const quick = (label, make) => { const b = node('button', { type: 'button', textContent: label }); b.onclick = () => set(make()); return b }
+  const mix = () => { const a = [...(list.length ? list : ids)]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] } return a }
+  function draw() { tiles.forEach((b, i) => { const k = list.indexOf(ids[i]); b.setAttribute('aria-pressed', k >= 0); text(b.firstChild, k >= 0 ? String(k + 1) : '') }); text(info, list.length ? `${list.length} ${list.length === 1 ? 'fecha' : 'fechas'}` : 'Ninguna fecha'); onChange(list) }
+  function set(next) { list = next; if (list.length) localStorage.setItem(KEEP, JSON.stringify(list)); draw() }
+  grid.append(...tiles); box.replaceChildren(node('header', {}, node('span', { textContent: 'Circuitos' }), info), node('p', { className: 'hint', textContent: 'Tocalos en el orden en que los querés correr.' }), node('div', { className: 'quick' }, quick('3', () => spread(3, ids)), quick('6', () => spread(6, ids)), quick('12', () => spread(12, ids)), quick('Todos', () => [...ids]), quick('Ninguno', () => []), quick('Ordenar', () => ids.filter((r) => list.includes(r))), quick('Mezclar', mix)), grid)
+  load(); draw(); return { get list() { return [...list] }, load() { load(); draw() } }
+}
 export function seasonView({ venues, onCreate, onGo, onDrop }) {
-  $('createseason').onclick = () => onCreate({ rounds: Number($('seasonrounds').value), part: Number($('seasondist').value), level: $('seasonlevel').value }); $('goseason').onclick = onGo; $('dropseason').onclick = onDrop
+  const picker = roundPicker($('seasonpick'), venues, (l) => { $('createseason').disabled = !l.length })
+  $('createseason').onclick = () => onCreate({ rounds: picker.list, part: Number($('seasondist').value), level: $('seasonlevel').value }); $('goseason').onclick = onGo; $('dropseason').onclick = onDrop
   const name = (id) => venues.find((v) => v.id === id)?.name || id
   return (s) => {
-    text($('navseason'), s ? (finished(s) ? 'Terminado' : `Fecha ${s.at + 1} de ${s.rounds.length}`) : ''); $('newseason').hidden = !!s; $('runseason').hidden = !s; if (!s) return
+    text($('navseason'), s ? (finished(s) ? 'Terminado' : `Fecha ${s.at + 1} de ${s.rounds.length}`) : ''); $('newseason').hidden = !!s; $('runseason').hidden = !s; if (!s) return picker.load()
     const over = finished(s), top = standings(s); text($('seasonnext'), over ? `${top[0]?.name} es campeón con ${top[0]?.pts} puntos.` : `Fecha ${s.at + 1} de ${s.rounds.length}: ${name(s.rounds[s.at])}.`); $('goseason').hidden = over; text($('goseason'), over ? '' : 'Ir a la clasificación')
-    const rounds = node('div', { className: 'rounds' }, ...s.rounds.map((r, i) => node('i', { className: i < s.at ? 'past' : i === s.at ? 'now' : '', title: name(r) }, node('img', { src: `/flags/${THEMES[r].flag}.svg`, alt: '', width: 20, height: 15 }), name(r))))
+    const rounds = roundList(s, name)
     const t = teamStandings(s), box = node('table', {}, node('thead', {}, node('tr', {}, ...cells('th', ['Pos.', 'Equipo', 'Victorias', 'Puntos']))), node('tbody', {}, ...t.map((q, i) => node('tr', {}, ...cells('td', [i + 1, who(teams[q.team].name, q.team), q.wins, q.pts])))))
     $('seasontables').replaceChildren(rounds, ...(top.length ? [node('h3', { textContent: 'Pilotos' }), table(s, 'me'), node('h3', { textContent: 'Equipos' }), box] : []))
   }
@@ -281,7 +298,11 @@ export function recordsView({ venue, records, local, onRace, onFoe }) {
 }
 
 // ---------- Salas ----------
-export function lobbyView({ onCreate, onJoin, onReady, onLeave, onConfig, onChat, online }) {
+export function lobbyView({ venues, onCreate, onJoin, onReady, onLeave, onConfig, onChat, onSeason, online }) {
+  const name = (id) => venues.find((v) => v.id === id)?.name || id, picker = roundPicker($('roompick'), venues, (l) => { $('roomstart').disabled = !l.length; text($('roomstart'), l.length ? `Empezar campeonato de ${l.length} ${l.length === 1 ? 'fecha' : 'fechas'}` : 'Elegí al menos un circuito') })
+  let cup = null, sure = 0
+  $('roomcup').onclick = () => { if (cup && !finished(cup) && cup.at && !sure) { sure = setTimeout(() => { sure = 0; text($('roomcup'), 'Terminar el campeonato') }, 4000); return text($('roomcup'), '¿Seguro? Se pierden los puntos') } clearTimeout(sure); sure = 0; if (cup) return onSeason(null); $('roomnew').hidden = !$('roomnew').hidden; if (!$('roomnew').hidden) picker.load(); text($('roomcup'), $('roomnew').hidden ? 'Armar un campeonato' : 'Cancelar') }
+  $('roomstart').onclick = () => { $('roomnew').hidden = true; onSeason(picker.list) }
   $('createroom').onclick = () => onCreate($('roomname').value)
   $('joinform').onsubmit = (e) => { e.preventDefault(); onJoin($('roomcode').value) }
   $('ready').onclick = onReady; $('leaveroom').onclick = onLeave
@@ -300,9 +321,10 @@ export function lobbyView({ onCreate, onJoin, onReady, onLeave, onConfig, onChat
       $('browse').hidden = !!room; $('lobby').hidden = !room
       if (!room) return text($('navroom'), '')
       const { state } = room, host = room.isHost(), me = room.me()
-      $('roomseason').replaceChildren(...(state.season ? [node('h3', { textContent: finished(state.season) ? 'Campeonato terminado' : `Campeonato, fecha ${state.season.at + 1} de ${state.season.rounds.length}` }), ...(state.season.at ? [table(state.season, me.id, 12)] : [])] : [])); text($('lobbyname'), state.config.name); text($('copycode'), state.code); text($('navroom'), state.code)
+      $('roomseason').replaceChildren(...(state.season ? [node('h3', { textContent: finished(state.season) ? 'Campeonato terminado' : `Campeonato, fecha ${state.season.at + 1} de ${state.season.rounds.length}` }), roundList(state.season, name), ...(state.season.at ? [table(state.season, me.id, 12)] : [])] : []));
+      cup = state.season; const free = host && state.phase === 'lobby'; $('roomcup').hidden = !free; if (!free || cup) $('roomnew').hidden = true; if (!sure) text($('roomcup'), cup ? (finished(cup) ? 'Cerrar el campeonato' : 'Terminar el campeonato') : $('roomnew').hidden ? 'Armar un campeonato' : 'Cancelar'); text($('lobbyname'), state.config.name); text($('copycode'), state.code); text($('navroom'), state.code)
       $('players').replaceChildren(...state.players.map((p) => { const i = node('i'); i.style.setProperty('--c', tint(p.team)); return node('li', { className: p.id === me?.id ? 'me' : '' }, i, node('img', { src: portrait(p.team), alt: '', width: 900, height: 218 }), node('span', {}, node('b', { textContent: p.name }), node('small', { textContent: teams[p.team % teams.length].name })), node('small', { className: p.ready || p.id === state.host ? 'ok' : '', textContent: p.id === state.host ? 'Anfitrión' : p.ready ? 'Listo' : 'Esperando' })) }))
-      document.querySelectorAll('[data-cfg]').forEach((el) => { el.disabled = !host || (!!state.season && /track|season/.test(el.dataset.cfg)); const v = state.config[el.dataset.cfg]; if (document.activeElement !== el) el.type === 'checkbox' ? (el.checked = v) : (el.value = v) })
+      document.querySelectorAll('[data-cfg]').forEach((el) => { el.disabled = !host || (!!state.season && !finished(state.season) && el.dataset.cfg === 'track'); const v = state.config[el.dataset.cfg]; if (document.activeElement !== el) el.type === 'checkbox' ? (el.checked = v) : (el.value = v) })
       refresh()
       $('ready').textContent = host ? 'Largar carrera' : me.ready ? 'No estoy listo' : 'Estoy listo'; $('ready').disabled = host && !room.canStart()
       $('chat').querySelector('ol').replaceChildren(...room.chat.map((m) => node('li', {}, node('b', { textContent: m.name + ': ' }), m.text))); $('chat').querySelector('ol').scrollTop = 1e6
