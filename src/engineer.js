@@ -1,12 +1,12 @@
 import { bestFor } from './weather.js'
 import { compounds } from './physics.js'
 // Ingeniero de pista. Mira la sesión y decide qué vale la pena decir, cuándo y con qué urgencia.
-// No habla solo: entrega frases a quien lo use (voz, texto o las pruebas).
+// No habla solo: entrega frases a quien lo use (el cartel en pantalla o las pruebas).
 const ORD = ['', 'primero', 'segundo', 'tercero', 'cuarto', 'quinto', 'sexto', 'séptimo', 'octavo', 'noveno', 'décimo']
 const place = (n) => ORD[n] || `en el puesto ${n}`
-const gap = (g) => (g < 0.95 ? g < 0.15 ? 'a una décima' : `a ${Math.round(g * 10)} décimas` : g < 1.25 ? 'a un segundo' : `a ${g.toFixed(1).replace('.', ' coma ').replace(' coma 0', '')} segundos`)
+const gap = (g) => (g < 0.95 ? g < 0.15 ? 'a una décima' : `a ${Math.round(g * 10)} décimas` : g < 1.25 ? 'a un segundo' : `a ${g.toFixed(1).replace('.', ',').replace(',0', '')} segundos`)
 const last = (n) => String(n).split(' ').at(-1)
-export const spoken = (t) => { const m = Math.floor(t / 60), s = Math.floor(t % 60), d = Math.floor((t * 10) % 10); return `${m ? (m === 1 ? 'uno ' : m + ' ') : ''}${String(s).padStart(m ? 2 : 1, '0')} coma ${d}` }
+export const spoken = (t) => { const m = Math.floor(t / 60), s = t - m * 60; return (m ? m + ':' : '') + (Math.floor(s * 10 + 1e-6) / 10).toFixed(1).padStart(m ? 4 : 3, '0') }
 export function createEngineer(say) {
   let S = null, seen = null, M = {}
   // Cada tema tiene su propia pausa: no repite lo mismo en pocos segundos.
@@ -55,7 +55,7 @@ export function createEngineer(say) {
       if (!S || S.mode === 'race' || !e.player) return; const k = e.clock
       if (!k.lastValid) return tell('void', 'Esa vuelta no cuenta: te fuiste de la pista.', 1, 3)
       if (S.quali) { const i = S.quali.board().findIndex((r) => r.me); return tell('time', `${spoken(k.last)}. Estás ${place(i + 1)}.`, 1, 3) }
-      const best = k.best === k.last, d = Math.abs(k.delta); tell('time', best ? (d > 0.005 && d < 20 ? `${spoken(k.last)}. Mejoraste ${d < 0.95 ? (d < 0.15 ? 'una décima' : Math.round(d * 10) + ' décimas') : d.toFixed(1).replace('.', ' coma ') + ' segundos'}.` : `${spoken(k.last)}. Buen primer tiempo.`) : `${spoken(k.last)}. ${d < 0.95 ? `${d < 0.15 ? 'A una décima' : `A ${Math.round(d * 10)} décimas`} de tu mejor vuelta.` : 'Se puede más.'}`, 1, 3)
+      const best = k.best === k.last, d = Math.abs(k.delta); tell('time', best ? (d > 0.005 && d < 20 ? `${spoken(k.last)}. Mejoraste ${d < 0.95 ? (d < 0.15 ? 'una décima' : Math.round(d * 10) + ' décimas') : d.toFixed(1).replace('.', ',') + ' segundos'}.` : `${spoken(k.last)}. Buen primer tiempo.`) : `${spoken(k.last)}. ${d < 0.95 ? `${d < 0.15 ? 'A una décima' : `A ${Math.round(d * 10)} décimas`} de tu mejor vuelta.` : 'Se puede más.'}`, 1, 3)
     },
     finish() { const n = S?.player.pos; if (S) say(S.player.dsq ? 'Nos descalificaron. Lo hablamos en el box.' : n === 1 ? '¡Ganaste la carrera! ¡Trabajo increíble!' : n <= 3 ? `¡Podio! Terminaste ${place(n)}. Gran carrera.` : `Bandera a cuadros. Terminaste ${place(n)}.`, 3) },
     dnf(why) { if (S) say(`Se terminó: ${why}. Pará el auto en un lugar seguro.`, 3) },

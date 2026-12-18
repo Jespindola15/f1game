@@ -48,7 +48,7 @@ const portrait = (team) => `/cars/${((team % teams.length) + teams.length) % tea
 const bestOf = (v) => Number(localStorage.getItem('apex2.' + (v.file ? v.id : '2001') + '.best')) || 0
 
 // ---------- Menú ----------
-const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team', 'radiomode', 'rumble', 'setpreset', 'setfront', 'setrear', 'setstiff', 'setbias']
+const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team', 'radioshow', 'rumble', 'setpreset', 'setfront', 'setrear', 'setstiff', 'setbias', 'sharelaps']
 export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, onResume, onRestart, onQuit, gfx, onGraphics, onAgain, onMenu }) {
   const value = (k) => ($(k).type === 'checkbox' ? $(k).checked : $(k).value)
   teams.forEach((t, i) => $('team').add(new Option(t.name, i)))
@@ -93,7 +93,7 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
   const measure = () => (width = innerWidth < 760 || $('menu').hidden ? 0 : $('rail').offsetWidth + (open ? $(open).offsetWidth : 0)); addEventListener('resize', measure)
   function panel(id) {
     open = id === open ? null : id
-    for (const s of ['tracks', 'race', 'season', 'rooms', 'garage', 'settings', 'keys']) $(s).hidden = s !== open
+    for (const s of ['tracks', 'race', 'season', 'records', 'rooms', 'garage', 'settings', 'keys']) $(s).hidden = s !== open
     document.querySelectorAll('[data-panel]').forEach((b) => b.setAttribute('aria-expanded', b.dataset.panel === open))
     if (open) $(open).scrollTop = 0; refresh(); record(); measure(); onPanel(open)
   }
@@ -170,7 +170,7 @@ export function createHud(track) {
   }
   return {
     note(s, ms = 1700, flag = false) { text($('notice'), s); $('notice').classList.toggle('flag', flag); until = performance.now() + ms },
-    radio(t) { $('radio').hidden = !t; if (t) text($('radio').lastChild, t) },
+    radio(t, me) { const r = $('radio'); r.hidden = !t; if (!t) return; const [head, , p] = r.children; text(head.firstChild, String(me?.name || '').split(' ').at(-1)); text(head.lastChild, 'Radio del equipo'); r.style.setProperty('--c', tint(me?.team || 0)); text(p, `“${t}”`); r.classList.remove('in'); void r.offsetWidth; r.classList.add('in') },
     lights(n, show) { $('lights').hidden = !show; lights.forEach((l, i) => l.classList.toggle('on', i < n)) },
     update(S, input, now, road) {
       const e = S.player, c = e.car, k = e.clock, race = S.mode === 'race', kind = compounds[c.compound]
@@ -234,7 +234,7 @@ export function showResults(S, { room, season, points, me = 'me', next } = {}) {
   $('resultseason').replaceChildren(...(season ? [node('h3', { textContent: finished(season) ? `${standings(season)[0].name} es campeón` : `Campeonato, fecha ${season.at} de ${season.rounds.length}` }), table(season, me, 8)] : []))
   buttons(next, room ? 'Volver a la sala' : 'Correr otra vez', !!season && !room)
 }
-function buttons(next, again, hide = false) { $('nextstep').hidden = !next; if (next) { $('nextstep').textContent = next[0]; $('nextstep').onclick = next[1] } $('again').hidden = hide || !again; $('again').textContent = again || ''; $('results').hidden = false }
+function buttons(next, again, hide = false) { $('replay').hidden = $('podiumgo').hidden = true; $('nextstep').hidden = !next; if (next) { $('nextstep').textContent = next[0]; $('nextstep').onclick = next[1] } $('again').hidden = hide || !again; $('again').textContent = again || ''; $('results').hidden = false }
 export function showQuali(Q, board, keep, next) {
   const mine = board.findIndex((r) => r.me), first = board[0]?.time
   if (Q.phase === 'done') text($('resulttitle'), Q.part === 3 || Q.over ? (Q.order[0] === board[mine]?.id ? 'Pole position' : `Largás ${Q.order.indexOf(board[mine].id) + 1}.º`) : `Q${Q.part}: pasaste a la siguiente parte`)
@@ -258,6 +258,26 @@ export function seasonView({ venues, onCreate, onGo, onDrop }) {
     const t = teamStandings(s), box = node('table', {}, node('thead', {}, node('tr', {}, ...cells('th', ['Pos.', 'Equipo', 'Victorias', 'Puntos']))), node('tbody', {}, ...t.map((q, i) => node('tr', {}, ...cells('td', [i + 1, who(teams[q.team].name, q.team), q.wins, q.pts])))))
     $('seasontables').replaceChildren(rounds, ...(top.length ? [node('h3', { textContent: 'Pilotos' }), table(s, 'me'), node('h3', { textContent: 'Equipos' }), box] : []))
   }
+}
+
+// ---------- Récords ----------
+export function recordsView({ venue, records, local, onRace, onFoe }) {
+  let data = null, busy = false, foe = null
+  const note = (s) => text($('recordnote'), s || '')
+  function draw() {
+    const mine = local(); text($('recordtitle'), 'Récords de ' + venue.name); text($('recordbest'), mine.time ? fmt(mine.time) : 'Sin tiempo'); text($('recordpos'), data?.mine ? `Puesto ${data.mine.pos} de ${data.total}` : data ? (data.total ? `${data.total} ${data.total === 1 ? 'piloto' : 'pilotos'} en la tabla` : '') : '')
+    text($('navrecord'), data?.mine ? `${data.mine.pos}.º` : ''); const fresh = mine.ready && (!data?.mine || mine.time < data.mine.time - 0.0005); $('recordsend').disabled = !fresh || busy; text($('recordsend'), data?.mine && !fresh ? 'Ya está en la tabla' : mine.ready ? 'Subir mi vuelta' : 'Hacé una vuelta en pista para subirla')
+    $('recordlink').hidden = $('recordforget').hidden = !data?.mine; $('foe').hidden = !foe; if (foe) text($('foe').firstElementChild, `Corrés contra ${foe.name}, ${fmt(foe.time)}`)
+    const rows = data?.rows || []; $('recordtable').hidden = !rows.length
+    $('recordtable').querySelector('tbody').replaceChildren(...rows.map((r) => { const me = r.ref === records.id, b = node('button', { type: 'button', textContent: foe?.ref === r.ref ? 'Elegido' : 'Correr contra', disabled: foe?.ref === r.ref }); b.onclick = () => pick(r.ref); return node('tr', { className: me ? 'me' : '' }, ...cells('td', [r.pos, who(r.name, r.team), node('td', {}, fmt(r.time), node('small', { textContent: r.pos > 1 ? ' +' + (r.time - rows[0].time).toFixed(3) : '' }))]), node('td', {}, me ? '' : b)) }))
+  }
+  async function load() { if (!records.on) return note('Los récords online funcionan en la página publicada.'); if (!data) note('Buscando los tiempos…'); try { data = await records.list(venue.id); note(data.rows.length ? '' : 'Todavía no hay tiempos en este circuito. El primero puede ser tuyo.') } catch (e) { note(e.message) } draw() }
+  async function send(quiet) { const m = local(); if (!m.ready || busy || !records.on) return null; busy = true; draw(); let r = null; try { if (!quiet) note('Subiendo tu vuelta…'); r = data = await records.send(venue.id, { name: m.name, team: m.team, time: m.time, splits: m.splits, ghost: m.ghost }); note(''); if (!quiet) { $('sharelaps').checked = true; fire($('sharelaps')) } } catch (e) { note(e.message) } busy = false; draw(); return r }
+  async function pick(ref, go = true) { note('Trayendo la vuelta…'); try { const g = await records.ghost(venue.id, ref); foe = { ref, ...g }; note(''); onFoe(foe); draw(); if (go) onRace() } catch (e) { note(e.message) } }
+  $('recordsend').onclick = () => send(); $('foeoff').onclick = () => { foe = null; onFoe(null); draw() }
+  $('recordlink').onclick = () => navigator.clipboard?.writeText(`${location.origin}/?track=${venue.id}&rival=${records.id}`).then(() => note('Enlace copiado. Quien lo abra corre contra tu fantasma.')).catch(() => {})
+  $('recordforget').onclick = async () => { if ($('recordforget').dataset.sure) { try { await records.forget(); data = null; $('sharelaps').checked = false; fire($('sharelaps')); note('Listo: se borraron tus tiempos de todos los circuitos.'); await load() } catch (e) { note(e.message) } delete $('recordforget').dataset.sure; text($('recordforget'), 'Borrar mis tiempos') } else { $('recordforget').dataset.sure = 1; text($('recordforget'), '¿Seguro? Se borran en todos los circuitos') } }
+  draw(); return { load, send, pick, draw }
 }
 
 // ---------- Salas ----------

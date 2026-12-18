@@ -23,11 +23,11 @@ test('avisa goma equivocada y penalización con urgencia', () => {
   S.phase = 'race'; S.start = 0; S.t = 30; for (let i = 0; i < 80; i++) { S.t += 0.3; E.update(S) } assert.ok(said.some(([t]) => /lisas/.test(t)))
   S.player.pens.push({ kind: 'time5', why: 'límites de pista' }); S.t += 0.3; E.update(S); assert.deepEqual(said.at(-1), ['Nos dieron cinco segundos por límites de pista.', 3])
 })
-test('los tiempos se leen como los diría una persona', () => { assert.equal(spoken(83.47), 'uno 23 coma 4'); assert.equal(spoken(125.02), '2 05 coma 0') })
-test('la radio respeta prioridades y el modo sin voz', () => {
-  const shown = [], R = createRadio({ show: (t) => shown.push(t), tone() {}, mode: () => 'texto', synth: null })
-  R.say('charla', 0); assert.equal(shown.at(-1), 'charla'); R.say('otra charla', 0); R.say('¡Bandera amarilla!', 3); assert.ok(shown.includes('')); R.clear(); assert.equal(shown.at(-1), '')
-  const off = []; createRadio({ show: (t) => off.push(t), tone() {}, mode: () => 'no', synth: null }).say('hola', 3); assert.equal(off.length, 0)
+test('los tiempos se escriben como en la pantalla', () => { assert.equal(spoken(83.47), '1:23.4'); assert.equal(spoken(125.02), '2:05.0'); assert.equal(spoken(59.9), '59.9') })
+test('los carteles de radio respetan prioridades y se pueden apagar', () => {
+  const shown = [], R = createRadio({ show: (t) => shown.push(t) })
+  R.say('charla', 0); assert.equal(shown.at(-1), 'charla'); R.say('otra charla', 0); assert.equal(shown.length, 1); R.say('¡Bandera amarilla!', 3); assert.equal(shown.at(-1), '¡Bandera amarilla!'); R.clear(); assert.equal(shown.at(-1), '')
+  const off = []; createRadio({ show: (t) => off.push(t), on: () => false }).say('hola', 3); assert.equal(off.length, 0)
 })
 test('rivales: las voces no saltan de auto y el Doppler sube al acercarse', () => {
   const s = [null, null]; assign(s, [{ id: 'a' }, { id: 'b' }]); assert.deepEqual(s, ['a', 'b']); assign(s, [{ id: 'b' }, { id: 'c' }]); assert.deepEqual(s, ['c', 'b'])

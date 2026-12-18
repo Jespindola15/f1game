@@ -54,6 +54,14 @@ Con Node 22: `npm ci` y `npm run dev`. Para producción, `npm run build` y `npx 
 | `src/world` | Modelos, LOD, impostores, público, personas animadas, terreno y colocación por circuito |
 | `src/ui.js` | Menú, información en pista, resultados y salas |
 
+### Sonido, radio, repetición y récords
+
+- `src/sound`: motor sintetizado explosión por explosión en un AudioWorklet, más viento, gomas, lluvia, choques y público. No hay grabaciones.
+- `src/engineer.js` decide qué dice el ingeniero; `src/radio.js` lo muestra como cartel en pantalla.
+- `src/setup.js`: puesta a punto. El valor neutro es exactamente el auto de siempre.
+- `src/replay.js` graba doce estados por segundo de cada auto, hasta 34 minutos. `src/podium.js` arma la ceremonia.
+- `server/src/board.js` guarda las mejores vueltas con su fantasma. El servidor revisa que la vuelta sea posible y que el fantasma la respalde, pero no simula la carrera: alguien decidido podría falsificar un tiempo.
+
 ### Salas por internet
 
 El servidor está en `server`: un Worker de Cloudflare con un Durable Object por sala, que sólo reparte mensajes. Comprueba la identidad de cada jugador, que sólo el anfitrión cambie la sala, el origen de la página, el tamaño y la cantidad de mensajes. El juego se conecta si al compilar existe `VITE_ROOMS_URL` con la dirección pública del Worker; sin ella, las salas unen ventanas del mismo navegador.

@@ -59,9 +59,9 @@ export function createEffects(scene,quality,day=1){
    for(let i=0;i<N;i++){
     if(life[i]<=0)continue
     life[i]-=dt;const j=i*3,k=kind[i],f=Math.max(0,life[i]/max[i])
-    if(k===0||k===3||k===7)vel[j+1]-=9.8*dt;else{vel[j]*=1-1.5*dt;vel[j+2]*=1-1.5*dt}
+    if(k===0||k===3||k>6)vel[j+1]-=9.8*dt;else{vel[j]*=1-1.5*dt;vel[j+2]*=1-1.5*dt}
     pos[j]+=vel[j]*dt;pos[j+1]+=vel[j+1]*dt;pos[j+2]+=vel[j+2]*dt
-    data.set(k===6?[.5+(1-f)**.7*big[i],f,6,seed[i]]:k===7?[.005+.011*seed[i]*seed[i],f,7,1]:k===4?[.5+(1-f)*2.4,f,4,.75]:k===5?[.35+.3*f,f,5,1]:k===0?[.028,f,0,1]:k===3?[.07,f,3,1]:[k===1?.35+(1-f)*1.5:.2+(1-f)*.9,f,k,k===1?.3:.5],i*4)
+    data.set(k===8?[.05+.12*(1-f),f,6,seed[i]]:k===6?[.5+(1-f)**.7*big[i],f,6,seed[i]]:k===7?[.005+.011*seed[i]*seed[i],f,7,1]:k===4?[.5+(1-f)*2.4,f,4,.75]:k===5?[.35+.3*f,f,5,1]:k===0?[.028,f,0,1]:k===3?[.07,f,3,1]:[k===1?.35+(1-f)*1.5:.2+(1-f)*.9,f,k,k===1?.3:.5],i*4)
     if(life[i]<=0)pos[j+1]=-1e4
    }
    g.attributes.position.needsUpdate=g.attributes.data.needsUpdate=true
