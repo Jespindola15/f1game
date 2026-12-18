@@ -143,13 +143,15 @@ export function raceDay(scene,road,v,quality,air,day=1){
 }
 
 function horizon(scene,road,theme,rng,air,day){
- const points=[],colors=[],idx=[]
+ const points=[],colors=[],idx=[],xs=road.pts.map(p=>p.x),zs=road.pts.map(p=>p.z),mx=(Math.min(...xs)+Math.max(...xs))/2,mz=(Math.min(...zs)+Math.max(...zs))/2
+ // Alrededor del centro del circuito y por detrás de todo lo que se ve de la ciudad.
+ const R=Math.min(3800,Math.max(2250,Math.hypot(Math.max(...xs)-mx,Math.max(...zs)-mz)+1900))
  const [height,low,high]=theme.horizon,dim=theme.night?(theme.dusk?.3:.09):1
  for(let layer=0;layer<2;layer++){
-  const r=2250+layer*440
+  const r=R+layer*440
   for(let i=0;i<=360;i++){
    const a=i*Math.PI/180
-   const h=height*(.62+.22*Math.sin(5*a)+.1*Math.sin(13*a)+.06*Math.cos(39*a)+.065*rng())*(1+layer*.6)
+   const h=height*R/2250*(.62+.22*Math.sin(5*a)+.1*Math.sin(13*a)+.06*Math.cos(39*a)+.065*rng())*(1+layer*.6)
    const k=points.length/3
    for(let j=0;j<4;j++){
     points.push(Math.sin(a)*r,j===0?-90:h*j/3,Math.cos(a)*r)
@@ -169,5 +171,5 @@ function horizon(scene,road,theme,rng,air,day){
  m.onBeforeCompile=s=>{s.vertexShader='varying vec3 vFar;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvFar=position;')
   s.fragmentShader='varying vec3 vFar;float fh(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}float fn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fh(i),fh(i+vec2(1.,0.)),f.x),mix(fh(i+vec2(0.,1.)),fh(i+vec2(1.,1.)),f.x),f.y);}\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
    vec2 q=vec2(atan(vFar.x,vFar.z)*2250.,vFar.y*1.7);float n=fn(q*.006)*.5+fn(q*.021+4.)*.3+fn(q*.085+9.)*.2;diffuseColor.rgb*=.74+.52*n;`)}
- const ring=new T.Mesh(g,m);ring.name='horizonte';scene.add(ring)
+ const ring=new T.Mesh(g,m);ring.name='horizonte';ring.position.set(mx,0,mz);scene.add(ring)
 }
