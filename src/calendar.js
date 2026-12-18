@@ -99,7 +99,7 @@ export function layout(v,data){
   const paved=q=>v.verge==='street'||(v.verge==='runoff'&&zone[q][i])?1:0
   return [x,y,z,tilt(i*2),...side(0),...side(1),paved(0),paved(1),Math.max(0,Math.min(18,room[0][i]-W)),Math.max(0,Math.min(18,room[1][i]-W))]
  })
- return {rows,length:v.length}
+ return {rows,length:v.length,scale}
 }
 
 // Trazado listo para usar, con su calle de boxes.

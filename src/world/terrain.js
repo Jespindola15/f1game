@@ -3,13 +3,13 @@ import {THEMES} from './themes.js'
 import {makeGround} from './surfaces.js'
 import {turf,loose} from '../gfx/ground.js'
 // Alturas continuas alrededor del trazado: cerca siguen la pista, lejos forman lomas.
-export function terrain(scene,road,venue,material,detail=2){
- const pts=road.pts,step=26,margin=1150,xs=pts.map(p=>p.x),zs=pts.map(p=>p.z),x0=Math.min(...xs)-margin,z0=Math.min(...zs)-margin
+export function terrain(scene,road,venue,material,detail=2,town=null){
+ const pts=road.pts,step=town?13:26,margin=1150,xs=pts.map(p=>p.x),zs=pts.map(p=>p.z),x0=Math.min(...xs)-margin,z0=Math.min(...zs)-margin
  const nx=Math.ceil((Math.max(...xs)+margin-x0)/step)+1,nz=Math.ceil((Math.max(...zs)+margin-z0)/step)+1,h=new Float32Array(nx*nz),near=new Float32Array(nx*nz),few=pts.filter((_,i)=>i%7===0)
- const theme=THEMES[venue.id],hills=theme.hills,street=venue.verge==='street',ys=pts.map(p=>p.y),lowest=Math.min(...ys),sink=street?.75:1.75,level=lowest-sink-1,waters=theme.water||[],wet=new Uint8Array(nx*nz)
+ const theme=THEMES[venue.id],hills=theme.hills,street=venue.verge==='street',ys=pts.map(p=>p.y),lowest=Math.min(...ys),sink=street?.75:1.75,level=lowest-sink-1,waters=town?(town.lakes?[1]:[]):theme.water||[],wet=new Uint8Array(nx*nz)
  // Agua: mar hacia un rumbo, lago dentro del trazado, río alrededor o laguna puntual.
  const poly=few,inside=(x,z)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.z>z)!==(b.z>z)&&x<(b.x-a.x)*(z-a.z)/(b.z-a.z)+a.x)c=!c}return c}
- const ponds=waters.filter(w=>w.kind==='pond').map(w=>({...road.sample(w.f*road.raw,w.d),r:w.r}))
+ const ponds=town?[]:waters.filter(w=>w.kind==='pond').map(w=>({...road.sample(w.f*road.raw,w.d),r:w.r}))
  const isWet=(x,z,D,q)=>waters.some(w=>w.kind==='around'?D>w.min:w.kind==='inner'?D>w.min&&inside(x,z):w.kind==='sea'?D>w.min&&!inside(x,z)&&((x-q.x)*Math.sin(w.at*Math.PI/180)-(z-q.z)*Math.cos(w.at*Math.PI/180))>D*.62:false)||(D>24&&ponds.some(p=>Math.hypot(p.x-x,p.z-z)<p.r))
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
   const x=x0+i*step,z=z0+j*step;let w=0,y=0,best=1e12,q=few[0],low=1e9
@@ -18,16 +18,16 @@ export function terrain(scene,road,venue,material,detail=2){
   near[k]=D
   const soft=y/w,blend=Math.min(1,Math.max(0,(D-30)/45)),floor=low<1e8?Math.min(soft,low)*(1-blend)+soft*blend:soft
   h[k]=floor-sink-Math.max(0,1-D/60)*.5+hills*rise*(34+26*Math.sin(x*.0041+1)*Math.cos(z*.0037)+15*Math.sin(x*.011+z*.009))
-  if(waters.length){if(isWet(x,z,D,q)){wet[k]=1;h[k]=Math.min(h[k],level)-2.6}else h[k]=Math.max(h[k],level+.5)}
+  if(waters.length){if(town?D>9&&town.wet(x,z)&&(town.sea(x,z)||h[k]-level<7):isWet(x,z,D,q)){wet[k]=1;h[k]=Math.min(h[k],level)-2.6}else h[k]=Math.max(h[k],level+.5)}
  }
  const at=(a,x,z)=>{const u=Math.min(nx-1.001,Math.max(0,(x-x0)/step)),v=Math.min(nz-1.001,Math.max(0,(z-z0)/step)),i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j;return (a[j*nx+i]*(1-f)+a[j*nx+i+1]*f)*(1-g)+(a[(j+1)*nx+i]*(1-f)+a[(j+1)*nx+i+1]*f)*g}
- const soil=/desert|dune/.test(theme.biome)?makeGround('sand'):theme.biome==='city'?makeGround('plaza'):{map:material.map,size:5},unit=soil.size
+ const soil=/desert|dune/.test(theme.biome)?makeGround('sand'):theme.biome==='city'&&!town?makeGround('plaza'):{map:material.map,size:5},unit=soil.size
  const pos=new Float32Array(nx*nz*3),uv=new Float32Array(nx*nz*2),col=new Float32Array(nx*nz*3),idx=[]
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=x0+i*step,z=z0+j*step;pos.set([x,h[k],z],k*3);uv.set([x/unit,z/unit],k*2)
-  const t=.82+.12*Math.sin(x*.013)*Math.cos(z*.017)+.06*Math.sin(x*.05+z*.04);{const n=theme.night?Math.max(theme.dusk?.4:.16,1-near[k]/210):1,c=({green:venue.id==='silverstone'?[.9,.89,.66]:[.76,.87,.67],dry:[1.02,.88,.5],desert:[1,1,1],dune:near[k]>60&&Math.sin(x*.03)*Math.cos(z*.026)>.1?[1.1,1.06,.95]:[.78,.86,.55],city:near[k]>170?[.62,.74,.5]:[.8,.81,.78]})[theme.biome];col.set([t*c[0]*n,t*c[1]*n,t*c[2]*n],k*3)}
+  const t=.82+.12*Math.sin(x*.013)*Math.cos(z*.017)+.06*Math.sin(x*.05+z*.04);{const n=theme.night?Math.max(theme.dusk?.4:.16,1-near[k]/210):1,c=town?[1,1,1]:({green:venue.id==='silverstone'?[.9,.89,.66]:[.76,.87,.67],dry:[1.02,.88,.5],desert:[1,1,1],dune:near[k]>60&&Math.sin(x*.03)*Math.cos(z*.026)>.1?[1.1,1.06,.95]:[.78,.86,.55],city:near[k]>170?[.62,.74,.5]:[.8,.81,.78]})[theme.biome];col.set([t*c[0]*n,t*c[1]*n,t*c[2]*n],k*3)}
   if(i&&j)idx.push(k-nx-1,k-1,k-nx,k-nx,k-1,k)}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setAttribute('color',new T.BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals()
- const m=new T.MeshStandardMaterial({map:soil.map,vertexColors:true,roughness:.98});(/desert|dune|city/.test(theme.biome)?loose(m,detail):turf(m,{level:detail,key:'t'}));const mesh=new T.Mesh(g,m);mesh.receiveShadow=true;mesh.name='terrain';scene.add(mesh)
+ const m=new T.MeshStandardMaterial({map:soil.map,vertexColors:true,roughness:.98});(/desert|dune/.test(theme.biome)||(theme.biome==='city'&&!town)?loose(m,detail):turf(m,{level:detail,key:'t'}));town?.cover(m,{green:venue.id==='silverstone'?[.9,.89,.66]:[.76,.87,.67],dry:[1.02,.88,.5],desert:[1,1,1],dune:[.86,.92,.66],city:[.66,.78,.54]}[theme.biome]);const mesh=new T.Mesh(g,m);mesh.receiveShadow=true;mesh.name='terrain';scene.add(mesh)
  // Llanura lejana: tapa el hueco entre el relieve y las montañas del horizonte.
  const far=new T.Mesh(new T.RingGeometry(900,3600,64,1).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:new T.Color(theme.far).multiplyScalar(theme.night?(theme.dusk?.3:.1):1)}));far.position.set((x0+x0+nx*step)/2,lowest-9-(waters.length?6:0),(z0+z0+nz*step)/2);scene.add(far)
  let ripple=null
