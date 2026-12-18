@@ -120,6 +120,13 @@
         <select id="team" class="native" tabindex="-1" aria-hidden="true"></select><input id="body" type="hidden" value="team" />
         <fieldset id="compound"><legend>Neumáticos</legend></fieldset>
         <p id="compoundinfo" class="hint"></p>
+        <h3>Puesta a punto</h3>
+        <label class="stack">Configuración<select id="setpreset" data-seg><option value="base" selected>Equilibrado</option><option value="recta">Más recta</option><option value="curva">Más curva</option><option value="lluvia">Lluvia</option><option value="propio">Propia</option></select></label>
+        <label>Alerón delantero<input id="setfront" type="range" min="-5" max="5" value="0" data-sign /></label>
+        <label>Alerón trasero<input id="setrear" type="range" min="-5" max="5" value="0" data-sign /></label>
+        <label>Dureza de suspensión<input id="setstiff" type="range" min="-5" max="5" value="0" data-sign /></label>
+        <label>Freno adelante<input id="setbias" type="range" min="50" max="62" value="56" /></label>
+        <p id="setinfo" class="hint"></p>
       </section>
 
       <section id="settings" class="sheet" hidden>
@@ -134,6 +141,8 @@
         <label>Movimiento de cámara<input id="motion" type="range" value="65" /></label>
         <label>Tamaño de la información en pista<input id="hudsize" type="range" min="75" max="130" value="100" /></label>
         <label>Volumen<input id="volume" type="range" value="52" /></label>
+        <label class="stack">Ingeniero por radio<select id="radiomode" data-seg><option value="voz" selected>Con voz</option><option value="texto">Sólo texto</option><option value="no">No</option></select></label>
+        <label>Vibración del mando<input id="rumble" type="checkbox" checked /></label>
         <h3>Gráficos</h3>
         <label class="stack">Perfil<select id="profile" data-seg></select></label>
         <details id="gfx"><summary>Opciones avanzadas <span id="gfxstate"></span></summary><div id="gfxfields"></div></details>
@@ -185,6 +194,7 @@
       <div id="corner">
         <canvas width="430" height="215" id="map"></canvas>
         <div id="sky"><b id="skynow"></b><span id="skynext"></span><i class="bar"><i id="water"></i></i></div>
+        <div id="radio" role="status" hidden><i></i><i></i><i></i><p></p></div>
         <ul id="control"></ul>
       </div>
       <div id="sideL" class="side"></div>

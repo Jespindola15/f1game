@@ -231,6 +231,8 @@ h1 { font: 700 clamp(52px, 6.6vw, 116px)/.84 var(--num) }
 #sky { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 8px 12px; font: 600 17px/1.25 var(--num) }
 #sky span { color: #c5ced6; text-align: right } #sky .bar { grid-column: 1 / -1; height: 5px } #water { background: #4da3ff !important }
 #control { display: grid; gap: 4px; font: 600 16px/1.25 var(--num) }
+#radio { display: flex; align-items: center; gap: 4px; padding: 9px 12px; background: #10161dee; border-radius: 3px; border-left: 5px solid var(--flag) } #radio p { margin-left: 8px; font: 600 18px/1.25 var(--num) } #radio i { flex: none; width: 4px; height: 8px; background: var(--flag); animation: talk .5s ease-in-out infinite alternate } #radio i:nth-child(2) { animation-delay: -.2s } #radio i:nth-child(3) { animation-delay: -.37s }
+@keyframes talk { to { height: 22px } } @media (prefers-reduced-motion: reduce) { #radio i { animation: none; height: 14px } }
 #control li { padding: 6px 12px; background: #10161dd9; border-left: 5px solid #8a97a3; border-radius: 2px }
 #control .yellow { border-color: var(--flag) } #control .bad { border-color: var(--red) } #control .green { border-color: var(--green) }
 #tyres em { position: absolute; left: 50%; top: 8px; translate: -50% 0; font: 700 0/1 var(--num) }

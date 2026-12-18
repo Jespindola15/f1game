@@ -2,6 +2,8 @@ import { L } from './track.js'
 import { clamp } from './clamp.js'
 import { DRY, filmAt, wetGrip } from './weather.js'
 import { hitWall, freshDamage, LOOSE } from './collision.js'
+import { traits, NEUTRAL } from './setup.js'
+const PLAIN = traits(NEUTRAL)
 export const dt = 1 / 120,
   mass = 768, // mínimo reglamentario de 2026, sin combustible
   base = 3.52
@@ -51,6 +53,7 @@ export function vehicle(s = 0) {
     over: false,
     wearRate: 1,
     bias: 0.56,
+    set: null, // puesta a punto ya traducida a física
     tow: 0,
     dirty: 0,
     compound: 'medium',
@@ -99,7 +102,8 @@ export function step(c, input, road, sky = DRY) {
     dmg = c.damage,
     tyre = compounds[c.compound] || compounds.medium,
     film = filmAt(sky, c.d - (road.best ? road.best(c.s) : 0)),
-    hold = wetGrip(tyre.rain || 'dry', film)
+    set = c.set || PLAIN,
+    hold = wetGrip(tyre.rain || 'dry', film) * (1 - set.wet * film)
   c.hold = hold
   const brake = clamp(input.brake || 0, 0, 1),
     gas = clamp(input.gas || 0, 0, 1) * (1 - brake)
@@ -107,7 +111,7 @@ export function step(c, input, road, sky = DRY) {
   const aim = clamp(input.turn || 0, -1, 1) * maxLock + dmg.steer
   // La mano del piloto: rápida a baja velocidad, más firme a fondo, y siempre veloz para volver o contravolantear.
   const back_ = Math.abs(aim) < Math.abs(c.steer) || aim * c.steer < 0
-  c.steer += clamp((aim - c.steer) * (back_ ? 13 : 9.5 - Math.min(3.2, speed * 0.036)) * dt, -0.024, 0.024)
+  c.steer += clamp((aim - c.steer) * (back_ ? 13 : 9.5 - Math.min(3.2, speed * 0.036)) * set.hand * dt, -0.024, 0.024)
   // Aerodinámica activa: en recta los alerones se aplanan y vuelven al frenar o doblar.
   c.drs = !!input.drs && speed > 22 && !brake && Math.abs(p.k) < 0.0027 && Math.abs(c.ay) < 7 && !p.lane && sky.wet < 0.25
   c.aero = (c.aero ?? 0) + ((c.drs ? 1 : 0) - (c.aero ?? 0)) * (1 - Math.exp(-dt * 9))
@@ -139,11 +143,11 @@ export function step(c, input, road, sky = DRY) {
     (1 - dmg.engine * 0.35) * Math.min(15800, (COMBUSTION + motor) / Math.max(speed, 12)) * (c.limiter ? clamp((c.limiter - speed) * 1.4, 0, 1) : 1)
   // Aire sucio de otro auto y alerones rotos quitan carga; el rebufo quita arrastre.
   const q2 = speed ** 2 * (3.25 - 1.7 * c.aero),
-    aeroF = q2 * 0.46 * (1 - 0.3 * c.dirty) * (1 - 0.55 * dmg.front),
-    aeroR = q2 * 0.54 * (1 - 0.12 * c.dirty) * (1 - 0.5 * dmg.rear),
+    aeroF = q2 * 0.46 * set.front * (1 - 0.3 * c.dirty) * (1 - 0.55 * dmg.front),
+    aeroR = q2 * 0.54 * set.rear * (1 - 0.12 * c.dirty) * (1 - 0.5 * dmg.rear),
     aero = aeroF + aeroR,
     weight = M * 9.81
-  let fx = -(0.87 - 0.37 * c.aero) * (1 - 0.28 * c.tow) * (1 + 0.16 * (dmg.front + dmg.rear)) * speed * c.u - weight * p.grade - 118 * Math.tanh(c.u) - (c.limiter && speed > c.limiter ? 5200 : 0)
+  let fx = -(0.87 - 0.37 * c.aero + set.drag) * (1 - 0.28 * c.tow) * (1 + 0.16 * (dmg.front + dmg.rear)) * speed * c.u - weight * p.grade - 118 * Math.tanh(c.u) - (c.limiter && speed > c.limiter ? 5200 : 0)
   let fy = -weight * p.bank,
     moment = 0
   for (const w of c.wheels) {
@@ -185,14 +189,14 @@ export function step(c, input, road, sky = DRY) {
     // La carcasa necesita rodar unos 30 cm para deformarse y generar fuerza lateral.
     w.relax += (w.alpha - w.relax) * (1 - Math.exp((-dt * Math.max(6, Math.abs(long))) / 0.3))
     const cap =
-      w.load * mu[w.surface] * hold * (film > 0.05 && w.surface === 'kerb' ? 1 - 0.3 * film : 1) * (film > 0.62 && speed > 55 ? 1 - (tyre.rain === 'wet' ? 0.12 : 0.4) * (film - 0.62) * ((speed - 55) / 25) : 1) * (front ? 1 : 1.055) * (lost ? 0.2 : 1) * tyre.grip * heatGrip(w.core * 0.6 + w.temp * 0.4, tyre) * clamp(1.09 - w.load * 0.000032, 0.78, 1.05) * wearGrip(w.wear) * (1 - 0.16 * w.dirt) * (1 - 0.05 * w.flat)
+      w.load * mu[w.surface] * hold * (w.surface === 'kerb' ? set.kerb * (film > 0.05 ? 1 - 0.3 * film : 1) : 1) * (film > 0.62 && speed > 55 ? 1 - (tyre.rain === 'wet' ? 0.12 : 0.4) * (film - 0.62) * ((speed - 55) / 25) : 1) * (front ? 1 : 1.055) * (lost ? 0.2 : 1) * tyre.grip * heatGrip(w.core * 0.6 + w.temp * 0.4, tyre) * clamp(1.09 - w.load * 0.000032, 0.78, 1.05) * wearGrip(w.wear) * (1 - 0.16 * w.dirt) * (1 - 0.05 * w.flat)
     // Freno motor: sólo en el eje trasero y proporcional al régimen.
     const coast = front || gas > 0.04 || back ? 0 : -0.095 * c.rpm * clamp(speed / 14, 0, 1)
     const drive = front ? 0 : engine * 0.5 + coast + clamp((rear - w.omega) * 38, -1600, 1600)
     // TC completo no deja patinar; el medio permite deslizar un poco y pide dosificar; sin TC depende del pie.
     const corner = Math.abs(w.alpha), reserve = clamp(0.95 - 3.1 * corner, 0.34, 0.95)
     const push = tc === 2 ? reserve : tc === 1 ? clamp(1.12 - 2.2 * corner, 0.55, 1.12) : 1.8
-    const squeeze = 24500 * brake * (front ? c.bias : 1 - c.bias)
+    const squeeze = 24500 * brake * (front ? set.bias : 1 - set.bias)
     const demand = lost ? -0.9 * cap * Math.sign(long) * Math.min(1, Math.abs(long)) : drive - squeeze
     const limit = lost || back ? -1 : abs === 2 ? -reserve : abs === 1 ? -clamp(1.06 - 1.6 * corner, 0.6, 1.06) : -1.75
     const slip = clamp(grip2slip(demand / cap), limit, push)
@@ -228,7 +232,7 @@ export function step(c, input, road, sky = DRY) {
     w.core += dt * (w.temp - w.core) * 0.05
     // Desgaste por distancia, más lo que se arrastra y lo que se recalienta.
     const hot = 1 + clamp((w.temp - tyre.high) / 30, 0, 1.5) + (tyre.rain ? 2.2 * Math.max(0, 1 - film / 0.18) : 0)
-    w.wear = clamp(w.wear + ((speed * 0.68) / (tyre.life * 1000)) * (0.5 + scrub * 0.02 + Math.abs(lateral) * 0.62) * hot * c.wearRate * dt, 0, 1)
+    w.wear = clamp(w.wear + ((speed * 0.68) / (tyre.life * 1000)) * (0.5 + scrub * 0.02 + Math.abs(lateral) * 0.62) * hot * c.wearRate * set.wear * dt, 0, 1)
   }
   c.ax += (fx / M - c.ax) * 0.16
   c.ay += (fy / M - c.ay) * 0.16
