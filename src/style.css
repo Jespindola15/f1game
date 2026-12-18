@@ -253,3 +253,14 @@ h1 { font: 700 clamp(52px, 6.6vw, 116px)/.84 var(--num) }
 
 /* En cabina los paneles de abajo se achican para dejar ver las manos y el volante. */
 @media (min-width: 761px) { #hud.cabina #left { transform: scale(.84); transform-origin: 0 100% } #hud.cabina #right { transform: scale(.84); transform-origin: 100% 100% } }
+
+/* Repetición: barra de control abajo y el texto del momento arriba. */
+#tape { position: fixed; inset: 0; display: flex; flex-direction: column; justify-content: space-between; pointer-events: none; color: #fff }
+#tapenote { align-self: flex-start; margin: 26px 0 0 28px; padding: 10px 18px; background: #10161de6; border-left: 6px solid var(--k1); border-radius: 2px; font: 600 27px/1.15 var(--num) } #tapenote:empty { visibility: hidden }
+#tapebar { margin: 0 24px 22px; padding: 12px 16px 14px; background: #10161de6; border-radius: 3px; pointer-events: auto }
+#tapebar .row { align-items: center; justify-content: flex-start; gap: 8px; margin-top: 12px; flex-wrap: wrap } #tapebar .gap { flex: 1 } #tapebar b { min-width: 130px; text-align: center; font: 600 20px/1 var(--num) }
+#tapebar button { height: 38px; padding: 0 14px; border: 0; border-radius: 3px; background: #2a3541; color: #fff; font: 600 19px/1 var(--num); cursor: pointer } #tapebar button:hover { background: #3a4857 } #tapeplay { min-width: 74px } #tapebar button[aria-pressed='true'] { background: var(--flag); color: var(--ink) }
+#tapetime { min-width: 118px; font: 600 18px/1 var(--num); color: #c5ced6 }
+#tapeline { position: relative } #tapeline input { width: 100%; background: linear-gradient(90deg, var(--flag) var(--v, 0%), #ffffff3d 0) center / 100% 6px no-repeat } #tapeline input::-webkit-slider-thumb { background: #fff } #tapeline input::-moz-range-thumb { background: #fff }
+#tapemarks i { position: absolute; top: 2px; width: 4px; height: 8px; margin-left: -2px; background: #fff; pointer-events: none } #tapemarks .pass { background: var(--green) } #tapemarks .hit { background: var(--red) } #tapemarks .go, #tapemarks .finish { background: var(--flag) }
+#tape.podio #tapeline, #tape.podio .row > :not(#tapeexit, .gap) { display: none } #tape.podio #tapebar { background: none } .actions { flex-wrap: wrap }

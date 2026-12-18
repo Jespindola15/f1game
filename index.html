@@ -225,12 +225,28 @@
       <pre id="debug" hidden></pre>
     </div>
 
+    <div id="tape" hidden>
+      <p id="tapenote" role="status"></p>
+      <div id="tapebar">
+        <div id="tapeline"><input id="tapeat" type="range" min="0" max="1000" value="0" aria-label="Momento de la repetición" /><div id="tapemarks"></div></div>
+        <div class="row">
+          <button id="tapeplay" aria-label="Pausar o seguir">Pausa</button>
+          <button id="tapespeed" title="Cambiar velocidad">1x</button>
+          <span id="tapetime"></span>
+          <button id="tapebest">Mejores momentos</button>
+          <span class="gap"></span>
+          <button id="tapeprev" aria-label="Auto anterior">‹</button><b id="tapewho"></b><button id="tapenext" aria-label="Auto siguiente">›</button>
+          <button id="tapecam">Cámara de TV</button>
+          <button id="tapeexit">Salir</button>
+        </div>
+      </div>
+    </div>
     <div id="results" hidden>
       <div class="sheet">
         <header><div><h2 id="resulttitle"></h2><p id="resultwho"></p></div><img id="resultcar" alt="" width="900" height="218" /></header>
         <table><thead><tr id="resulthead"></tr></thead><tbody></tbody></table>
         <div id="resultseason"></div>
-        <div class="actions"><button id="nextstep" class="go" hidden></button><button id="again" class="go">Correr otra vez</button><button id="tomenu">Volver al menú</button></div>
+        <div class="actions"><button id="nextstep" class="go" hidden></button><button id="again" class="go">Correr otra vez</button><button id="podiumgo" hidden>Ver podio</button><button id="replay" hidden>Ver repetición</button><button id="tomenu">Volver al menú</button></div>
       </div>
     </div>
     <script type="module" src="/src/app.js"></script>

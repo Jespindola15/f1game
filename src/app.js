@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { venues, roadOf } from './calendar.js'
 import { loadModels } from './models.js'
-import { step, dt } from './physics.js'
+import { step, dt, copy, vehicle } from './physics.js'
 import { clamp } from './track.js'
 import { world } from './world.js'
 import { createCar } from './car.js'
@@ -24,6 +24,8 @@ import { audio } from './sound/audio.js'
 import { createEngineer } from './engineer.js'
 import { createRadio } from './radio.js'
 import { createHaptics } from './haptics.js'
+import { createTape, cameraSpots, pickSpot } from './replay.js'
+import { createPodium } from './podium.js'
 import { vec } from './art.js'
 import { $, fmt, createMenu, createHud, showResults, showQuali, seasonView, lobbyView } from './ui.js'
 import { loadDetails } from './gfx/ground.js'
@@ -158,7 +160,7 @@ const lobbyActions = {
 // ---------- Sesión ----------
 function setSession(options) {
   radio?.clear()
-  S = createSession(road, { venue, name: menu.value('name').trim() || 'Vos', team: menu.num('team'), setup: menu.setup, ...options }); pole = options.order?.[0] || null; dressing.entries = S.entries; repaint(); scored = false; raced = room?.state.season?.races.length || 0; $('nextstep').hidden = true
+  S = createSession(road, { venue, name: menu.value('name').trim() || 'Vos', team: menu.num('team'), setup: menu.setup, ...options }); pole = options.order?.[0] || null; dressing.entries = S.entries; repaint(); scored = false; raced = room?.state.season?.races.length || 0; tape = S.mode === 'race' ? createTape(S) : null; $('nextstep').hidden = true
   const k = S.player.clock
   k.best = Number(localStorage.getItem(record + '.best')) || 0; k.bestSplits = read(record + '.splits') || []
   lap = []; shown = waiting = rush = false; watched = null; acc = 0; $('results').classList.remove('aside'); link?.stop(); link = null
@@ -212,7 +214,7 @@ function settle() {
 function outcome() {
   settle(); const s = room ? room.state.season : event_?.season ? season : null, last = s?.races.at(-1), points = last && (scored || (room && s.races.length > raced)) ? Object.fromEntries(last.rows) : !s && event_?.rules !== false ? Object.fromEntries(S.order.slice(0, 10).map((e, i) => [e.id, !e.retired && !e.dsq ? POINTS[i] : 0])) : null
   const next = s && !room && scored ? [finished(s) ? 'Ver el campeonato' : 'Siguiente fecha', () => { if (finished(s)) { finishRace(); menu.panel('season') } else goSeason() }] : null
-  showResults(S, { room, season: s && (scored || room) ? s : null, points, me: room ? room.me().id : 'me', next })
+  showResults(S, { room, season: s && (scored || room) ? s : null, points, me: room ? room.me().id : 'me', next }); const free = !room || !room.isHost() || S.over(); $('replay').hidden = !free || !tape || tape.length < 60; $('podiumgo').hidden = !free || S.order.slice(0, 3).filter((e) => e.finish && !e.dsq).length < 3
 }
 function stopDriving() { playing = false; setTimeout(() => !playing && sound?.stop(), 2600); $('hud').hidden = true; $('menu').hidden = true }
 function drive() {
@@ -235,6 +237,8 @@ function recover() { if (S.player.dead || S.player.pit) return; if (S.quali) { i
 // ---------- Entrada ----------
 const typing = (e) => /INPUT|SELECT|TEXTAREA/.test(e.target?.tagName)
 addEventListener('keydown', (e) => {
+  if (show && (e.code === 'Escape' || (e.code === 'Space' && show.stage))) { e.preventDefault(); return backStage() }
+  if (show && !show.stage && tapeKeys[e.code] && e.target.tagName !== 'INPUT') { e.preventDefault(); return tapeKeys[e.code]() }
   if (e.repeat || !isReady() || typing(e)) return
   keys.add(e.code); if (playing) sound?.start()
   if (!playing && waiting && e.code === 'KeyC' && S.quali) { const on = S.entries.filter((x) => !x.player && !x.out && !x.retired && !x.car.out); watched = on[(on.indexOf(watched) + 1) % on.length] || null }
@@ -292,6 +296,7 @@ function place(alpha, elapsed, now) {
   $('hud').classList.toggle('cabina', camIndex === 1)
   if (worn !== c.compound) { worn = c.compound; car.setCompound(worn) }
   car.view(playing && camIndex > 0 && camIndex < 3 && !input.back); car.animate(visual); crowd = scenery.tick(root.position, now, visual.s)
+  if (show) { cam.clearViewOffset(); tapeCam(elapsed, now); return cam.updateProjectionMatrix() }
   const seen = !playing && waiting && S.player.retired && follow()
   if (seen) {
     const a = seen.old, b = seen.car, m = (f) => a[f] + (b[f] - a[f]) * alpha, q = road.sample(m('s'), m('d')), h = q.h + m('e') * 0.6; cam.clearViewOffset()
@@ -336,8 +341,67 @@ function soak(elapsed) {
   lensWet += (want - lensWet) * (1 - Math.exp(-(want > lensWet ? 1.1 : 0.35) * elapsed)); if (!playing) lensWet = 0
   const W = waterUniforms; pipe.post.glass(lensWet, W.wetTime.value, W.wetFlow.value, W.wetWind.value)
 }
+// ---------- Repetición y podio ----------
+// La grabación sigue unos segundos después de la bandera a cuadros y ahí se cierra.
+let tape = null, show = null, spots_ = null
+function film() { if (!tape || tape.done) return; tape.tick(); const p = S.player; if ((p.finish && S.t > S.start + p.finish + 9) || (p.retired && S.t > (p.dead || 0) + 14)) tape.done = true }
+const CAMS = ['Cámara de TV', 'Persecución', 'A bordo', 'Helicóptero'], RATES = [1, 0.5, 0.25, 2, 4]
+function leaveStage() { // Guarda cómo estaban los autos y apaga lo que corría.
+  const was = { playing, waiting, cars: S.entries.map((e) => { const a = vehicle(), b = vehicle(); copy(a, e.car); copy(b, e.old); return [a, b, e.car.out] }), sky: { rain: S.sky.rain, wet: S.sky.wet, cloud: S.sky.cloud, dryline: S.sky.dryline } }
+  playing = waiting = false; radio.clear(); haptics(padNow, S.player.car, input, false); $('results').hidden = $('hud').hidden = $('menu').hidden = true; $('tape').hidden = false; sound ??= audio(); sound.start(); return was
+}
+function backStage() {
+  const { was } = show; S.entries.forEach((e, i) => { copy(e.car, was.cars[i][0]); copy(e.old, was.cars[i][1]); e.car.out = was.cars[i][2] }); Object.assign(S.sky, was.sky); if (car.shed) car.shed.length = 0
+  show.podium?.dispose(); show = null; $('tape').hidden = true; $('tape').classList.remove('podio'); $('results').hidden = false; playing = was.playing; waiting = was.waiting; acc = 0; prev = performance.now(); $('hud').hidden = !playing; if (!playing && !waiting) sound.stop(); pipe.jump(); climate.snap = true
+}
+function startReplay() {
+  if (!tape || tape.length < 24 || show) return
+  spots_ ??= cameraSpots(road); const was = leaveStage(); show = { was, t: tape.from, rate: 0, paused: false, cam: 0, who: S.player, list: null, k: 0, spot: null, aim: vec() }
+  const span = tape.to - tape.from, seen = []; $('tapemarks').replaceChildren(...tape.marks.filter((m) => !seen.includes(Math.round(m.t / 3)) && seen.push(Math.round(m.t / 3))).map((m) => { const i = document.createElement('i'); i.className = m.type; i.style.left = ((m.t - tape.from) / span) * 100 + '%'; i.title = m.text; return i })); effects.clear?.(); pipe.jump(); climate.snap = true
+  if (tape.highlights().length > 1) best(true)
+}
+function best(on) { show.list = on ? tape.highlights() : null; show.k = 0; if (on && show.list.length) { seek(show.list[0].a); focusOn(show.list[0].m) } $('tapebest').setAttribute('aria-pressed', !!show.list) }
+const focusOn = (m) => { const e = S.entries.find((x) => x.id === m.ids?.[0]); show.who = e || S.player; show.spot = null }
+function seek(t) { show.t = clamp(t, tape.from, tape.to); show.spot = null; pipe.post.cut(); climate.snap = true }
+async function startPodium() {
+  if (show) return; const names = S.order.slice(0, 3).map((e) => ({ name: e.name, team: e.team })); if (names.length < 3) return
+  const was = leaveStage(); $('tape').classList.add('podio'); show = { was, stage: true, t: 0 }; S.entries.forEach((e) => { if (!e.player) e.car.out = true }); Object.assign(S.player.car, { s: road.raw * 0.5, d: 0, u: 0 }); copy(S.player.old, S.player.car)
+  $('tapenote').textContent = ''; const mine = show, P = await createPodium({ scene, road, assets: shelf, names, venue: venue.name, kerb: THEMES[venue.id].kerb }); if (show !== mine) return P.dispose()
+  show.podium = P; pipe.jump(); sound.fanfare(); $('tapenote').textContent = `1. ${names[0].name}   2. ${names[1].name}   3. ${names[2].name}`
+}
+function playTape(elapsed) {
+  if (show.stage) { if (show.podium) { show.t += elapsed; if (Math.floor(show.t / 6) !== show.claps) { show.claps = Math.floor(show.t / 6); sound.cheer(1.2) } } sound.update({ car: S.player.car, gas: 0, volume: menu.num('volume') / 100, crowd: 1, inside: false, rain: S.sky.rain || 0, wet: 0, own: { near: 0, closing: 0, pan: 0 }, others: [] }); return }
+  const cut = show.list?.[show.k], slow = cut && cut.m.type === 'hit' && Math.abs(show.t - cut.m.t) < 0.9 ? 0.3 : 1
+  if (!show.paused) show.t += elapsed * RATES[show.rate] * slow
+  if (cut && show.t >= cut.b) { const next = show.list[++show.k]; if (next) { seek(next.a); focusOn(next.m) } else { best(false); show.paused = true } } else if (show.t >= tape.to) { show.t = tape.to; show.paused = true }
+  tape.read(show.t); for (const e of S.entries) copy(e.old, e.car); if (car.shed) car.shed.length = 0; if (show.who.car.out && show.who !== S.player) show.who = S.player
+  listen(true); if (show.paused) sound.update({ car: S.player.car, gas: 0, volume: 0, own: { near: 0 }, others: [] })
+  const f = (show.t - tape.from) / (tape.to - tape.from), at = $('tapeat'), clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`; if (document.activeElement !== at || !show.drag) at.value = f * 1000; at.style.setProperty('--v', f * 100 + '%')
+  const set = (id, s) => { const el = $(id); if (el.textContent !== s) el.textContent = s }, now = tape.marks.findLast((m) => show.t > m.t - 1.2 && show.t < m.t + 4.2); set('tapenote', now?.text || ''); set('tapewho', show.who.name); set('tapecam', CAMS[show.cam]); set('tapeplay', show.paused ? 'Seguir' : 'Pausa'); set('tapespeed', String(RATES[show.rate]).replace('.', ',') + 'x'); set('tapetime', `${clock(show.t - tape.from)} de ${clock(tape.to - tape.from)}`)
+}
+// Cámaras de la repetición. La de TV salta de puesto en puesto y acerca la imagen según la distancia.
+function tapeCam(elapsed, now) {
+  if (show.stage) { if (show.podium) show.podium.update(show.t, elapsed, cam, effects.emit); else { const p = road.sample(60, 0); cam.position.set(p.x, p.y + 3, p.z); const q = road.sample(30, 0); cam.lookAt(q.x, q.y + 2, q.z); cam.fov = 44 } return }
+  const c = show.who.car, p = road.sample(c.s, c.d), h = p.h + c.e, sx = Math.sin(h), cz = Math.cos(h); target.set(p.x + sx * 0.3, p.y + 0.55, p.z - cz * 0.3)
+  if (show.cam === 0) {
+    const spot = pickSpot(spots_, c.s, road.raw), cut = spot !== show.spot; show.spot = spot; cam.position.set(spot.x, spot.y, spot.z); const dist = cam.position.distanceTo(target); if (cut) { show.aim.copy(target); pipe.post.cut() } else show.aim.lerp(target, 1 - Math.exp(-16 * elapsed * Math.max(0.3, RATES[show.rate])))
+    const t = now * 0.001; cam.lookAt(show.aim); cam.rotateX(Math.sin(t * 1.9) * 0.0011 + Math.sin(t * 4.3) * 0.0005); cam.rotateY(Math.sin(t * 1.5) * 0.0013); const f = clamp(T.MathUtils.radToDeg(2 * Math.atan(4.1 / dist)), 5, 52); cam.fov = cut ? f : cam.fov + (f - cam.fov) * (1 - Math.exp(-7 * elapsed))
+  } else if (show.cam === 1) { cam.position.set(p.x - sx * 7.2, p.y + 2.3, p.z + cz * 7.2); cam.lookAt(p.x + sx * 6, p.y + 0.7, p.z - cz * 6); cam.fov = 52 } else if (show.cam === 2) { cam.position.set(p.x - sx * 0.05, p.y + 1.31, p.z + cz * 0.05); cam.lookAt(p.x + sx * 12, p.y - 1.4 + p.grade * 12, p.z - cz * 12); cam.fov = 72 } else { const t = now * 0.00008; cam.position.set(p.x - sx * 30 + Math.cos(t) * 8, p.y + 26, p.z + cz * 30 + Math.sin(t) * 8); cam.lookAt(p.x + sx * 8, p.y, p.z - cz * 8); cam.fov = 34 }
+}
+const tapeKeys = { Space: () => (show.paused = !show.paused), KeyC: () => { show.cam = (show.cam + 1) % CAMS.length; show.spot = null; pipe.post.cut() }, ArrowLeft: () => { best(false); seek(show.t - 5) }, ArrowRight: () => { best(false); seek(show.t + 5) }, ArrowUp: () => hop(-1), ArrowDown: () => hop(1), KeyV: () => (show.rate = (show.rate + 1) % RATES.length) }
+function hop(k) { const on = S.entries.filter((e) => e.player || !e.car.out), i = on.indexOf(show.who); show.who = on[(i + k + on.length) % on.length]; show.spot = null; pipe.post.cut() }
+function tapeUI() {
+  $('replay').onclick = startReplay; $('podiumgo').onclick = startPodium; $('tapeexit').onclick = backStage; $('tapeplay').onclick = () => { if (show.t >= tape.to) seek(tape.from); tapeKeys.Space() }; $('tapecam').onclick = tapeKeys.KeyC; $('tapespeed').onclick = tapeKeys.KeyV; $('tapeprev').onclick = () => hop(-1); $('tapenext').onclick = () => hop(1)
+  $('tapebest').onclick = () => { best(!show.list); show.paused = false }; const at = $('tapeat'); at.oninput = () => { show.drag = true; if (show.list) best(false); seek(tape.from + (at.value / 1000) * (tape.to - tape.from)) }; at.onchange = () => { show.drag = false; at.blur() }
+}
 function events() {
   for (const e of S.events.splice(0)) {
+    if (e.type === 'go') tape?.mark('go', 'Largada', [S.player.id], 6)
+    if (e.type === 'contact') tape?.mark('hit', 'Toque con ' + e.with, [S.player.id], 4 + Math.min(6, e.v || 0))
+    if (e.type === 'retire') tape?.mark('out', `${e.name} abandona`, [S.entries.find((x) => x.name === e.name)?.id], 5)
+    if (e.type === 'dnf') tape?.mark('hit', `${e.entry.player ? 'Abandonás' : e.entry.name + ' abandona'}: ${e.why}`, [e.entry.id], 9)
+    if (e.type === 'released' && e.entry.player) tape?.mark('pit', `Parada de ${e.time.toFixed(1)} s`, [S.player.id], 2)
+    if (e.type === 'finish') tape?.mark('finish', `Bandera a cuadros: terminás ${S.player.pos}.º`, [S.player.id], 7)
     if (e.type === 'light') hud.lights(e.n, true)
     if (e.type === 'go') { sound?.cheer(); hud.lights(0, false); hud.note('¡Largada!', 1500, true) }
     if (e.type === 'contact') { hud.note('Contacto con ' + e.with); sound?.crash(e.v || 4) }
@@ -396,7 +460,7 @@ function simulate(elapsed) {
   const t = performance.now()
   acc += elapsed
   if (room && S.phase === 'grid') S.t = Math.max(S.t, (transport.now() - startAt) / 1000)
-  while (acc >= dt) { if (pilot) Object.assign(input, pilot(S.player.car, S.entries.map((e) => e.car), road, dt)); S.tick(input); acc -= dt; if (S.player.car.hit > 1.4) { effects.hit(car.root, S.player.car, S.player.car.hit); if (performance.now() > thud) { thud = performance.now() + 140; sound?.crash(S.player.car.hit) } } }
+  while (acc >= dt) { if (pilot) Object.assign(input, pilot(S.player.car, S.entries.map((e) => e.car), road, dt)); S.tick(input); film(); acc -= dt; if (S.player.car.hit > 1.4) { effects.hit(car.root, S.player.car, S.player.car.hit); if (performance.now() > thud) { thud = performance.now() + 140; sound?.crash(S.player.car.hit) } } }
   simMs += performance.now() - t
   link?.update(); events(); telemetry(); engineer.update(S); listen(); crewSound(); haptics(padNow, S.player.car, input, menu.value('rumble'))
 }
@@ -405,7 +469,7 @@ let waiting = false, rush = false, watched = null
 const coast = { gas: 0, brake: 0.3, turn: 0, assist: true }
 function idle(elapsed) {
   acc += elapsed; if (room && S.phase === 'grid') S.t = Math.max(S.t, (transport.now() - startAt) / 1000)
-  while (acc >= dt) { S.tick(coast); acc -= dt }
+  while (acc >= dt) { S.tick(coast); film(); acc -= dt }
   // Adelantar: simula todo lo que entra en una parte del cuadro, sin dibujarlo.
   if (rush && !room) { const end = performance.now() + 22; while (performance.now() < end && S.quali?.phase === 'run') for (let i = 0; i < 24; i++) S.tick(coast) }
   link?.update(); events()
@@ -439,18 +503,19 @@ function animate(now) {
   requestAnimationFrame(animate)
   const gap = now - prev, elapsed = Math.min(0.1, gap * 0.001); prev = now
   controls(); room?.update(); if (browser && menu.open === 'rooms' && now - ui > 1500) { ui = now; browser.ask() }
-  if (playing) simulate(elapsed); else if (waiting) idle(elapsed)
+  if (show) playTape(elapsed); else if (playing) simulate(elapsed); else if (waiting) idle(elapsed)
   place(playing || waiting ? acc / dt : 1, elapsed, now)
-  if (!playing && !waiting && S.mode === 'race' && S.player.retired && !$('results').hidden) { for (let i = 0; i < 12 && !S.over(); i++) S.tick({}); S.events.length = 0 }
+  if (!show && !playing && !waiting && S.mode === 'race' && S.player.retired && !$('results').hidden) { for (let i = 0; i < 12 && !S.over(); i++) S.tick({}); S.events.length = 0 }
   if (playing) { effects.wheels(car.root, S.player.car, car.axle, S.sky); effects.spray(S.entries, road, cam, S.sky, elapsed); wreckage.update(S.entries, road, car, elapsed) }
-  effects.update(elapsed, renderer.domElement.height); rivals?.update(S.entries, road, cam, playing || waiting ? acc / dt : 1)
+  if (show && !show.stage && !show.paused) effects.spray(S.entries, road, cam, S.sky, elapsed)
+  if (!show?.paused) effects.update(elapsed, renderer.domElement.height); rivals?.update(S.entries, road, cam, playing || waiting ? acc / dt : 1)
   dressing.update(cam, now, elapsed, crowd, S.player.car)
   if (playing && now - ui > 33) { hud.update(S, input, now, road); ui = now }
-  if (now - board > 500) { board = now; const rows = hud.tower(S), k = S.player.clock; if (!rows) dressing.board([['', 'Vuelta ' + k.lap, fmt(k.time)], ['', 'Última', k.last ? fmt(k.last) : 'Sin tiempo'], ['', 'Mejor', k.best ? fmt(k.best) : 'Sin tiempo']], venue.name); else dressing.board(rows.map((r) => [r[0], r[1], r[2], r[3]]), S.quali ? S.quali.label() : `Vuelta ${Math.min(S.laps, S.order[0].done + 1)} de ${S.laps}`); if (shown && !$('results').hidden) outcome(); if (waiting && S.quali && S.quali.done[S.player.id]) qualiWait() }
+  if (now - board > 500) { board = now; const rows = hud.tower(S), k = S.player.clock; if (!rows) dressing.board([['', 'Vuelta ' + k.lap, fmt(k.time)], ['', 'Última', k.last ? fmt(k.last) : 'Sin tiempo'], ['', 'Mejor', k.best ? fmt(k.best) : 'Sin tiempo']], venue.name); else dressing.board(rows.map((r) => [r[0], r[1], r[2], r[3]]), S.quali ? S.quali.label() : `Vuelta ${Math.min(S.laps, S.order[0].done + 1)} de ${S.laps}`); if (shown && !show && !$('results').hidden) outcome(); if (waiting && S.quali && S.quali.done[S.player.id]) qualiWait() }
   // Cambiar el tamaño borra el lienzo: se hace justo antes de dibujar para que no parpadee.
   if (rescale) { rescale = false; resize() }
   showGuide(); showSafety(); climate.update(S.sky, elapsed, cam, pipe.velocity, S.player.car); soak(elapsed); pipe.light(climate.exposure); pipe.rearOn = playing && !input.back; dressing.lanes?.light(S.phase === 'grid' || S.t < S.green || S.race.sc?.phase === 'in')
-  pipe.render(elapsed, S.player.car, playing); frames++; pace[beat++ % pace.length] = gap
+  pipe.render(elapsed, S.player.car, playing || !!show); frames++; pace[beat++ % pace.length] = gap
   if (measuring) { measuring.frames++; measuring.calls += pipe.total.calls; measuring.triangles += pipe.total.triangles; measuring.sim = simMs; measuring.cpu += performance.now() - now; return }
   if (now - since < 700) return
   const ms = (now - since) / frames, info = pipe.total, report = pipe.report(frames)
@@ -500,6 +565,7 @@ async function init() {
   ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, distance: gfx.values.distance, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality, gfx.values.materials), createGhost(scene, assets)])
   menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, gfx, onGraphics: (values) => { scale = 1; pipe.apply(values); resize() }, onPanel: (p) => { if (p === 'setup' && !playing && S.mode === 'trial' && !room) trial(); if (p === 'identity') repaint(); if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { closeup = performance.now() + 2600; car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
   wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)
+  tapeUI()
   hud = createHud(road); seasonPanel = seasonView({ venues, onCreate: newSeason, onGo: goSeason, onDrop: () => { season = null; saveSeason(null); seasonPanel(null) } }); seasonPanel(season); lobby = lobbyView({ ...lobbyActions, online: transport.online }); trial()
   place(1, 0, 0)
   // Primer sector: se esperan los modelos visibles; el resto llega mientras se maneja.
@@ -517,7 +583,7 @@ async function init() {
   else if (invite) { openLobby(); lobbyActions.onJoin(invite.toUpperCase()) }
   if (sessionStorage.getItem('apex.go') && !room) { sessionStorage.removeItem('apex.go'); goSeason() }
   // Acceso de prueba para las capturas automáticas.
-  if (query.has('test')) window.apex = { T, get S() { return S }, assets, dressing, renderer, scene, cam, car, road, pipe, rhythm, bench, input, climate, setSession, launch, qualify, goSeason, newSeason, outcome, ui: hud, menu, autopilot, pilotNow: () => pilot, gfx, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); climate.update(S.sky, 0.05, cam, pipe.velocity, S.player.car); soak(0.05); pipe.light(climate.exposure); pipe.rearOn = true; showGuide(true); showSafety(); pipe.post.cut(); pipe.render(0.016, S.player.car, true) },
+  if (query.has('test')) window.apex = { T, get tape() { return tape }, get show() { return show }, startReplay, startPodium, backStage, playTape, best, seek, get S() { return S }, assets, dressing, renderer, scene, cam, car, road, pipe, rhythm, bench, input, climate, setSession, launch, qualify, goSeason, newSeason, outcome, ui: hud, menu, autopilot, pilotNow: () => pilot, gfx, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); climate.update(S.sky, 0.05, cam, pipe.velocity, S.player.car); soak(0.05); pipe.light(climate.exposure); pipe.rearOn = true; showGuide(true); showSafety(); pipe.post.cut(); pipe.render(0.016, S.player.car, true) },
     settle: () => pipe.settle(S.player.car),
     // Avanza la carrera un tiempo exacto y dibuja: sirve para filmar cuadro a cuadro.
     // Avanza sólo la simulación, sin dibujar, hasta t segundos o hasta que se cumpla la condición.

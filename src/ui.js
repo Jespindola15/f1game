@@ -234,7 +234,7 @@ export function showResults(S, { room, season, points, me = 'me', next } = {}) {
   $('resultseason').replaceChildren(...(season ? [node('h3', { textContent: finished(season) ? `${standings(season)[0].name} es campeón` : `Campeonato, fecha ${season.at} de ${season.rounds.length}` }), table(season, me, 8)] : []))
   buttons(next, room ? 'Volver a la sala' : 'Correr otra vez', !!season && !room)
 }
-function buttons(next, again, hide = false) { $('nextstep').hidden = !next; if (next) { $('nextstep').textContent = next[0]; $('nextstep').onclick = next[1] } $('again').hidden = hide || !again; $('again').textContent = again || ''; $('results').hidden = false }
+function buttons(next, again, hide = false) { $('replay').hidden = $('podiumgo').hidden = true; $('nextstep').hidden = !next; if (next) { $('nextstep').textContent = next[0]; $('nextstep').onclick = next[1] } $('again').hidden = hide || !again; $('again').textContent = again || ''; $('results').hidden = false }
 export function showQuali(Q, board, keep, next) {
   const mine = board.findIndex((r) => r.me), first = board[0]?.time
   if (Q.phase === 'done') text($('resulttitle'), Q.part === 3 || Q.over ? (Q.order[0] === board[mine]?.id ? 'Pole position' : `Largás ${Q.order.indexOf(board[mine].id) + 1}.º`) : `Q${Q.part}: pasaste a la siguiente parte`)
