@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { reflective } from './gfx/probe.js'
+import { wetBody } from './gfx/water.js'
 import { LIVERY, LIVERY_WIDE, liveryText, linear } from './livery.js'
 import { teams } from './teams.js'
 // Carrocerías alternativas. Comparten ejes, ruedas, física y daños con el RB22: cambia sólo la cáscara.
@@ -47,6 +48,7 @@ export function shellMaterial(asset, { instanced = false, uniforms = null, level
           material.clearcoat=mix(.35,1.,bdPaint)*(1.-bdRough);
         #endif`)
       .replace(/}\s*$/, 'gl_FragColor.a=0.;}')
+    wetBody(s, { at: 'vAt', open: 'smoothstep(.12,.5,vAo)' })
   }
   m.customProgramCacheKey = () => 'carroceria' + instanced + level + cut + own
   return m
@@ -65,6 +67,7 @@ export function helmetMaterial(level = 2) {
     s.fragmentShader = 'varying vec3 vH,vA,vB;float visor;\n' + s.fragmentShader.replace('#include <map_fragment>', `float e=fwidth(vH.y)+.0006;visor=smoothstep(-.028-e,-.028+e,vH.y)*(1.-smoothstep(.044-e,.044+e,vH.y))*step(vH.z,-.02);
       float st=smoothstep(.03,.028,abs(vH.x))*step(.05,vH.y)+smoothstep(.006,.005,abs(vH.y+.045));diffuseColor.rgb=mix(mix(vB,vA,clamp(st,0.,1.)),vec3(.012,.013,.018),visor);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.06,visor);').replace(/}\s*$/, 'gl_FragColor.a=0.;}')
+    wetBody(s, { at: 'vH' })
   }
   m.customProgramCacheKey = () => 'casco' + level; return m
 }
