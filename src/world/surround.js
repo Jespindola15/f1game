@@ -103,9 +103,9 @@ export function buildings(scene, town, land, theme, venue, quality) {
   }
   const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, envMapIntensity: night ? 0.5 : 1, side: T.DoubleSide })
   mat.onBeforeCompile = (s) => {
-    s.vertexShader = 'attribute vec4 face;varying vec4 vFace;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace=face;')
-    s.fragmentShader = 'varying vec4 vFace;float hs(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}\n' + s.fragmentShader.replace('#include <map_fragment>', `
-      float st=floor(vFace.w+.5),id=vFace.z,isG=step(1.5,st)*step(st,2.5),isS=step(2.5,st),isW=step(.5,st);
+    s.vertexShader = 'attribute vec4 face;varying vec4 vFace;flat varying vec2 vKind;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFace=face;vKind=face.zw;')
+    s.fragmentShader = 'varying vec4 vFace;flat varying vec2 vKind;float hs(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}\n' + s.fragmentShader.replace('#include <map_fragment>', `
+      float st=floor(vKind.y+.5),id=vKind.x,isG=step(1.5,st)*step(st,2.5),isS=step(2.5,st),isW=step(.5,st);
       vec2 g=vec2(vFace.x/mix(2.7+id*1.5,1.7+id*.9,isG),vFace.y/(3.15+id*.25)),c=floor(g),f=fract(g);
       // De lejos las ventanas son más chicas que un píxel: se funden en su promedio.
       float fade=clamp(1.5-max(fwidth(g.y),fwidth(g.x))*2.2,0.,1.),sw=mix(.27,.06,isG),sh=mix(.28,.1,isG);
