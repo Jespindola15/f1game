@@ -13,7 +13,7 @@ export function terrain(scene,road,venue,material,detail=2,town=null){
  const isWet=(x,z,D,q)=>waters.some(w=>w.kind==='around'?D>w.min:w.kind==='inner'?D>w.min&&inside(x,z):w.kind==='sea'?D>w.min&&!inside(x,z)&&((x-q.x)*Math.sin(w.at*Math.PI/180)-(z-q.z)*Math.cos(w.at*Math.PI/180))>D*.62:false)||(D>24&&ponds.some(p=>Math.hypot(p.x-x,p.z-z)<p.r))
  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
   const x=x0+i*step,z=z0+j*step;let w=0,y=0,best=1e12,q=few[0],low=1e9
-  for(const p of few){const d=(p.x-x)**2+(p.z-z)**2,k=1/(d+300)**2;w+=k;y+=k*p.y;if(d<best){best=d;q=p}if(d<2600&&p.y<low)low=p.y}
+  for(const p of few){const d=(p.x-x)**2+(p.z-z)**2,k=1/(d+300)**2;w+=k;y+=k*p.y;if(d<best){best=d;q=p}const q=p.y-(Math.abs(p.bank)>.06?Math.abs(p.bank)*(venue.width+3)*1.25:0);if(d<2600&&q<low)low=q}
   const D=Math.sqrt(best),rise=Math.min(1,Math.max(0,(D-90)/620)),k=j*nx+i
   near[k]=D
   const soft=y/w,blend=Math.min(1,Math.max(0,(D-30)/45)),floor=low<1e8?Math.min(soft,low)*(1-blend)+soft*blend:soft

@@ -61,7 +61,7 @@ export const MARKS={
   const u={t:{value:0}},m=new T.ShaderMaterial({uniforms:u,vertexShader:'varying vec3 p;void main(){p=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:`uniform float t;varying vec3 p;void main(){float a=atan(p.z,p.x),b=asin(p.y);vec2 g=vec2(a*46.,b*46.);float dotp=smoothstep(.5,.3,length(fract(g)-.5));float w=sin(a*3.+sin(b*4.+t*.5)*1.6+t*.35)+sin(b*7.-t*.6);vec3 c=.5+.5*cos(w*1.1+t*.12+vec3(0.,2.1,4.2));gl_FragColor=vec4(c*(.35+.95*dotp)*smoothstep(-.75,-.3,p.y),1.);}`})
   g.add(new T.Mesh(new T.SphereGeometry(56,56,36).translate(0,38,0),m));tick.push(t=>u.t.value=t);return 60},
  eiffel(g,night){ // Réplica de la torre: cuatro patas curvas, tres plataformas y celosía.
-  const H=165,r=y=>26*Math.exp(-y/42)+.9,iron=new T.MeshStandardMaterial({color:'#6d5a45',roughness:.6,metalness:.4,emissive:'#ffb45a',emissiveIntensity:night?.5:0}),b=build();
+  const H=165,r=y=>26*Math.exp(-y/42)+.9,iron=new T.MeshStandardMaterial({color:'#6d5a45',roughness:.6,metalness:.4,emissive:'#ffb45a',emissiveIntensity:night?.16:0}),b=build();
   for(let i=0;i<22;i++){const y0=H*(i/22)**1.15,y1=H*((i+1)/22)**1.15,a=r(y0),c=r(y1),w=Math.max(.35,a*.07);for(const [x,z] of [[1,1],[1,-1],[-1,1],[-1,-1]]){b.beam([x*a,y0,z*a],[x*c,y1,z*c],w*2,'#6d5a45');if(i>3||true){const k=i<6?.62:0;b.beam([x*a,y0,z*a],[x*c*k+(k?0:-x*c),y1,z*c],w*.8,'#6d5a45').beam([x*a,y0,z*a],[x*c,y1,z*c*k+(k?0:-z*c)],w*.8,'#6d5a45')}}}
   for(const y of [29,60,142])b.box(0,y,0,r(y)*2.5,2.2,r(y)*2.5,'#5d4c3a');g.add(new T.Mesh(b.geometry(),iron));return 30},
  lusail(g,night){ // Dos torres curvas enfrentadas, como un creciente.
