@@ -32,7 +32,7 @@ export function terrain(scene,road,venue,material,detail=2,town=null){
  const far=new T.Mesh(new T.RingGeometry(900,4700,64,1).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:new T.Color(theme.far).multiplyScalar(theme.night?(theme.dusk?.3:.1):1)}));far.position.set((x0+x0+nx*step)/2,lowest-9-(waters.length?6:0),(z0+z0+nz*step)/2);scene.add(far)
  let ripple=null
  if(waters.length){const t=makeGround('water'),size=7000;ripple=t.map;ripple.repeat.set(size/t.size,size/t.size)
-  const sea=new T.Mesh(new T.PlaneGeometry(size,size).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:theme.night?'#0a1a2a':venue.id==='miami'?'#1d8ea0':'#1f5872',roughness:.16,metalness:.15,normalMap:t.map,normalScale:new T.Vector2(.5,.5),envMapIntensity:theme.night?.6:1.15}));sea.position.set((x0+x0+nx*step)/2,level,(z0+z0+nz*step)/2);sea.receiveShadow=true;sea.name='water';scene.add(sea)}
+  const sea=new T.Mesh(new T.PlaneGeometry(size,size).rotateX(-Math.PI/2),new T.MeshStandardMaterial({color:theme.night?'#0a1a2a':venue.id==='miami'?(town?'#2c5f5e':'#1d8ea0'):'#1f5872',roughness:.16,metalness:.15,normalMap:t.map,normalScale:new T.Vector2(.5,.5),envMapIntensity:theme.night?.6:1.15}));sea.position.set((x0+x0+nx*step)/2,level,(z0+z0+nz*step)/2);sea.receiveShadow=true;sea.name='water';scene.add(sea)}
  const spot=(x,z)=>{const i=Math.round((x-x0)/step),j=Math.round((z-z0)/step);return i<0||j<0||i>=nx||j>=nz?0:wet[j*nx+i]}
  return {height:(x,z)=>at(h,x,z),distance:(x,z)=>at(near,x,z),level,wet:(x,z,r=0)=>!!(spot(x,z)||(r&&(spot(x+r,z)||spot(x-r,z)||spot(x,z+r)||spot(x,z-r)))),sail:(x,z)=>[0,1,2,3].every(k=>spot(x+[26,-26,0,0][k],z+[0,0,26,-26][k])),tick:t=>{if(ripple)ripple.offset.set(t*.006,t*.0035)}}
 }

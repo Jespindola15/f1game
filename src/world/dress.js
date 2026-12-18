@@ -267,8 +267,8 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
  if(town){built=buildings(scene,town,ground,theme,venue,quality);bridges(scene,town,ground,road,theme)
   for(const q of town.polys)if(q.k==='p'){ // Autos estacionados en los playones que existen
    let best=0,a=0;q.o.forEach(([x,z],i)=>{const [u,v]=q.o[(i+1)%q.o.length],l=Math.hypot(u-x,v-z);if(l>best){best=l;a=Math.atan2(v-z,u-x)}})
-   const c=Math.cos(a),s=Math.sin(a),[x0,z0,x1,z1]=q.box;if(ground.distance((x0+x1)/2,(z0+z1)/2)>230||field.parked>420)continue;const R=Math.hypot(x1-x0,z1-z0)/2,mx=(x0+x1)/2,mz=(z0+z1)/2
-   for(let i=-Math.min(R,90);i<Math.min(R,90);i+=2.9)for(let j=-Math.min(R,60);j<Math.min(R,60);j+=8.2){const x=mx+c*i-s*j,z=mz+s*i+c*j;if(rnd()>.62||town.zone(x,z)!=='p'||town.built(x,z,2)||!clear(x,z,W0+9)||taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<(t[2]+1)**2))continue;taken.push([x,z,1.2]);field.parked=(field.parked||0)+1;const n=pick(cars);if(ground.inside?.(x,z))continue;field.add(n,x,ground.height(x,z),z,-a+(j%2?0:Math.PI)+Math.PI/2,1,/wagon|covered|supercar|medical|pickup/.test(n)?null:pick(paint))}}
+   const c=Math.cos(a),s=Math.sin(a),[x0,z0,x1,z1]=q.box;const R=Math.hypot(x1-x0,z1-z0)/2,mx=(x0+x1)/2,mz=(z0+z1)/2
+   if(R>420)continue;for(let i=-R;i<R;i+=2.9)for(let j=-R;j<R;j+=8.2){if(field.parked>700)break;const x=mx+c*i-s*j,z=mz+s*i+c*j;if(rnd()>.55||ground.distance(x,z)>150||town.zone(x,z)!=='p'||town.built(x,z,2)||!clear(x,z,W0+9)||taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<(t[2]+1)**2))continue;taken.push([x,z,1.2]);field.parked=(field.parked||0)+1;const n=pick(cars);if(ground.inside?.(x,z))continue;field.add(n,x,ground.height(x,z),z,-a+(j%2?0:Math.PI)+Math.PI/2,1,/wagon|covered|supercar|medical|pickup/.test(n)?null:pick(paint))}}
  }
  // ---------- Vegetación: alineaciones cerca, bosque y monte bajo lejos ----------
  const plant=(name,x,z,k,guess)=>{if(land?.wet(x,z,9))return;const y=land?land.height(x,z):mesh.height(x,z,guess);if(y!==null)field.add(name,x,y-.06,z,rnd()*6.28,k)}
