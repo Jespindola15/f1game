@@ -58,8 +58,10 @@ export function createSurround(data, road, theme, venue, quality) {
   const within = (p, x, z) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c }
   // La zona más chica que contiene el punto es la que manda: vienen ordenadas de mayor a menor.
   const zone = (x, z) => { const l = index.get(Math.floor(x / cell) + ',' + Math.floor(z / cell)); if (l) for (let i = l.length - 1; i >= 0; i--) { const q = polys[l[i]]; if (q.k !== 'u' && x >= q.box[0] && x <= q.box[2] && z >= q.box[1] && z <= q.box[3] && within(q.o, x, z) && !q.h.some((h) => within(h, x, z))) return q.k } return null }
+  // Agua donde entra un barco: el mar, un río o un lago grande; no una laguna.
+  const sails = (x, z) => (!!seaData && edgeProbe(seaData, x, z, 2) > 127) || polys.some((q) => q.k === 'a' && Math.min(q.box[2] - q.box[0], q.box[3] - q.box[1]) > 170 && x > q.box[0] && x < q.box[2] && z > q.box[1] && z < q.box[3] && within(q.o, x, z))
   const box = [x0, z0, W, H]
-  return { data, map, box, polys, houses, trees: open(data.t), stands: data.s, towers: data.o, zone, rnd, ways,
+  return { data, map, box, sails, polys, houses, trees: open(data.t), stands: data.s, towers: data.o, zone, rnd, ways,
     busy: (x, z, r = 0) => ringed(x, z, r, 0) || ringed(x, z, r * 0.6, 1), built: (x, z, r = 0) => ringed(x, z, r, 0), wet: (x, z) => edgeProbe(mask, x, z, 2) > 127, sea: (x, z) => !!seaData && edgeProbe(seaData, x, z, 2) > 127, lakes: polys.some((q) => q.k === 'a') || !!seaData,
     // Capa sobre el césped o la arena del terreno: color real de cada superficie, con grano para que no se vea plana.
     cover(m, tint) {

@@ -155,9 +155,9 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
    const y=land?land.height(x,z):mesh.height(x,z,o.y);if(y===null||land?.wet(x,z)||(mesh&&!mesh.free(x,z,2)))continue;taken.push([x,z,1.2])
    const name=kind?pick(['caravan','camper','caravan','van','motorbike','table_set']):pick(cars);field.add(name,x,y,z,(kind?rnd()*6:(j%2?-o.h:Math.PI-o.h)),1,/wagon|covered|supercar|motorbike|table|pickup|medical/.test(name)?null:pick(paint))}
  }
- for(const f of [.16,.45,.72])if(!city)for(const side of [1,-1])lot(raw*f,side*92,16,4,false)
- for(const f of venue.id==='silverstone'?[.12,.3,.55,.8]:city?[]:[.33,.62])lot(raw*f,(rnd()>.5?1:-1)*150,8,5,true)
- if(!city)lot(30,-118*pit,24,5,false)
+ for(const f of [.16,.45,.72])if(!city&&!town)for(const side of [1,-1])lot(raw*f,side*92,16,4,false)
+ for(const f of venue.id==='silverstone'?[.12,.3,.55,.8]:city||town?[]:[.33,.62])lot(raw*f,(rnd()>.5?1:-1)*150,8,5,true)
+ if(!city&&!town)lot(30,-118*pit,24,5,false)
 
  // ---------- Pantallas gigantes con la clasificación en vivo ----------
  const screen=canvas(512,288,()=>{}),sctx=screen.image.getContext('2d'),smat=new T.MeshBasicMaterial({map:screen,color:new T.Color(1.35,1.35,1.35),toneMapped:false}),spots=[...picked.slice(0,5).map((s,i)=>[s+55,-1]),[70,-1]]
@@ -227,14 +227,14 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   {if(onLane)for(let i=far.length-1;i>=0;i--)if(onLane(far[i].x,far[i].z,Math.max(far[i].w,far[i].l)*.72))far.splice(i,1)}
   skyline(scene,far,theme.night,theme.dusk,theme.neon)
   // Barcos: amarrados cerca de la costa, separados entre sí.
-  if(theme.boats){const at_=[];for(let m=0;m<2600&&at_.length<[16,30,46][quality];m++){const p=road.pts[Math.floor(rnd()*road.pts.length)],a=rnd()*6.28,d=between(34,m<1700?190:520),x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;if(!land.sail(x,z)||at_.some(b=>Math.hypot(b[0]-x,b[1]-z)<24))continue;at_.push([x,z]);const n=pick(theme.boats);field.add(n,x,land.level-(n==='yacht'?.35:.15),z,rnd()*6.28,n==='yacht'?.8+rnd()*.9:1)}}
+  if(theme.boats){const at_=[];for(let m=0;m<2600&&at_.length<[16,30,46][quality];m++){const p=road.pts[Math.floor(rnd()*road.pts.length)],a=rnd()*6.28,d=between(34,m<1700?190:520),x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;if(!land.sail(x,z)||(town&&!town.sails(x,z))||at_.some(b=>Math.hypot(b[0]-x,b[1]-z)<24))continue;at_.push([x,z]);const n=pick(theme.boats);field.add(n,x,land.level-(n==='yacht'?.35:.15),z,rnd()*6.28,n==='yacht'?.8+rnd()*.9:1)}}
  }
  // Rincones propios de cada sede con modelos nuevos.
  if(land){
   const spot=(name,f,side,from,r,o={})=>{if(town)return null;const q=site(f,side,from,r);if(!q)return null;field.add(name,q.x,q.y-.1,q.z,o.yaw??facing({h:q.h},side,'in')+(o.turn||0),o.k||1,o.c||null);taken.push([q.x,q.z,r]);icons.push({name:o.name||name,x:q.x,y:q.y,z:q.z,h:o.h||30});return q}
   // Playa o terraza: filas de sombrillas con reposeras.
   const terrace=(f,side,n,rows,kind='beach_umbrella',from=9)=>{if(town)return 0;const s0=f*raw;let c=0;for(let r=0;r<rows;r++)for(let i=0;i<n;i++){const s=s0+i*4.4+r*1.3,d=side*(wallOf(s,side)+from+r*4.6);if(!put(kind,s,d,rnd()*6,{r:1.5,gap:wallOf(s,side)*.8}))continue;c++;put('sun_lounger',s+1.3,d+side*.4,'in',{force:true});if(i%2)put('sun_lounger',s-1.3,d+side*.4,'in',{force:true});if(rnd()<.5)man(pick(people.names.slice(0,10)),pick(['talk','idle','phone','look']),s+1.9,d-side*1.1,'in')}return c}
-  const marina=(name,n,min=24,max=210)=>{const a=[];for(let m=0;m<1600&&a.length<n;m++){const p=road.pts[Math.floor(rnd()*road.pts.length)],t=rnd()*6.28,d=between(min,max),x=p.x+Math.cos(t)*d,z=p.z+Math.sin(t)*d;if(!land.sail(x,z)||a.some(b=>Math.hypot(b[0]-x,b[1]-z)<16))continue;a.push([x,z]);field.add(name,x,land.level-.12,z,rnd()*6.28,1)}}
+  const marina=(name,n,min=24,max=210)=>{const a=[];for(let m=0;m<1600&&a.length<n;m++){const p=road.pts[Math.floor(rnd()*road.pts.length)],t=rnd()*6.28,d=between(min,max),x=p.x+Math.cos(t)*d,z=p.z+Math.sin(t)*d;if(!land.sail(x,z)||(town&&!town.sails(x,z))||a.some(b=>Math.hypot(b[0]-x,b[1]-z)<16))continue;a.push([x,z]);field.add(name,x,land.level-.12,z,rnd()*6.28,1)}}
   const stack=(f,side,n)=>{if(town)return;for(let i=0;i<n;i++){const s=f*raw+i*7.2,d=side*(wallOf(s,side)+13);for(let h=0;h<1+(i*7)%3;h++)if(h===0?put((i+h)%2?'container_red':'container_blue',s,d,'fwd',{r:3}):true)h&&put((i+h)%2?'container_red':'container_blue',s,d,'fwd',{lift:h*2.58,force:true});else break}}
   const V=venue.id
   if(V==='jeddah'){spot('mosque_blue',.3,-1,60,48,{name:'Mezquita de la costa',h:70})||spot('mosque_blue',.6,1,60,48);marina('jet_ski',10);stack(.52,1,9)
