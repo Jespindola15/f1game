@@ -140,7 +140,7 @@ export function step(c, input, road, sky = DRY) {
   const engine = back ? -5200 * clamp((c.u + 9) / 3, 0, 1) :
     gas *
     (c.shift || c.rpm >= 14990 ? 0.14 : 1) *
-    (1 - dmg.engine * 0.35) * Math.min(15800, (COMBUSTION + motor) / Math.max(speed, 12)) * (c.limiter ? clamp((c.limiter - speed) * 1.4, 0, 1) : 1)
+    (1 - dmg.engine * 0.35) * Math.min(15800, set.power * (COMBUSTION + motor) / Math.max(speed, 12)) * (c.limiter ? clamp((c.limiter - speed) * 1.4, 0, 1) : 1)
   // Aire sucio de otro auto y alerones rotos quitan carga; el rebufo quita arrastre.
   const q2 = speed ** 2 * (3.25 - 1.7 * c.aero),
     aeroF = q2 * 0.46 * set.front * (1 - 0.3 * c.dirty) * (1 - 0.55 * dmg.front),

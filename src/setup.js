@@ -12,8 +12,10 @@ export const tidy = (s) => ({ front: clamp(+s?.front, -5, 5), rear: clamp(+s?.re
 // carga trabaja mejor y el auto responde antes, pero salta en los pianos, pierde en mojado y gasta más goma.
 export function traits(setup) {
   const { front, rear, stiff, bias } = tidy(setup)
-  return { front: (1 + 0.026 * front) * (1 + 0.005 * stiff), rear: (1 + 0.026 * rear) * (1 + 0.005 * stiff), drag: 0.0082 * (0.7 * front + 1.3 * rear), hand: 1 + 0.022 * stiff, kerb: 1 - 0.018 * stiff, wet: 0.014 * stiff, wear: 1 + 0.022 * stiff, bias: bias / 100 }
+  return { front: (1 + 0.026 * front) * (1 + 0.005 * stiff), rear: (1 + 0.026 * rear) * (1 + 0.005 * stiff), drag: 0.0082 * (0.7 * front + 1.3 * rear), hand: 1 + 0.022 * stiff, kerb: 1 - 0.018 * stiff, wet: 0.014 * stiff, wear: 1 + 0.022 * stiff, bias: bias / 100, power: 1 }
 }
+// Auto más o menos desarrollado (modo carrera): carga, potencia, arrastre y cuidado de la goma sobre la misma puesta a punto.
+export const develop = (t, car) => (car ? { ...t, front: t.front * car.load, rear: t.rear * car.load, drag: t.drag + car.drag, power: t.power * car.power, wear: t.wear * car.wear } : t)
 // Resumen para el menú: cuánto cambia la velocidad final y la carga respecto del equilibrado.
 export function summary(setup) {
   const t = traits(setup), load = (0.46 * t.front + 0.54 * t.rear - 1) * 100, top = 342 * ((0.5 / (0.5 + t.drag)) ** 0.145 - 1), lean = t.front - t.rear

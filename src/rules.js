@@ -48,7 +48,7 @@ export function createSteward(S, { road, on = true, neutral = true, authority: f
     if (S.phase !== 'race') return Infinity
     if (R.vsc) return free * 0.66
     if (R.sc) {
-      const i = S.order.indexOf(e), front = S.order.slice(0, i).filter((x) => alive(x) && !x.pit && x.car.u > 5).at(-1), g = front ? gapOf(e, front) : R.sc.s - e.car.s, v = front ? front.car.u : R.sc.u
+      const i = S.order.indexOf(e), front = S.order.slice(0, i).filter((x) => alive(x) && !x.pit && x.car.u > 5).at(-1), g = front ? (((front.car.s - e.car.s) % raw) + raw) % raw : R.sc.s - e.car.s, v = front ? front.car.u : R.sc.u
       if (R.sc.phase === 'in' && !front) return 60
       return Math.min(free * 0.86, Math.max(0, v + (g - (front ? 13 : 22)) * 0.35))
     }

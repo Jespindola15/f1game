@@ -24,6 +24,7 @@
           <button id="play" class="go">Salir a pista</button>
           <button data-panel="tracks">Circuito<small id="navtrack"></small></button>
           <button data-panel="race">Carrera<small id="navrace"></small></button>
+          <button data-panel="career">Modo carrera<small id="navcareer"></small></button>
           <button data-panel="season">Campeonato<small id="navseason"></small></button>
           <button data-panel="records">Récords<small id="navrecord"></small></button>
           <button data-panel="rooms">Salas<small id="navroom"></small></button>
@@ -61,6 +62,27 @@
         <label>Auto de seguridad<input id="safety" type="checkbox" checked /></label>
         <label>Daños en el auto<input id="damage" type="checkbox" checked /></label>
         <div class="foot"><button id="startrace" class="go">Ir a la parrilla</button></div>
+      </section>
+
+      <section id="career" class="sheet" hidden>
+        <h2>Modo carrera</h2>
+        <div id="newcareer">
+          <p>Empezás en un equipo chico. Cumplí objetivos para ganar presupuesto y reputación, mejorá el auto y esperá la oferta de un equipo grande.</p>
+          <h3>Primer contrato</h3>
+          <div id="careerteams" class="deals" role="group" aria-label="Primer contrato"></div>
+          <label class="stack">Fechas por temporada<select id="careerlength" data-seg><option value="6">6</option><option value="12">12</option><option value="24">24</option></select></label>
+          <label class="stack">Distancia de carrera<select id="careerdist" data-seg><option value="0.1">10 %</option><option value="0.25">25 %</option><option value="0.5">50 %</option><option value="1">100 %</option></select></label>
+          <label class="stack">Nivel de los rivales<select id="careerlevel" data-seg><option>Amateur</option><option selected>Profesional</option><option>Élite</option><option value="Adaptable">Se adapta</option></select></label>
+          <div class="foot"><button id="careersign" class="go">Firmar el contrato</button></div>
+        </div>
+        <div id="runcareer" hidden>
+          <div class="badge"><img id="careercar" alt="" width="900" height="218" /><b id="careerteam"></b></div>
+          <p id="careernow"></p>
+          <button id="careergo" class="go"></button>
+          <div id="careerbody" class="deals"></div>
+          <div id="careertables"></div>
+          <button id="careerdrop">Terminar la carrera</button>
+        </div>
       </section>
 
       <section id="season" class="sheet" hidden>
@@ -258,6 +280,7 @@
     <div id="results" hidden>
       <div class="sheet">
         <header><div><h2 id="resulttitle"></h2><p id="resultwho"></p></div><img id="resultcar" alt="" width="900" height="218" /></header>
+        <div id="resultextra"></div>
         <table><thead><tr id="resulthead"></tr></thead><tbody></tbody></table>
         <div id="resultseason"></div>
         <div class="actions"><button id="nextstep" class="go" hidden></button><button id="again" class="go">Correr otra vez</button><button id="podiumgo" hidden>Ver podio</button><button id="replay" hidden>Ver repetición</button><button id="tomenu">Volver al menú</button></div>

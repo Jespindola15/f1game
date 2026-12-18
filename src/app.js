@@ -28,6 +28,8 @@ import { createHaptics } from './haptics.js'
 import { createTape, cameraSpots, pickSpot } from './replay.js'
 import { createPodium } from './podium.js'
 import { vec } from './art.js'
+import { careerView, reportView } from './careerui.js'
+import { startCareer, closeRace, upgrade, sign, perf, paces, loadCareer, saveCareer } from './career.js'
 import { $, fmt, createMenu, createHud, showResults, showQuali, seasonView, lobbyView, recordsView } from './ui.js'
 import { loadDetails } from './gfx/ground.js'
 import { createArms } from './driver.js'
@@ -48,7 +50,7 @@ const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) } catch {
 document.title = 'APEX: ' + venue.name
 
 let road, scene, renderer, pipe, cam, car, scenery, dressing, rivals, ghost, effects, wreckage, sound, menu, hud, S, lap = null
-let climate, season = loadSeason(), event_ = null, pole = null, scored = false, safetyCar = null, worn = '', seasonPanel
+let climate, season = loadSeason(), event_ = null, pole = null, scored = false, safetyCar = null, worn = '', seasonPanel, career = loadCareer(), careerPanel, grid_ = 0
 let raced = 0, rescale = false, playing = false, acc = 0, prev = 0, stats = false, camIndex = 0, crowd = 0, ready = false, shown = false
 const keys = new Set(), pads = [], input = {}, visual = {}, offset = vec(), target = vec()
 const views = [
@@ -161,7 +163,7 @@ const lobbyActions = {
 // ---------- Sesión ----------
 function setSession(options) {
   radio?.clear()
-  S = createSession(road, { venue, name: menu.value('name').trim() || 'Vos', team: menu.num('team'), setup: menu.setup, ...options }); pole = options.order?.[0] || null; dressing.entries = S.entries; repaint(); scored = false; raced = room?.state.season?.races.length || 0; tape = S.mode === 'race' ? createTape(S) : null; $('nextstep').hidden = true
+  S = createSession(road, { venue, name: menu.value('name').trim() || 'Vos', team: menu.num('team'), setup: menu.setup, ...options }); pole = options.order?.[0] || null; grid_ = S.mode === 'race' ? S.order.indexOf(S.player) + 1 : 0; dressing.entries = S.entries; repaint(); scored = false; raced = room?.state.season?.races.length || 0; tape = S.mode === 'race' ? createTape(S) : null; $('nextstep').hidden = true
   const k = S.player.clock
   k.best = Number(localStorage.getItem(record + '.best')) || 0; k.bestSplits = read(record + '.splits') || []
   lap = []; shown = waiting = rush = false; watched = null; acc = 0; $('results').classList.remove('aside'); link?.stop(); link = null
@@ -169,22 +171,25 @@ function setSession(options) {
 }
 const ayudas = () => ({ full: { assist: true, tc: 2, abs: 2, stab: 1 }, mid: { assist: true, tc: 1, abs: 1, stab: 0.5 }, none: { assist: false, tc: 0, abs: 0, stab: 0 } })[menu.value('aids')]
 const trial = () => setSession({ mode: 'trial', compound: menu.compound, damage: menu.value('damage'), weather: 'dry', pitAssist: menu.value('pitassist') })
-const people = () => [{ id: 'me', name: menu.value('name').trim() || 'Vos', team: menu.num('team') }]
+const people = () => [{ id: 'me', name: menu.value('name').trim() || 'Vos', team: event_?.career ? career.team : menu.num('team') }]
+// En una fecha del modo carrera mandan el equipo del contrato y el desarrollo de su auto.
+const job = () => !!event_?.career && !!career && S?.mode !== 'trial'
+const works = () => (event_?.career ? { team: career.team, car: perf(career), paces: paces(career) } : {})
 // Parámetros de la próxima carrera: los del panel o los del campeonato en curso.
 function plan() {
   const n = clamp(menu.num('rivals') || 9, 1, 21), pos = menu.value('gridpos')
   return { laps: clamp(menu.num('laps') || 3, 1, 78), rivals: n, level: menu.value('level'), damage: menu.value('damage'), rules: menu.value('rules'), safety: menu.value('safety'), weather: menu.value('weather'), start: pos === 'mid' ? Math.ceil(n / 2) : pos === 'last' ? n : 0, seed: 1 + Math.floor(Math.random() * 1e6) }
 }
 function race() { event_ = plan(); if (menu.value('quali')) return qualify(); launch() }
-function launch(order = null) { setSession({ mode: 'race', ...event_, order, compound: menu.compound, pitAssist: menu.value('pitassist') }); drive() }
+function launch(order = null) { setSession({ mode: 'race', ...event_, ...works(), order, compound: menu.compound, pitAssist: menu.value('pitassist') }); drive() }
 function qualify() {
-  const me = people(), team = seats(me, event_.rivals), field = [{ ...me[0], skill: 1 }, ...team.map((t, i) => ({ id: 'ai' + i, name: rivalName(i), team: t, skill: (levels[event_.level] ?? 0.955) * (1 - 0.0022 * i) }))]
+  const me = people(), team = seats(me, event_.rivals), pace = event_.career ? paces(career) : null, field = [{ ...me[0], skill: 1 }, ...team.map((t, i) => ({ id: 'ai' + i, name: rivalName(i), team: t, skill: pace?.[i] ?? (levels[event_.level] ?? 0.955) * (1 - 0.0022 * i) }))]
   hud.note('Calculando el ritmo de la pista'); const quali = createQuali({ field, me: 'me', road })
   qualiStart(quali)
 }
 // Cada parte arranca con los que siguen, en la calle de boxes y con el mismo clima que venía.
 function qualiStart(quali, carry = null) {
-  setSession({ mode: 'quali', quali, carry, weather: event_.weather, seed: event_.seed + 7, damage: event_.damage, pitAssist: menu.value('pitassist') }); drive(); hud.note(quali.label() + ': dos intentos', 3000, true)
+  setSession({ mode: 'quali', quali, carry, ...(event_.career ? { team: career.team, car: perf(career) } : {}), weather: event_.weather, seed: event_.seed + 7, damage: event_.damage, pitAssist: menu.value('pitassist') }); drive(); hud.note(quali.label() + ': dos intentos', 3000, true)
 }
 function qualiPart(e) {
   stopDriving(); rush = false; const Q = S.quali
@@ -198,24 +203,28 @@ function newSeason({ rounds, part, level }) {
   const list = cleanRounds(rounds, official); if (!list.length) return
   season = createSeason({ rounds: list, laps: part, level, weather: 'dynamic' }); saveSeason(season); seasonPanel(season)
 }
-function goSeason() {
-  if (!season || finished(season)) return
-  const id = season.rounds[season.at]; if (id !== venue.id) { menu.save(); sessionStorage.setItem('apex.go', '1'); return location.assign('?track=' + id + (query.has('test') ? '&test=1' : '')) }
-  event_ = { laps: Math.max(3, Math.round(fullLaps(venue.id, road.raw) * season.laps)), rivals: season.rivals, level: season.level, damage: true, rules: true, safety: true, weather: season.weather, start: 10, seed: 1 + Math.floor(Math.random() * 1e6), season: true }
-  season.quali ? qualify() : launch()
+function goSeason() { go(season, false) }
+function goCareer() { if (career && !career.offers) go(career.season, true) }
+function go(cup, mine) {
+  if (!cup || finished(cup)) return
+  const id = cup.rounds[cup.at]; if (id !== venue.id) { menu.save(); sessionStorage.setItem('apex.go', mine ? 'career' : '1'); return location.assign('?track=' + id + (query.has('test') ? '&test=1' : '')) }
+  event_ = { laps: Math.max(3, Math.round(fullLaps(venue.id, road.raw) * cup.laps)), rivals: cup.rivals, level: cup.level, damage: true, rules: true, safety: true, weather: cup.weather, start: 10, seed: 1 + Math.floor(Math.random() * 1e6), season: true, career: mine }
+  cup.quali ? qualify() : launch()
 }
+const cup = () => (event_?.career ? career?.season : season)
+const keepCup = () => { if (event_.career) { saveCareer(career); careerPanel(career) } else { saveSeason(season); seasonPanel(season) } }
 // Reparte los puntos cuando ya se conoce la clasificación completa.
 function settle() {
   if (scored || S.mode !== 'race') return null
   const online = room?.state.season, list = S.order.filter((e) => !e.out || e.finish).map((e) => ({ id: e.id, name: e.name, team: e.team, human: e.human, dnf: !!e.retired && !e.finish, dsq: !!e.dsq }))
-  if (event_?.season && season && !room) { if (!S.resolve(1500)) return null; scored = true; const fresh = S.order.filter((e) => !e.out || e.finish).map((e) => ({ id: e.id, name: e.name, team: e.team, human: e.human, dnf: !!e.retired && !e.finish, dsq: !!e.dsq })); scoreRace(season, fresh, { pole }); saveSeason(season); seasonPanel(season) }
+  if (event_?.season && cup() && !room) { if (!S.resolve(1500)) return null; scored = true; const fresh = S.order.filter((e) => !e.out || e.finish).map((e) => ({ id: e.id, name: e.name, team: e.team, human: e.human, dnf: !!e.retired && !e.finish, dsq: !!e.dsq })); scoreRace(cup(), fresh, { pole }); if (event_.career) closeRace(career, fresh, { grid: grid_, pens: S.player.penalty || 0 }); keepCup() }
   else if (online && room.isHost()) { // Espera el aviso de cada piloto conectado para no repartir puntos con tiempos estimados.
     const here = new Set(room.state.players.map((p) => p.id)); if (!S.over() || S.entries.some((e) => e.human && e.remote && here.has(e.id) && !e.told && !e.retired)) return null; scored = true; const next = structuredClone(online); scoreRace(next, list, { pole }); room.season(next) }
 }
 function outcome() {
-  settle(); const s = room ? room.state.season : event_?.season ? season : null, last = s?.races.at(-1), points = last && (scored || (room && s.races.length > raced)) ? Object.fromEntries(last.rows) : !s && event_?.rules !== false ? Object.fromEntries(S.order.slice(0, 10).map((e, i) => [e.id, !e.retired && !e.dsq ? POINTS[i] : 0])) : null
-  const next = s && !room && scored ? [finished(s) ? 'Ver el campeonato' : 'Siguiente fecha', () => { if (finished(s)) { finishRace(); menu.panel('season') } else goSeason() }] : null
-  showResults(S, { room, season: s && (scored || room) ? s : null, points, me: room ? room.me().id : 'me', next }); const free = !room || !room.isHost() || S.over(); $('replay').hidden = !free || !tape || tape.length < 60; $('podiumgo').hidden = !free || S.order.slice(0, 3).filter((e) => e.finish && !e.dsq).length < 3
+  settle(); const s = room ? room.state.season : event_?.season ? cup() : null, last = s?.races.at(-1), points = last && (scored || (room && s.races.length > raced)) ? Object.fromEntries(last.rows) : !s && event_?.rules !== false ? Object.fromEntries(S.order.slice(0, 10).map((e, i) => [e.id, !e.retired && !e.dsq ? POINTS[i] : 0])) : null
+  const next = s && !room && scored ? event_.career ? [finished(s) ? 'Ver las ofertas' : 'Seguir la carrera', () => { finishRace(); if (menu.open !== 'career') menu.panel('career') }] : [finished(s) ? 'Ver el campeonato' : 'Siguiente fecha', () => { if (finished(s)) { finishRace(); menu.panel('season') } else goSeason() }] : null
+  showResults(S, { room, season: s && (scored || room) ? s : null, points, me: room ? room.me().id : 'me', next, extra: event_?.career && !room && scored && career.report ? reportView(career.report) : [] }); const free = !room || !room.isHost() || S.over(); $('replay').hidden = !free || !tape || tape.length < 60; $('podiumgo').hidden = !free || S.order.slice(0, 3).filter((e) => e.finish && !e.dsq).length < 3
 }
 function stopDriving() { playing = false; setTimeout(() => !playing && sound?.stop(), 2600); $('hud').hidden = true; $('menu').hidden = true }
 function drive() {
@@ -231,7 +240,7 @@ function pause() {
 function resume() { waiting = false; if (S.mode === 'race' || S.player.clock.time || S.player.car.u) menu.paused(false); drive() }
 function finishRace() { playing = waiting = false; sound?.stop(); $('hud').hidden = true; $('menu').hidden = false; $('results').hidden = true; menu.paused(false); link?.stop(); link = null; trial() }
 function restart() { if (S.quali) { resume(); return leaveTrack() } menu.paused(false); if (room) return resume(); if (S.mode === 'race') return event_ ? launch() : race(); S.reset(); lap = []; drive(); hud.note('Vuelta reiniciada') }
-function again() { if (event_?.season && !room) return goSeason(); if (room) { if (room.isHost()) { room.lobby(); const s = room.state.season; if (s && !finished(s)) room.configure({ track: s.rounds[s.at] }, official) } else { finishRace(); openLobby() } } else race() }
+function again() { if (event_?.season && !room) return event_.career ? goCareer() : goSeason(); if (room) { if (room.isHost()) { room.lobby(); const s = room.state.season; if (s && !finished(s)) room.configure({ track: s.rounds[s.at] }, official) } else { finishRace(); openLobby() } } else race() }
 function quit() { if (room) leave(); finishRace() }
 function recover() { if (S.player.dead || S.player.pit) return; if (S.quali) { if (car.shed) car.shed.length = 0; S.recover(); return hud.note('De vuelta en pista: la vuelta no cuenta') } if (car.shed) car.shed.length = 0; if (S.mode === 'race') { S.recover(); hud.note('De vuelta en pista: 5 s de penalización') } else { S.reset(); lap = []; hud.note('Vuelta reiniciada') } }
 
@@ -283,7 +292,7 @@ function controls() {
 // ---------- Cuadro ----------
 // El auto toma la carrocería y los colores de la escudería elegida.
 let shelf = null
-const repaint = () => car && shelf && car.dress(room && S ? S.player.team : menu?.num('team') || 0, menu?.value('body'), shelf)
+const repaint = () => car && shelf && car.dress((room || job()) && S ? S.player.team : menu?.num('team') || 0, menu?.value('body'), shelf)
 let dx = 0, dy = 0, shake = 0, orbit = 0, gaze = 0
 const spots = { garage: [-4.6, 1.25, -5.6, 0, 0.36, -0.25, 37], tyre: [-2.7, 0.62, -3.3, -0.75, 0.36, -1.72, 30], null: [4.3, 1.35, -6.4, 0.2, 0.42, 0.2, 35] }
 let closeup = 0
@@ -573,7 +582,7 @@ async function init() {
   wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)
   tapeUI(); board_ = recordsView({ venue, records, local, onRace: () => { if (room) return lobby.error('Salí de la sala para correr contra un fantasma'); trial(); drive(); hud.note(`Contra ${foe.name}: ${fmt(foe.time)}`, 3500, true) }, onFoe: (g) => (foe = g) })
   if (/^[A-Za-z0-9_-]{8,24}$/.test(query.get('rival') || '') && records.on) board_.pick(query.get('rival'), false).then(() => foe && menu.open !== 'records' && menu.panel('records'))
-  hud = createHud(road); seasonPanel = seasonView({ venues, onCreate: newSeason, onGo: goSeason, onDrop: () => { season = null; saveSeason(null); seasonPanel(null) } }); seasonPanel(season); lobby = lobbyView({ venues, ...lobbyActions, online: transport.online }); trial()
+  hud = createHud(road); seasonPanel = seasonView({ venues, onCreate: newSeason, onGo: goSeason, onDrop: () => { season = null; saveSeason(null); seasonPanel(null) } }); seasonPanel(season); const keepJob = () => { saveCareer(career); careerPanel(career) }; careerPanel = careerView({ venues, onSign: (o) => { career = startCareer(o); keepJob() }, onGo: goCareer, onUpgrade: (k) => { upgrade(career, k); keepJob() }, onOffer: (t) => { sign(career, t); keepJob(); $('career').scrollTop = 0 }, onDrop: () => { career = null; keepJob() } }); careerPanel(career); lobby = lobbyView({ venues, ...lobbyActions, online: transport.online }); trial()
   place(1, 0, 0)
   // Primer sector: se esperan los modelos visibles; el resto llega mientras se maneja.
   const t0 = performance.now(); let most = 1
@@ -588,9 +597,9 @@ async function init() {
   if (invite) history.replaceState(null, '', '?track=' + venue.id)
   if (saved?.players?.some((p) => p.id === transport.id) && (openLobby(), await connect())) { const host = saved.host === transport.id; attach(createRoom(transport, { code: saved.code, host, player: saved.players.find((p) => p.id === transport.id), resume: saved })); openLobby(); if (saved.phase === 'loading') prepare(); else if (saved.phase === 'quali' && saved.go?.quali) roomQualify(saved.go); else if (saved.phase !== 'lobby') room.patch({ loaded: true }) }
   else if (invite) { openLobby(); lobbyActions.onJoin(invite.toUpperCase()) }
-  if (sessionStorage.getItem('apex.go') && !room) { sessionStorage.removeItem('apex.go'); goSeason() }
+  if (sessionStorage.getItem('apex.go') && !room) { const to = sessionStorage.getItem('apex.go'); sessionStorage.removeItem('apex.go'); to === 'career' ? goCareer() : goSeason() }
   // Acceso de prueba para las capturas automáticas.
-  if (query.has('test')) window.apex = { T, get tape() { return tape }, get show() { return show }, startReplay, startPodium, backStage, playTape, best, seek, get S() { return S }, assets, dressing, renderer, scene, cam, car, road, pipe, rhythm, bench, input, climate, setSession, launch, qualify, goSeason, newSeason, outcome, ui: hud, menu, autopilot, pilotNow: () => pilot, gfx, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); climate.update(S.sky, 0.05, cam, pipe.velocity, S.player.car); soak(0.05); pipe.light(climate.exposure); pipe.rearOn = true; showGuide(true); showSafety(); pipe.post.cut(); pipe.render(0.016, S.player.car, true) },
+  if (query.has('test')) window.apex = { T, get tape() { return tape }, get show() { return show }, startReplay, startPodium, backStage, playTape, best, seek, get S() { return S }, assets, dressing, renderer, scene, cam, car, road, pipe, rhythm, bench, input, climate, setSession, launch, qualify, goSeason, newSeason, goCareer, get career() { return career }, outcome, ui: hud, menu, autopilot, pilotNow: () => pilot, gfx, race, trial, drive, step, views: (i) => (camIndex = i), frame: (now = performance.now()) => { place(1, 0.05, now); dressing.update(cam, now, 0.05, crowd, S.player.car); rivals?.update(S.entries, road, cam, 1); wreckage.update(S.entries, road, car, 0.03); effects.update(0.016, renderer.domElement.height); climate.update(S.sky, 0.05, cam, pipe.velocity, S.player.car); soak(0.05); pipe.light(climate.exposure); pipe.rearOn = true; showGuide(true); showSafety(); pipe.post.cut(); pipe.render(0.016, S.player.car, true) },
     settle: () => pipe.settle(S.player.car),
     // Avanza la carrera un tiempo exacto y dibuja: sirve para filmar cuadro a cuadro.
     // Avanza sólo la simulación, sin dibujar, hasta t segundos o hasta que se cumpla la condición.

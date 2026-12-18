@@ -1,6 +1,6 @@
 # APEX
 
-[Jugar en Netlify](https://f1-game-inibag.netlify.app/). Requiere WebGL 2. Los 24 circuitos del calendario, seis de ellos nocturnos, contrarreloj con fantasma, carreras con boxes, lluvia y reglamento 2026, clasificación, campeonato y salas para jugar con otros.
+[Jugar en Netlify](https://f1-game-inibag.netlify.app/). Requiere WebGL 2. Los 24 circuitos del calendario, seis de ellos nocturnos, contrarreloj con fantasma, carreras con boxes, lluvia y reglamento 2026, clasificación, campeonato, modo carrera y salas para jugar con otros.
 
 ![Lluvia, boxes, auto de seguridad y noche mojada](docs/season-update.jpg)
 
@@ -46,6 +46,7 @@ Con Node 22: `npm ci` y `npm run dev`. Para producción, `npm run build` y `npx 
 | `src/rules.js` | Comisarios: banderas, auto de seguridad real y virtual, límites de pista, penalizaciones y compuestos obligatorios |
 | `src/weather.js` | Clima por circuito: nubes, lluvia, agua en pista, huella seca y pronóstico |
 | `src/season.js` | Clasificación Q1, Q2 y Q3, puntos y tablas del campeonato |
+| `src/career.js`, `src/careerui.js` | Modo carrera: contratos, objetivos, mejoras del auto, reputación y ofertas |
 | `src/session.js` | Contrarreloj y carrera: parrilla, semáforo, intervalos, bandera y clasificación |
 | `server` | Servidor de salas para internet (Cloudflare) |
 | `src/net` | Salas: transporte, protocolo, estado autoritativo del anfitrión e interpolación |

@@ -6,7 +6,7 @@ import { createWeather, DRY, bestFor } from './weather.js'
 import { pitControl, inLane, boxOf, startingSets } from './pitstop.js'
 import { createSteward, fullLaps } from './rules.js'
 import { clamp } from './clamp.js'
-import { traits } from './setup.js'
+import { traits, develop, NEUTRAL } from './setup.js'
 
 export { teams } from './teams.js'
 import { teams } from './teams.js'
@@ -26,7 +26,7 @@ export function seats(people, n) {
 export const gridMax = teams.length * 2
 
 // Una sesión contiene a todos los autos. "trial" corre solo, "quali" busca tiempo y "race" larga con semáforo.
-export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, level = 'Profesional', start = null, compound = 'medium', humans = null, me = 0, simulateAI = true, damage = true, seed = 7, venue = null, weather = 'dry', rules = true, safety = true, pitAssist = true, order = null, wear = 'auto', air = null, quali = null, carry = null, name = 'Vos', team = 0, setup = null } = {}) {
+export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, level = 'Profesional', start = null, compound = 'medium', humans = null, me = 0, simulateAI = true, damage = true, seed = 7, venue = null, weather = 'dry', rules = true, safety = true, pitAssist = true, order = null, wear = 'auto', air = null, quali = null, carry = null, name = 'Vos', team = 0, setup = null, car = null, paces = null } = {}) {
   const race = mode === 'race', timed = mode === 'quali', entries = [], pit = road.pit, raw = road.raw
   const line = race || timed ? racingLine(road, 1) : null
   let rnd = seed
@@ -54,7 +54,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
   people.forEach((h, i) => enter({ ...h, human: true, player: i === me, remote: i !== me, compound: choice(i === me ? compound : h.compound), auto: i === me && pitAssist }))
   const places = seats(people, race ? rivals : 0)
   for (let i = 0; i < (race ? rivals : 0); i++) {
-    const skill = (levels[level] ?? 0.955) * (1 - 0.0022 * i) - 0.004 * random()
+    const own = (levels[level] ?? 0.955) * (1 - 0.0022 * i) - 0.004 * random(), skill = paces?.[i] ?? own
     const e = enter({ id: 'ai' + i, name: names[i % names.length], team: places[i], ai: true, skill, remote: !simulateAI, compound: fit(['soft', 'medium', 'hard'][Math.floor(random() * 3)]), think: simulateAI ? driver(line, { skill, seed: i + 1 }) : null })
     e.plan = 0.6 + random() * 0.09
   }
@@ -63,7 +63,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
     const mine = f.id === quali.me, ai = !mine && !f.guest
     enter({ id: f.id, name: f.name, team: f.team, human: !ai, player: mine, ai, remote: ai ? !simulateAI : !mine, skill: f.skill, compound: mine && compounds[compound]?.rain ? compound : fit('soft'), auto: mine && pitAssist, think: ai && simulateAI ? driver(line, { skill: f.skill, seed: i + 1 }) : null })
   })
-  const player = entries.find((e) => e.player); const tuned = setup ? traits(setup) : null; player.car.set = tuned
+  const player = entries.find((e) => e.player); const tuned = setup || car ? develop(traits(setup || NEUTRAL), car) : null; player.car.set = tuned
   player.next = fit('hard') === 'hard' && player.car.compound === 'hard' ? 'medium' : fit('hard')
   const S = { mode, laps, entries, player, line, phase: race ? 'grid' : 'run', t: carry?.t || 0, lights: 0, order: [...entries], events: [], best: 0, road, sky, full, must, scale, random, sent: new Map(), blows: [] }
   const R = (S.race = createSteward(S, { road, on: race && rules, neutral: safety, authority: simulateAI, must, random }))
@@ -123,12 +123,12 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
   const left = (e) => S.laps - e.done
   // Estrategia de la IA: desgaste, dos compuestos, clima y penalizaciones pendientes.
   function strategy(e) {
-    const c = e.car, use = c.wheels.reduce((a, w) => a + w.wear, 0) / 4, want = bestFor(sky.wet), kind = compounds[c.compound].rain || 'dry', remain = left(e)
+    const c = e.car, use = c.wheels.reduce((a, w) => a + w.wear, 0) / 4, lap = raw / 62, ahead = Math.max(0, sky.wet + (sky.rain * 1.12 - sky.wet) * (sky.rain > 0.1 ? 1 - Math.exp(-0.03 * lap * 0.6) : 0)), want = bestFor(Math.max(sky.wet, ahead)), kind = compounds[c.compound].rain || 'dry', remain = left(e)
     if (remain <= 1 && kind === want) return false
     const life = (k) => (compounds[k].life * 1000) / (raw * Math.max(0.01, scale))
     const slick = () => { const fresh = ['soft', 'medium', 'hard'].filter((k) => !e.used.has(k) || e.used.size > 1), fit = fresh.filter((k) => life(k) * 0.95 >= remain); return (fit.length ? fit : fresh).sort((a, b) => (fit.length ? life(a) - life(b) : life(b) - life(a)))[0] || 'hard' }
     const choose = () => (want === 'dry' ? slick() : want)
-    if (want !== kind && (want === 'dry' ? sky.wet < 0.13 : kind === 'dry' ? sky.wet > 0.2 : Math.abs(sky.wet - 0.62) > 0.06)) { e.next = choose(); return true }
+    if (want !== kind && (want === 'dry' ? sky.wet < 0.13 : kind === 'dry' ? Math.max(sky.wet, ahead) > 0.2 : Math.abs(sky.wet - 0.62) > 0.06)) { e.next = choose(); return true }
     if (use > e.plan && remain > 1) { e.next = choose(); return true }
     if ((R.sc || R.vsc) && use > 0.34 && remain > 2) { e.next = choose(); return true }
     if (must && e.used.size < 2 && kind === 'dry' && remain <= Math.max(2, laps * 0.28)) { e.next = choose(); return true }
