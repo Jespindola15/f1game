@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { driver } from '../src/ai.js'
-import { createSeason, scoreRace, standings, teamStandings, createQuali, finished, loadSeason, saveSeason } from '../src/season.js'
+import { createSeason, scoreRace, standings, teamStandings, createQuali, finished, loadSeason, saveSeason, cleanRounds, spread } from '../src/season.js'
 import { createSession } from '../src/session.js'
 import { POINTS, fullLaps, cut } from '../src/rules.js'
 import { venues, roadOf } from '../src/calendar.js'
@@ -58,3 +58,10 @@ test('con el reloj en cero no se empieza otra vuelta y la que pasa por boxes no 
   a.clock.last = 120; assert.equal(q.lap(a), false); assert.equal(q.laps.ai0 || 0, 0); a.pit = null; assert.equal(q.lap(a), false); assert.equal(lap(q, S, 'ai0', 71), true)
   a.car.s = 500; q.tick(q.limitTime + 1); assert.ok(q.done.me && q.done.ai1 && !q.done.ai0); lap(q, S, 'ai0', 70); assert.ok(q.done.ai0); q.tick(0.01); assert.equal(q.order[0], 'ai0')
 })
+test('las fechas se eligen: se respeta el orden, sin repetir ni inventar circuitos', () => {
+  const ids = Array.from({ length: 24 }, (_, i) => 'c' + i)
+  assert.deepEqual(cleanRounds(['c5', 'c1', 'c5', 'nada', 'c0'], ids), ['c5', 'c1', 'c0']); assert.deepEqual(cleanRounds(null, ids), [])
+  for (const n of [3, 6, 12, 24, 99]) { const l = spread(n, ids); assert.equal(l.length, Math.min(n, 24)); assert.equal(new Set(l).size, l.length) }
+  const s = createSeason({ rounds: ['c5', 'c1'], laps: 1 }); scoreRace(s, field(4)); assert.equal(s.races[0].track, 'c5'); assert.equal(s.rounds[s.at], 'c1')
+})
+test('el calendario incluye todos los circuitos una sola vez', async () => { const { venues, SEASON_ORDER } = await import('../src/calendar.js'); assert.deepEqual([...SEASON_ORDER].sort(), venues.map((v) => v.id).sort()) })

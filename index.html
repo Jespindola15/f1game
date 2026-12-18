@@ -67,7 +67,7 @@
         <h2>Campeonato</h2>
         <div id="newseason">
           <p>Puntos oficiales, equipos de dos autos y clasificación en cada fecha.</p>
-          <label class="stack">Cantidad de fechas<select id="seasonrounds" data-seg><option value="3">3</option><option value="6" selected>6</option><option value="12">12</option><option value="24">24, completo</option></select></label>
+          <div id="seasonpick" class="pick"></div>
           <label class="stack">Distancia de carrera<select id="seasondist" data-seg><option value="0.1">10 %</option><option value="0.25">25 %</option><option value="0.5">50 %</option><option value="1">100 %</option></select></label>
           <label class="stack">Nivel de los rivales<select id="seasonlevel" data-seg><option>Amateur</option><option selected>Profesional</option><option>Élite</option><option value="Adaptable">Se adapta</option></select></label>
           <div class="foot"><button id="createseason" class="go">Empezar campeonato</button></div>
@@ -115,11 +115,12 @@
             </div>
             <label class="stack">Clima<select data-cfg="weather" data-seg><option value="dry">Seco</option><option value="dynamic">Variable</option><option value="light">Llovizna</option><option value="heavy">Lluvia fuerte</option></select></label>
             <label class="stack">Nivel de los rivales<select data-cfg="level" data-seg><option>Amateur</option><option>Profesional</option><option>Élite</option><option value="Adaptable">Se adapta</option></select></label>
-            <label class="stack">Campeonato<select data-cfg="season"><option value="0">No, carreras sueltas</option><option value="3">3 fechas</option><option value="6">6 fechas</option><option value="12">12 fechas</option><option value="24">24 fechas</option></select></label>
             <label>Clasificación<input data-cfg="quali" type="checkbox" /></label>
             <label>Daños<input data-cfg="damage" type="checkbox" /></label>
           </div>
           <div id="roomseason"></div>
+          <button id="roomcup"></button>
+          <div id="roomnew" hidden><div id="roompick" class="pick"></div><button id="roomstart" class="go"></button></div>
           <div id="chat"><ol></ol><form><input maxlength="120" placeholder="Mensaje" aria-label="Mensaje" /><button>Enviar</button></form></div>
           <div class="foot"><button id="ready" class="go"></button><button id="leaveroom">Salir de la sala</button></div>
         </div>

@@ -247,7 +247,7 @@ h1 { font: 700 clamp(52px, 6.6vw, 116px)/.84 var(--num) }
 #over { padding: 2px 8px; background: #ffffff24; font: 600 18px/1.3 var(--num); border-radius: 2px } #over.on { background: var(--purple) }
 #seasontables table, #roomseason table, #resultseason table { width: 100%; margin: 14px 0 } #seasontables td, #roomseason td, #resultseason td { font: 500 18px/1.1 var(--num) }
 #seasontables .me, #roomseason .me, #resultseason .me { background: #fff3bd; font-weight: 700 } #seasontables :is(th, td):nth-child(n+3), #resultseason :is(th, td):nth-child(n+3), #roomseason :is(th, td):nth-child(n+3) { text-align: right }
-#season .rounds { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 } #season .rounds i { display: flex; align-items: center; gap: 7px; padding: 5px 9px; background: #e7ebee; font: 600 16px/1.2 var(--num) } #season .rounds .past { opacity: .5 } #season .rounds .now { background: var(--ink); color: #fff }
+#menu .rounds { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 } #menu .rounds i { display: flex; align-items: center; gap: 7px; padding: 5px 9px; background: #e7ebee; font: 600 16px/1.2 var(--num) } #menu .rounds .past { opacity: .5 } #menu .rounds .now { background: var(--ink); color: #fff }
 #results .cut { border-top: 3px solid var(--red) }
 #results .sheet { overflow: auto }
 /* Esperando a los demás: la tabla se corre y deja ver la pista. */
@@ -274,3 +274,11 @@ h1 { font: 700 clamp(52px, 6.6vw, 116px)/.84 var(--num) }
 #records { --w: clamp(500px, 40vw, 660px) } #recordmine { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; padding: 14px 18px; background: #eef1f3 } #recordmine p { margin: 0 } #recordmine b { display: block; font: 700 42px/1.05 var(--num); color: var(--ink) } #recordpos { font: 600 22px/1.2 var(--num) }
 #recordtools { display: flex; gap: 10px; margin: 12px 0 4px } #recordtools .go { flex: 1 } #recordtools button { height: 54px } #records .hint { margin: 8px 0 14px } #recordtable small { color: var(--tar) } #recordtable td { font: 500 20px/1.1 var(--num); padding-block: 6px } #recordtable td:last-child { text-align: right; padding-right: 6px } #recordtable button { height: 34px; padding: 0 12px; font-size: 18px } #recordtable .me { background: #fff3bd }
 #foe { display: flex; align-items: center; justify-content: space-between; gap: 12px; max-width: none !important; padding: 8px 8px 8px 16px; background: var(--ink); color: #fff !important; font-weight: 600 } #foe button { height: 36px; border-color: #ffffff66; color: #fff; font-size: 18px } #foe button:hover { background: #ffffff22 } #recordforget { margin-top: 20px }
+
+/* Elegir las fechas de un campeonato */
+.pick header { display: flex; justify-content: space-between; align-items: baseline; margin-top: 8px } .pick header b { font: 700 24px/1 var(--num) } .pick .hint { margin: 2px 0 10px }
+.quick { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px } .sheet .quick button { flex: 1 1 auto; height: 36px; padding: 0 10px; border: 0; background: #e6ebee; font-size: 18px } .sheet .quick button:hover { background: #d5dce1 }
+.picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(146px, 1fr)); gap: 5px } .sheet .picks button { display: flex; align-items: center; gap: 8px; height: 42px; padding: 0 10px 0 0; border: 0; background: #eef1f3; font-size: 18px; text-align: left; overflow: hidden } .sheet .picks button:hover { background: #dfe5e9 }
+.picks i { flex: none; display: grid; place-items: center; align-self: stretch; width: 30px; font: italic 700 20px/1 var(--num) } .picks img { flex: none; outline: 1px solid #0002 } .picks span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.sheet .picks button[aria-pressed='true'] { background: var(--ink); color: #fff } .picks [aria-pressed='true'] i { background: var(--flag); color: var(--ink) }
+#roomcup, #roomstart { width: 100%; margin-top: 14px }

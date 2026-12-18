@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { venues, roadOf } from './calendar.js'
+import { venues, roadOf, SEASON_ORDER } from './calendar.js'
 import { loadModels } from './models.js'
 import { step, dt, copy, vehicle } from './physics.js'
 import { clamp } from './track.js'
@@ -37,7 +37,7 @@ import { createGuide } from './gfx/guide.js'
 import { createClimate } from './gfx/climate.js'
 import { MOVER } from './gfx/layers.js'
 import { POINTS, fullLaps } from './rules.js'
-import { createSeason, scoreRace, loadSeason, saveSeason, createQuali, finished, standings } from './season.js'
+import { createSeason, scoreRace, loadSeason, saveSeason, createQuali, finished, standings, cleanRounds } from './season.js'
 import { rivalName, levels, seats } from './session.js'
 import outlines from './outlines.json'
 
@@ -155,7 +155,7 @@ const lobbyActions = {
   onCreate: async (name) => (await connect()) && attach(createRoom(transport, { host: true, config: { name, track: venue.id, laps: menu.num('laps'), rivals: Math.min(14, menu.num('rivals')), level: menu.value('level'), damage: menu.value('damage'), weather: menu.value('weather'), quali: menu.value('quali') }, player: identity() })),
   onJoin: async (code) => { if (String(code).trim().length !== 5) return lobby.error('El código tiene 5 letras o números.'); if (!(await connect())) return; attach(createRoom(transport, { code, player: identity() })); const r = room; setTimeout(() => { if (room === r && !r.state.players.length) { leave(); lobby.error('No encontramos esa sala. Revisá el código y que el anfitrión siga conectado.') } }, transport.online ? 7000 : 3500) },
   onReady: () => (room.isHost() ? room.start() : room.patch({ ready: !room.me().ready })),
-  onLeave: () => leave(), onConfig: (c) => { room.configure(c, official); if (c.season !== undefined) { const n = Number(c.season); room.season(n ? createSeason({ rounds: Array.from({ length: n }, (_, i) => official[Math.floor((i * official.length) / n)]), laps: 0, level: room.state.config.level }) : null); if (n) room.configure({ track: room.state.season.rounds[0] }, official) } }, onChat: (t) => room.say(t),
+  onLeave: () => leave(), onConfig: (c) => room.configure(c, official), onSeason: (list) => { const rounds = cleanRounds(list, official); if (!rounds.length) return room.season(null); room.season(createSeason({ rounds, laps: 0, level: room.state.config.level })); room.configure({ track: rounds[0] }, official) }, onChat: (t) => room.say(t),
 }
 
 // ---------- Sesión ----------
@@ -193,9 +193,9 @@ function qualiPart(e) {
   $('results').classList.add('aside'); showQuali(Q, e.board, e.keep, [Q.over ? 'Ir a la parrilla' : `Seguir a Q${Q.part + 1}`, go])
 }
 // ---------- Campeonato ----------
-const official = venues.map((v) => v.id)
+const official = SEASON_ORDER
 function newSeason({ rounds, part, level }) {
-  const step = official.length / rounds, list = Array.from({ length: rounds }, (_, i) => official[Math.floor(i * step)])
+  const list = cleanRounds(rounds, official); if (!list.length) return
   season = createSeason({ rounds: list, laps: part, level, weather: 'dynamic' }); saveSeason(season); seasonPanel(season)
 }
 function goSeason() {
@@ -573,7 +573,7 @@ async function init() {
   wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)
   tapeUI(); board_ = recordsView({ venue, records, local, onRace: () => { if (room) return lobby.error('Salí de la sala para correr contra un fantasma'); trial(); drive(); hud.note(`Contra ${foe.name}: ${fmt(foe.time)}`, 3500, true) }, onFoe: (g) => (foe = g) })
   if (/^[A-Za-z0-9_-]{8,24}$/.test(query.get('rival') || '') && records.on) board_.pick(query.get('rival'), false).then(() => foe && menu.open !== 'records' && menu.panel('records'))
-  hud = createHud(road); seasonPanel = seasonView({ venues, onCreate: newSeason, onGo: goSeason, onDrop: () => { season = null; saveSeason(null); seasonPanel(null) } }); seasonPanel(season); lobby = lobbyView({ ...lobbyActions, online: transport.online }); trial()
+  hud = createHud(road); seasonPanel = seasonView({ venues, onCreate: newSeason, onGo: goSeason, onDrop: () => { season = null; saveSeason(null); seasonPanel(null) } }); seasonPanel(season); lobby = lobbyView({ venues, ...lobbyActions, online: transport.online }); trial()
   place(1, 0, 0)
   // Primer sector: se esperan los modelos visibles; el resto llega mientras se maneja.
   const t0 = performance.now(); let most = 1
