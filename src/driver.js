@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { wetBody } from './gfx/water.js'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 // Brazos del piloto: los guantes van tomados del volante y giran con él; cada manga une la muñeca
@@ -22,6 +23,7 @@ function cloth(maps, kit, glove) {
       float cuff=1.-smoothstep(.083,.086,vIn.z);
       diffuseColor.rgb=mix(mix(tintA,tintB,clamp(band,0.,1.)),vec3(.02),cuff)*(.88+l*.5);`)
       .replace(/}\s*$/, 'gl_FragColor.a=0.;}')
+    wetBody(s, { at: 'vIn', cloth: true })
   }
   m.customProgramCacheKey = () => 'piloto' + glove
   return m

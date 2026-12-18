@@ -4,6 +4,7 @@ import {compounds} from './physics.js'
 import {CAMBER} from './car.js'
 import {MOVER} from './gfx/layers.js'
 import {reflective} from './gfx/probe.js'
+import {wetBody} from './gfx/water.js'
 import {LIVERY_RB as LIVERY,liveryText} from './livery.js'
 import {BODIES,shellMaterial,helmetGeometry,helmetMaterial} from './bodies.js'
 const MAX=21,WHEELS=['fl','fr','rl','rr']
@@ -25,7 +26,7 @@ export async function createRivals(scene,assets,quality,level=2){
     float sc=max(vHarm.w*smoothstep(.2,.5,abs(vAt.x)),max(vHarm.x,vHarm.y)*smoothstep(-1.2,-2.4,vAt.z));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.035),step(1.02-sc*.6,hh(vec3(vAt.x*26.,vAt.y*60.,vAt.z*7.))*.6+hh(vAt*11.)*.4)*step(.03,sc));`)
    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(vPaint>.5)roughnessFactor=.33;')
    .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nif(vPaint>.5)metalnessFactor=.1;')+' '
-  s.fragmentShader=s.fragmentShader.replace(/}\s*$/,'gl_FragColor.a=0.;}')
+  s.fragmentShader=s.fragmentShader.replace(/}\s*$/,'gl_FragColor.a=0.;}');wetBody(s,{at:'vAt'})
  }
  const make=(g,m,n,shadow)=>{const o=new T.InstancedMesh(g,m,n);o.count=0;o.frustumCulled=false;o.castShadow=shadow;o.layers.set(MOVER);o.receiveShadow=true;o.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(o);return o}
  // Una carrocería por tipo según la escudería; las nuevas tienen un nivel extra para verlas de cerca.

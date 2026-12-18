@@ -1,4 +1,5 @@
 import { reflective } from './probe.js'
+import { wetBody } from './water.js'
 import * as T from 'three'
 // Acabados del RB22. Se conservan texturas, normales, calcos y geometría; cambian sólo las
 // propiedades físicas de cada superficie. El GLB original trae specularFactor 0,2, que
@@ -43,13 +44,15 @@ export function finishCar(root, level, probe = true) {
       if (m.isMeshPhysicalMaterial) { m.specularIntensity = rule.specular; m.specularColor.set(0xffffff); if (level > 0 || /paint/.test(name)) { m.clearcoat = rule.coat; m.clearcoatRoughness = rule.coatRough } }
       if (/sidewall|paint|carbon/.test(name) && m.normalMap && !m.normalScale.x) m.normalScale.setScalar(/sidewall/.test(name) ? 0.8 : 0.5)
     }
-    const lit = m.isMeshStandardMaterial && !m.transparent, weave = lit && rule?.weave && level > 1, seeThrough = m.transparent
+    const lit = m.isMeshStandardMaterial && !m.transparent, weave = lit && rule?.weave && level > 1, seeThrough = m.transparent, soaked = lit && /paint|decals|number|carbon|detail|generics|color|rear_light/.test(name)
     if (weave) m.defines = { ...m.defines, WEAVE: 1 }
     m.onBeforeCompile = (s, r) => {
       own?.call(m, s, r)
       if (lit) {
         if (probe) reflective(s)
         s.vertexShader = 'attribute float occ;varying float vOcc;varying vec3 vRest;\n' + s.vertexShader.replace('#include <project_vertex>', 'vOcc=occ;vRest=position;\n#include <project_vertex>')
+        // Las ruedas giran: ahí el agua no se queda. El volante y los guantes van bajo techo.
+        if (soaked) wetBody(s, { at: 'vec3(-vRest.x,-vRest.z+.027,-vRest.y-.10)', axisX: 'vec3(-1.,0.,0.)', axisY: 'vec3(0.,0.,-1.)', open: 'smoothstep(.22,.75,vOcc)' })
         s.fragmentShader = 'varying float vOcc;varying vec3 vRest;\n' + (weave ? WEAVE : '') + s.fragmentShader
           .replace('#include <aomap_fragment>', `
           float occ_=clamp(vOcc,0.,1.);reflectedLight.indirectDiffuse*=occ_;

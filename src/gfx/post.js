@@ -33,14 +33,29 @@ export function createPost(renderer) {
     void main(){gl_FragColor=vec4((g(vec2(0.))*4.+g(vec2(1.,1.))+g(vec2(-1.,1.))+g(vec2(1.,-1.))+g(vec2(-1.,-1.)))*.125,1.);}`)
   const up = new T.ShaderMaterial({ ...{ uniforms: { source, texel: V(new T.Vector2()) }, vertexShader: quad, fragmentShader: `varying vec2 st;uniform sampler2D source;uniform vec2 texel;
     void main(){vec3 c=vec3(0.);for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++)c+=texture2D(source,st+vec2(x,y)*texel).rgb*float((2-abs(x))*(2-abs(y)));gl_FragColor=vec4(c/16.,1.);}`, depthTest: false, depthWrite: false, toneMapped: false, transparent: true, blending: T.AdditiveBlending } })
-  const develop = pass({ source: V(null), depth, shade: V(null), glare: V(null), hasAO: V(0), glow: V(0), white: V(new T.Vector3(1, 1, 1)), exposure: V(1), toneMappingExposure: V(1), motion: V(0), before: V(new T.Matrix4()), size: V(new T.Vector2()), last: V(1) }, `
+  const develop = pass({ source: V(null), depth, shade: V(null), glare: V(null), hasAO: V(0), glow: V(0), white: V(new T.Vector3(1, 1, 1)), exposure: V(1), toneMappingExposure: V(1), motion: V(0), before: V(new T.Matrix4()), size: V(new T.Vector2()), last: V(1), lens_: V(0), clock: V(0), flow: V(0), wind: V(0) }, `
     #include <common>
     #include <tonemapping_pars_fragment>
-    uniform sampler2D source,depth,shade,glare;uniform vec3 white;uniform float hasAO,glow,exposure,motion,last;uniform mat4 before;uniform vec2 size;
+    uniform sampler2D source,depth,shade,glare;uniform vec3 white;uniform float hasAO,glow,exposure,motion,last;uniform mat4 before;uniform vec2 size;uniform float lens_,clock,flow,wind;
+    // Gotas en el vidrio de la cámara o en el visor: cada una muestra la escena dada vuelta.
+    vec3 hash3(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yxz+33.33);return fract((q.xxy+q.yzz)*q.zyx);}
+    vec4 wetGlass(vec2 p){
+      vec2 sum=vec2(0.);float mask=0.,rim=0.,ring=length(p),clear_=length(p*vec2(1.,.5));
+      // El centro queda más limpio para poder manejar.
+      float cover=lens_*mix(.12,1.,smoothstep(.16,.62,clear_));
+      for(int n=0;n<2;n++){float cell=n==0?.062:.118;vec2 q=p/cell+float(n)*5.3,i=floor(q);vec3 h=hash3(i+float(n)*71.);float turn=h.z*7.+clock*(.10+.16*h.x)*(1.+1.6*wind),life=fract(turn);h=fract(h+floor(turn)*vec3(.618,.755,.569));
+        float r=(.10+.24*h.y*h.y)*smoothstep(0.,.03,life)*(1.-smoothstep(.55,1.,life))*step(h.z,cover*(n==0?.42:.26));if(r<.03)continue;
+        vec2 d=(fract(q)-.5-(h.xy-.5)*(1.-2.*r))/r;d*=1.+.12*sin(atan(d.y,d.x)*3.+h.x*20.);float l=dot(d,d),m=smoothstep(1.,.55,l);if(m>mask){mask=m;sum=d*cell*r;rim=m*smoothstep(.3,.95,l);}}
+      // Con velocidad el aire las estira hacia afuera.
+      if(wind>.15&&ring>.1){float ang=atan(p.y,p.x)*11.,lane=floor(ang);vec3 a=hash3(vec2(lane,3.));float s=log(ring)*2.6-flow*(.35+.6*a.y)+a.z*9.,f=fract(s);vec3 h=hash3(vec2(lane,floor(s)+40.));
+        float x=(fract(ang)-.5-(h.y-.5)*.5)*2.,w=.12+.16*f,m=step(h.x,cover*.34*wind)*smoothstep(1.,.4,abs(x)/w)*smoothstep(0.,.3,f)*smoothstep(1.,.9,f);if(m>mask){mask=m;vec2 o=vec2(-p.y,p.x)/ring;sum=o*x*.02;rim=m*.3;}}
+      return vec4(sum,mask,rim);}
     float noise(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
     void main(){
-      vec4 c=texture2D(source,st);vec3 col=c.rgb;
-      if(motion>0.&&c.a>.5){
+      vec4 glass=vec4(0.);if(lens_>.01)glass=wetGlass((st-vec2(.5,.56))*vec2(size.x/size.y,1.));
+      vec2 sv=clamp(st-glass.xy*vec2(size.y/size.x,1.)*glass.z*2.6,.002,.998);vec4 c=texture2D(source,sv);vec3 col=c.rgb;
+      if(glass.z>.01){vec2 e=1.6/size;col=(col*2.+texture2D(source,sv+e).rgb+texture2D(source,sv-e).rgb)*.25;col*=1.+glass.z*.10-glass.w*.30;}
+      if(motion>0.&&c.a>.5&&glass.z<.01){
         vec4 ndc=vec4(st,min(texture2D(depth,st).r,.99999),1.)*2.-1.;ndc.w=1.;vec4 q=before*ndc;
         vec2 path=(ndc.xy-q.xy/max(q.w,.001))*.5*motion;float len=length(path*size);path*=min(1.,28./max(len,.001));
         if(len>1.){float t=1.;float j=noise(gl_FragCoord.xy)-.5;for(int i=1;i<=7;i++){vec2 u=st-path*((float(i)+j)/7.-.5);vec4 k=texture2D(source,u);if(k.a>.5){col+=k.rgb;t++;}}col/=t;}
@@ -97,6 +112,8 @@ export function createPost(renderer) {
         draw(develop, flat); draw(edge, null)
       })
     },
+    // Agua en el lente: 0 seco, 1 empapado.
+    glass(amount, t, flow, wind) { const D = develop.uniforms; D.lens_.value = amount; D.clock.value = t; D.flow.value = flow; D.wind.value = wind },
     look: () => ({ exposure: develop.uniforms.exposure.value, white: develop.uniforms.white.value }),
     setExposure(v, white = [1, 1, 1]) { develop.uniforms.exposure.value = v; develop.uniforms.white.value.set(...white) },
   }
