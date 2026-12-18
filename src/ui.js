@@ -8,7 +8,7 @@ import { compounds } from './physics.js'
 import { fullLaps, label } from './rules.js'
 import { repairs, estimate } from './pitstop.js'
 import { standings, teamStandings, finished, cleanRounds, spread } from './season.js'
-import { SEASON_ORDER } from './calendar.js'
+import { SEASON_ORDER, recordKey } from './calendar.js'
 import { teams, tint } from './teams.js'
 import { PRESETS, summary } from './setup.js'
 import { outlinePath } from './outline.js'
@@ -46,7 +46,7 @@ function enhance() {
   $('menu').addEventListener('input', refresh); $('menu').addEventListener('change', refresh)
 }
 export const portrait = (team) => `/cars/${((team % teams.length) + teams.length) % teams.length}.webp`
-const bestOf = (v) => Number(localStorage.getItem('apex2.' + (v.file ? v.id : '2001') + '.best')) || 0
+const bestOf = (v) => Number(localStorage.getItem(recordKey(v) + '.best')) || 0
 
 // ---------- Menú ----------
 const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team', 'radioshow', 'rumble', 'setpreset', 'setfront', 'setrear', 'setstiff', 'setbias', 'sharelaps']

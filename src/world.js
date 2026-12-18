@@ -8,7 +8,7 @@ import {vec} from './art.js'
 import {MOODS,moodOf,solar,patchShaders,createSky,horizonTone} from './gfx/atmosphere.js'
 import {createSunlight} from './gfx/sunlight.js'
 import {tarmac,turf} from './gfx/ground.js'
-export function world(scene,renderer,road,options,{circuit,sky,skyMap,env2,skyMap2,maps},venue){
+export function world(scene,renderer,road,options,{circuit,sky,skyMap,env2,skyMap2,maps},venue,town=null){
  const theme=THEMES[venue.id],quality=options.vegetation,level=options.materials,kind=moodOf(theme),mood=MOODS[kind],{dir,turn}=solar(kind),tone=horizonTone(kind)
  patchShaders(dir,mood.glow,mood.basic)
  sky.mapping=T.EquirectangularReflectionMapping
@@ -64,7 +64,7 @@ export function world(scene,renderer,road,options,{circuit,sky,skyMap,env2,skyMa
  }
  const spin=venue.file?null:ferris(scene,circuit)
  const ambience=raceDay(scene,road,venue,quality,tone,mood.basic)
- const land=venue?.file?terrain(scene,road,venue,surfaces.grass,level):null
+ const land=venue?.file?terrain(scene,road,venue,surfaces.grass,level,town):null
  const tick=(position,now,s)=>{land?.tick(now*.001);spin?.(now);return ambience(now,s)}
  return {tick,land,sun,surfaces,sunlight,dome,kind,hemi,env2}
 }

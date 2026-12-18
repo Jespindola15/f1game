@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { venues, roadOf, SEASON_ORDER } from './calendar.js'
+import { venues, roadOf, SEASON_ORDER, recordKey } from './calendar.js'
 import { loadModels } from './models.js'
 import { step, dt, copy, vehicle } from './physics.js'
 import { clamp } from './track.js'
@@ -28,6 +28,7 @@ import { createHaptics } from './haptics.js'
 import { createTape, cameraSpots, pickSpot } from './replay.js'
 import { createPodium } from './podium.js'
 import { vec } from './art.js'
+import { loadSurround, createSurround } from './world/surround.js'
 import { careerView, reportView } from './careerui.js'
 import { startCareer, closeRace, upgrade, sign, perf, paces, loadCareer, saveCareer } from './career.js'
 import { $, fmt, createMenu, createHud, showResults, showQuali, seasonView, lobbyView, recordsView } from './ui.js'
@@ -44,7 +45,7 @@ import { rivalName, levels, seats } from './session.js'
 import outlines from './outlines.json'
 
 const query = new URLSearchParams(location.search), venue = venues.find((v) => v.id === query.get('track')) || venues[0]
-const record = 'apex2.' + (venue.file ? venue.id : '2001'), names = Object.fromEntries(venues.map((v) => [v.id, v.name]))
+const record = recordKey(venue), names = Object.fromEntries(venues.map((v) => [v.id, v.name]))
 const frame = () => new Promise((r) => requestAnimationFrame(r)), gfx = loadOptions(), quality = gfx.values.vegetation, sky = moodOf(THEMES[venue.id])
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 document.title = 'APEX: ' + venue.name
@@ -568,16 +569,18 @@ async function init() {
   renderer = new T.WebGLRenderer({ canvas: surface, context })
   renderer.shadowMap.enabled = gfx.values.shadow > 0; renderer.shadowMap.type = T.PCFShadowMap; renderer.toneMapping = T.NoToneMapping; renderer.setSize(innerWidth, innerHeight)
   document.body.append(renderer.domElement); await frame()
+  const surveyed = loadSurround(venue.id)
   const fine = loadDetails(gfx.values.materials, renderer.capabilities.getMaxAnisotropy())
   const models = await loadModels((n) => report(2 + n * 0.66), !!venue.file, sky, true)
-  scenery = world(scene, renderer, road, gfx.values, models, venue); car = createCar(scene, models); effects = createEffects(scene, quality, MOODS[sky].basic)
+  const survey = await surveyed, town = survey && createSurround(survey, road, THEMES[venue.id], venue, quality)
+  scenery = world(scene, renderer, road, gfx.values, models, venue, town); car = createCar(scene, models); effects = createEffects(scene, quality, MOODS[sky].basic)
   await occlude(car.root); finishCar(car.root, gfx.values.materials)
   pipe = createPipeline({ renderer, scene, cam, car, road, options: gfx.values, mood: sky, sunlight: scenery.sunlight, dome: scenery.dome, climate: null, field: { round: (c) => dressing?.field.round(c) } }); addEventListener('resize', resize); resize()
   climate = createClimate({ scene, dome: scenery.dome, sunlight: scenery.sunlight, kind: sky, quality, env: scenery.env2, hemi: scenery.hemi, car, road, renderer })
   report(72, 'Armando el paddock y las tribunas'); await frame()
   const assets = createAssets(renderer)
   shelf = assets; repaint(); await fine; await car.crew(createArms).catch((e) => console.warn('Piloto no disponible:', e.message))
-  ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, distance: gfx.values.distance, assets, land: scenery.land, surfaces: scenery.surfaces }), createRivals(scene, assets, quality, gfx.values.materials), createGhost(scene, assets)])
+  ;[dressing, rivals, ghost] = await Promise.all([dressWorld({ scene, road, venue, circuit: models.circuit, quality, distance: gfx.values.distance, assets, land: scenery.land, surfaces: scenery.surfaces, town }), createRivals(scene, assets, quality, gfx.values.materials), createGhost(scene, assets)])
   menu = createMenu({ venues, venue, outlines, onPlay: () => { trial(); drive() }, onRace: race, onResume: resume, onRestart: restart, onQuit: quit, onAgain: again, onMenu: quit, gfx, onGraphics: (values) => { scale = 1; pipe.apply(values); resize() }, onPanel: (p) => { if (p === 'records') board_.load(); if (p === 'setup' && !playing && S.mode === 'trial' && !room) trial(); if (p === 'identity') repaint(); if (p === 'rooms') { lobby.show(room); browse() } if (p === 'compound') { closeup = performance.now() + 2600; car.setCompound(menu.compound); room?.patch({ compound: menu.compound }) } if (p === 'identity') room?.patch(identity()) } })
   wreckage = createWreckage(createDebris(scene, road, quality), effects, rivals?.body)
   tapeUI(); board_ = recordsView({ venue, records, local, onRace: () => { if (room) return lobby.error('Salí de la sala para correr contra un fantasma'); trial(); drive(); hud.note(`Contra ${foe.name}: ${fmt(foe.time)}`, 3500, true) }, onFoe: (g) => (foe = g) })

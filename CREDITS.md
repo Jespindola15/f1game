@@ -247,3 +247,7 @@ Barlow y Barlow Condensed, de Jeremy Tribby, SIL Open Font License 1.1.
 ## Estructuras propias
 
 Boxes de Monza y Red Bull Ring, Silverstone Wing, peralte de Monza, arco del toro, tribunas y barreras TecPro se modelaron para APEX en `src/world/icons.js`. Las estructuras de los circuitos nuevos (torre de Sakhir, alas de Shanghái, cúpula de Montreal, estadio de Miami, torres de Bakú, Singapur y Lusail, mirador de Austin, esfera de Las Vegas, hotel de Yas Marina, túnel de Mónaco, muralla y edificios lejanos) son interpretaciones propias y simplificadas, hechas en `src/world/city.js`.
+
+## Alrededores de los circuitos
+
+Edificios, calles, agua, parques, estacionamientos y árboles de `public/surround` son datos de [OpenStreetMap](https://www.openstreetmap.org/copyright), © colaboradores de OpenStreetMap, bajo licencia [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/). Se bajan con `tools/osm/fetch.mjs` (la copia sin procesar está en la rama `datos-mapa`) y se adaptan con `tools/osm/build.mjs`: se proyectan sobre la pista, se simplifican las plantas, se recorta lo que no se ve y se completan las alturas que faltan con un valor típico. Los archivos adaptados se ofrecen bajo la misma licencia ODbL. Las fachadas, los colores y los techos que el mapa no indica son de dibujo propio.
