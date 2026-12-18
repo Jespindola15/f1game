@@ -2,6 +2,7 @@
 // Datos: © colaboradores de OpenStreetMap, licencia ODbL 1.0. Una consulta por circuito, con pausa entre ellas.
 import fs from 'node:fs'
 import zlib from 'node:zlib'
+import { execSync } from 'node:child_process'
 import { venues } from '../../src/calendar.js'
 const HOSTS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter']
 const KEEP = /^(building|building:levels|building:min_level|building:material|building:colour|building:part|height|min_height|roof:shape|roof:colour|roof:height|roof:levels|name|name:es|name:en|highway|surface|lanes|width|bridge|tunnel|layer|oneway|sport|natural|water|waterway|landuse|leisure|leaf_type|amenity|tourism|man_made|aeroway|railway|power|place|barrier|historic|parking|golf|covered)$/
@@ -13,18 +14,16 @@ function line(v) {
   for (const [lon, lat] of g) { const d = last ? Math.hypot((lat - last[0]) * 111320, (lon - last[1]) * 111320 * Math.cos((lat * Math.PI) / 180)) : 1e9; if (d > 90) out.push((last = [lat, lon])) }
   return out
 }
-function query(v) {
-  const pts = line(v), ring = pts.map((p) => p.map((x) => x.toFixed(5)).join(',')).join(','), extra = v.file ? 0 : 1300, near = (m) => `(around:${m + extra},${ring})`
-  const lat = pts.reduce((a, p) => a + p[0], 0) / pts.length, lon = pts.reduce((a, p) => a + p[1], 0) / pts.length, wide = (m) => `(around:${m},${lat.toFixed(5)},${lon.toFixed(5)})`
-  return `[out:json][timeout:240][maxsize:700000000];(
-wr["building"]${near(420)};wr["building:part"]${near(420)};
-wr["building"]["height"]${wide(3200)}(if:number(t["height"])>=45);wr["building"]["building:levels"]${wide(3200)}(if:number(t["building:levels"])>=14);
-way["highway"]${near(380)};way["railway"~"^(rail|subway|light_rail|tram|monorail)$"]${near(380)};way["aeroway"]${near(900)};
-wr["natural"~"^(water|wood|scrub|sand|beach|wetland|grassland|heath|bare_rock)$"]${near(1100)};wr["landuse"]${near(700)};wr["leisure"]${near(600)};
-wr["amenity"~"^(parking|marketplace|place_of_worship|theatre)$"]${near(420)};wr["tourism"]${near(700)};wr["golf"]${near(400)};
-way["waterway"]${near(700)};way["natural"="coastline"]${wide(5200)};way["natural"="tree_row"]${near(260)};node["natural"="tree"]${near(170)};
-nwr["man_made"~"^(tower|bridge|pier|breakwater|chimney|crane|mast|water_tower|lighthouse|storage_tank|observation)"]${near(1500)};node["power"="tower"]${near(700)};way["historic"]${near(500)};way["barrier"~"^(city_wall|retaining_wall|hedge)$"]${near(250)};
-);out tags geom qt;`
+// Pedidos por recuadro, en tres partes livianas: el servidor es público y se satura con consultas pesadas.
+function queries(v) {
+  const pts = line(v), m = (k) => { const g = v.file ? k : k + 1500, la = pts.map((p) => p[0]), lo = pts.map((p) => p[1]), y = g / 111320, x = g / (111320 * Math.cos((la[0] * Math.PI) / 180)); return `[bbox:${[Math.min(...la) - y, Math.min(...lo) - x, Math.max(...la) + y, Math.max(...lo) + x].map((q) => q.toFixed(5)).join(',')}]` }
+  const ask = (box, body) => `[out:json][timeout:90]${box};(${body});out tags geom qt;`
+  return [
+    ask(m(420), 'way["building"];relation["building"];way["building:part"];'),
+    ask(m(420), 'way["highway"];way["railway"~"^(rail|subway|light_rail|tram|monorail)$"];node["natural"="tree"];way["natural"="tree_row"];way["barrier"~"^(city_wall|retaining_wall|hedge)$"];way["historic"];wr["amenity"~"^(parking|marketplace|place_of_worship|theatre)$"];wr["golf"];'),
+    ask(m(1000), 'wr["natural"~"^(water|wood|scrub|sand|beach|wetland|grassland|heath|bare_rock)$"];way["natural"="coastline"];wr["landuse"];wr["leisure"];wr["tourism"];way["waterway"];way["aeroway"];nwr["man_made"~"^(tower|bridge|pier|breakwater|chimney|crane|mast|water_tower|lighthouse|storage_tank|observation)"];node["power"="tower"];'),
+    ask(m(2600), 'way["building"]["height"](if:number(t["height"])>=60);way["building"]["building:levels"](if:number(t["building:levels"])>=18);'),
+  ]
 }
 const r6 = (x) => Math.round(x * 1e6) / 1e6
 function trim(json) {
@@ -39,18 +38,25 @@ function trim(json) {
   return out
 }
 fs.mkdirSync('data/osm', { recursive: true }); let failed = 0
-for (const v of venues) {
-  const file = `data/osm/${v.id}.json.gz`; if (only.length ? !only.includes(v.id) : fs.existsSync(file)) continue
-  let done = false
-  for (let k = 0; k < 9 && !done; k++) {
-    const host = HOSTS[k % HOSTS.length]
+const save = (id) => { try { execSync(`git add -f data/osm/${id}.json.gz && git commit -qm "Mapa de ${id} (OpenStreetMap, ODbL)" && git pull -q --rebase && git push -q`, { stdio: 'inherit' }) } catch { console.log('no se pudo guardar', id) } }
+async function ask(q, label) {
+  for (let k = 0; k < 14; k++) {
+    const host = HOSTS[k % 3 === 2 ? 1 + (Math.floor(k / 3) % 2) : 0]
     try {
-      const r = await fetch(host, { method: 'POST', body: new URLSearchParams({ data: query(v) }), headers: { 'User-Agent': 'APEX-f1game/1.0 (+https://github.com/Jespindola15/f1game)' }, signal: AbortSignal.timeout(280000) })
-      if (!r.ok) throw Error('HTTP ' + r.status); const j = await r.json(); if (j.remark) throw Error(j.remark); const e = trim(j); if (e.length < 20) throw Error('muy pocos datos: ' + e.length)
-      fs.writeFileSync(file, zlib.gzipSync(JSON.stringify({ id: v.id, date: j.osm3s?.timestamp_osm_base, license: 'ODbL 1.0, © colaboradores de OpenStreetMap', elements: e }), { level: 9 }))
-      console.log(v.id, e.length, 'elementos,', e.filter((x) => x.t.building).length, 'edificios,', Math.round(fs.statSync(file).size / 1024), 'KB'); done = true
-    } catch (e) { console.log(v.id, new URL(host).host, e.message.slice(0, 160)); await wait(12000 + k * 9000) }
+      const r = await fetch(host, { method: 'POST', body: new URLSearchParams({ data: q }), headers: { 'User-Agent': 'APEX-f1game/1.0 (+https://github.com/Jespindola15/f1game)', Accept: 'application/json' }, signal: AbortSignal.timeout(120000) })
+      const t = await r.text(); if (!r.ok) throw Error('HTTP ' + r.status); if (t[0] !== '{') throw Error(t.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 200)); const j = JSON.parse(t); if (j.remark) throw Error(j.remark); return j
+    } catch (e) { console.log(label, new URL(host).host, e.message.slice(0, 220)); await wait(Math.min(60000, 6000 + k * 6000)) }
   }
-  if (!done) failed++; await wait(7000)
+  return null
+}
+const todo = venues.filter((v) => (only.length ? only.includes(v.id) : !fs.existsSync(`data/osm/${v.id}.json.gz`))), start = Date.now()
+for (const v of todo) {
+  if (Date.now() - start > 100 * 60000) break
+  const parts = []; let date
+  for (const [i, q] of queries(v).entries()) { const j = await ask(q, v.id + ' ' + (i + 1)); if (!j) break; date = j.osm3s?.timestamp_osm_base; parts.push(...j.elements); await wait(2500) ; parts.n = i + 1 }
+  if (parts.n !== 4) { failed++; continue }
+  const e = trim({ elements: parts }), file = `data/osm/${v.id}.json.gz`
+  fs.writeFileSync(file, zlib.gzipSync(JSON.stringify({ id: v.id, date, license: 'ODbL 1.0, © colaboradores de OpenStreetMap', elements: e }), { level: 9 }))
+  console.log(v.id, e.length, 'elementos,', e.filter((x) => x.t.building).length, 'edificios,', Math.round(fs.statSync(file).size / 1024), 'KB'); if (process.env.CI) save(v.id)
 }
 if (failed) { console.log('Faltaron', failed); process.exitCode = 0 }
