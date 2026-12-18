@@ -63,3 +63,4 @@ for (const v of todo) {
   console.log(v.id, e.length, 'elementos,', e.filter((x) => x.m).length, 'compuestos,', e.filter((x) => x.t.building).length, 'edificios,', Math.round(fs.statSync(at(v.id)).size / 1024), 'KB'); if (process.env.CI) save(v.id)
 }
 if (failed) { console.log('Faltaron', failed); process.exitCode = 0 }
+// Segunda tanda: completa los circuitos que faltaron.
