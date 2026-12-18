@@ -3,7 +3,7 @@ import {canvas,random,label} from '../art.js'
 import {createField} from './field.js'
 import {laneMap} from './lane.js'
 import {createPeople} from './people.js'
-import {meshGround} from './terrain.js'
+import {meshGround,outerLand} from './terrain.js'
 import {THEMES} from './themes.js'
 import {skyline,lightWindows,floodlit,MARKS,tunnel,oldWall} from './city.js'
 import {pitLane} from './pitlane.js'
@@ -17,13 +17,13 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
  const theme=THEMES[venue.id],rnd=random(venue.id.length*977+5),[trees,crowd]=await Promise.all([assets.sheet('trees'),assets.sheet('crowd')])
  const street=venue.verge==='street',city=theme.biome==='city'||street,ticks=[]
  const onLane=road.pit?laneMap(road):null
- const field=createField(scene,assets,quality,trees,theme.night?(name,m)=>/^office_[a-e]|^tower|grand_hotel|japanese|arab/.test(name)?lightWindows(m):/^mosque/.test(name)?floodlit(m):m:null,distance,road),people=createPeople(scene,assets,quality,crowd),mesh=land?null:meshGround(circuit,road),taken=[],fans=[],raw=road.raw
+ const field=createField(scene,assets,quality,trees,theme.night?(name,m)=>/^office_[a-e]|^tower|grand_hotel|japanese|arab/.test(name)?lightWindows(m):/^mosque/.test(name)?floodlit(m):m:null,distance,road),people=createPeople(scene,assets,quality,crowd),mesh=land?null:meshGround(circuit,road),taken=[],fans=[],raw=road.raw,ground=land||(town&&outerLand(scene,mesh,road,theme,town,quality,surfaces.grass))
  const thin=[.45,.8,1][quality],pick=a=>a[Math.floor(rnd()*a.length)],between=(a,b)=>a+(b-a)*rnd()
  // Distancia real a cualquier tramo del circuito, no sólo al más cercano en s.
  const grid=new Map(),cell=(x,z)=>Math.floor(x/30)+','+Math.floor(z/30)
  for(const p of road.pts){const k=cell(p.x,p.z);if(!grid.has(k))grid.set(k,[]);grid.get(k).push(p)}
  const clear=(x,z,r)=>{const n=Math.ceil(r/30);for(let i=-n;i<=n;i++)for(let j=-n;j<=n;j++)for(const q of grid.get(cell(x+i*30,z+j*30))||[])if((q.x-x)**2+(q.z-z)**2<r*r)return false;return true}
- const room=(x,z,r)=>!town?.busy(x,z,Math.min(r,12))&&!taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<(t[2]+r)**2)
+ const room=(x,z,r)=>!(land&&town?.busy(x,z,Math.min(r,12)))&&!taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<(t[2]+r)**2)
  // En la zona de boxes el suelo es plano hasta detrás de los garajes.
  const PL=road.pit,inPit=s=>{const q=PL.local(s);return q>PL.from&&q<PL.to}
  function at(s,d){
@@ -35,12 +35,12 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
  }
  const facing=(p,side,f)=>f==='in'?Math.atan2(-Math.cos(p.h)*side,-Math.sin(p.h)*side):f==='out'?Math.atan2(Math.cos(p.h)*side,Math.sin(p.h)*side):f==='fwd'?Math.PI-p.h:f==='back'?-p.h:f
  function put(name,s,d,f='in',{k=1,c=null,r=0,lift=0,jitter=0,force=false,gap=r+13}={}){
-  const p=at(s,d);if(p.y===null||land?.wet(p.x,p.z)||town?.built(p.x,p.z,.4))return null
+  const p=at(s,d);if(p.y===null||land?.wet(p.x,p.z)||(land&&town?.built(p.x,p.z,.4)))return null
   if(r&&!force&&(!clear(p.x,p.z,gap)||!room(p.x,p.z,r)||(mesh&&!mesh.free(p.x,p.z,r))))return null
   if(r)taken.push([p.x,p.z,r])
   field.add(name,p.x,p.y+lift,p.z,facing(p,Math.sign(d)||1,f)+(rnd()-.5)*jitter,k,c);return p
  }
- function man(name,clip,s,d,f='in',walk=0,lift=0){const p=at(s,d);if(p.y===null||land?.wet(p.x,p.z)||town?.built(p.x,p.z))return;people.add(name,clip,p.x,p.y+lift,p.z,facing(p,Math.sign(d)||1,f),walk)}
+ function man(name,clip,s,d,f='in',walk=0,lift=0){const p=at(s,d);if(p.y===null||land?.wet(p.x,p.z)||(land&&town?.built(p.x,p.z)))return;people.add(name,clip,p.x,p.y+lift,p.z,facing(p,Math.sign(d)||1,f),walk)}
  const wallOf=(s,side)=>Math.min(34,road.outer(s,side))
  // Los boxes van del lado que tenga más lugar.
  const space=side=>{let t=0;for(let s=-120;s<=105;s+=15)for(let d=24;d<100;d+=8){const p=road.sample(s,side*d);let ok=!land?.wet(p.x,p.z);for(const q of grid.get(cell(p.x,p.z))||[]){const g=Math.abs(((road.pts.indexOf(q)*road.ds-s+raw*1.5)%raw)-raw/2);if(g>70&&(q.x-p.x)**2+(q.z-p.z)**2<500)ok=false}t+=ok}return t}
@@ -128,7 +128,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
  }
  if(land)grandstand(10,-pit,13,true,true)
  // Tribunas donde están en la realidad.
- if(town)for(const [s,side,len] of town.stands)if(s>130&&s<raw-130)grandstand(s,side,Math.max(1,Math.min(8,Math.round(len/20.1))))
+ if(town&&land)for(const [s,side,len] of town.stands)if(s>130&&s<raw-130)grandstand(s,side,Math.max(1,Math.min(8,Math.round(len/20.1))))
  const straight=[];for(let s=300;s<raw-220;s+=20)if([-50,-25,0,25,50].every(d=>Math.abs(road.sample(s+d).k)<.0028))straight.push(s)
  const picked=[];for(const b of bends){const c=straight.filter(s=>Math.abs(b.s-s)<190&&b.s>s).at(-1);if(c&&!picked.some(p=>Math.abs(p-c)<240)){picked.push(c);grandstand(c,b.side,venue.id==='silverstone'?5:4,venue.id!=='spielberg'||picked.length%2===0)}}
  if(blocks.length){for(const roof of [true,false]){const list=blocks.filter(b=>b.roof===roof);if(!list.length)continue;standGeo=stand(theme.seats[0],theme.accent,roof);const o=new T.Object3D(),mat=painted();for(let i=0;i<list.length;i+=5){const part=list.slice(i,i+5),m=new T.InstancedMesh(standGeo,mat,part.length);part.forEach((b,j)=>{o.position.set(b.x,b.y,b.z);o.rotation.y=b.yaw;o.updateMatrix();m.setMatrixAt(j,o.matrix)});m.receiveShadow=true;m.castShadow=true;m.computeBoundingSphere();scene.add(m)}}}
@@ -261,26 +261,27 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
 
  // ---------- Ciudad real ----------
  let built=null
- if(town){built=buildings(scene,town,land,theme,venue,quality);bridges(scene,town,land,road,theme)
+ if(town&&mesh)town.houses=town.houses.filter(q=>!q.p.some(([x,z])=>ground.inside(x,z)))
+ if(town){built=buildings(scene,town,ground,theme,venue,quality);bridges(scene,town,ground,road,theme)
   for(const q of town.polys)if(q.k==='p'){ // Autos estacionados en los playones que existen
    let best=0,a=0;q.o.forEach(([x,z],i)=>{const [u,v]=q.o[(i+1)%q.o.length],l=Math.hypot(u-x,v-z);if(l>best){best=l;a=Math.atan2(v-z,u-x)}})
-   const c=Math.cos(a),s=Math.sin(a),[x0,z0,x1,z1]=q.box;if(land.distance((x0+x1)/2,(z0+z1)/2)>230||field.parked>420)continue;const R=Math.hypot(x1-x0,z1-z0)/2,mx=(x0+x1)/2,mz=(z0+z1)/2
-   for(let i=-Math.min(R,90);i<Math.min(R,90);i+=2.9)for(let j=-Math.min(R,60);j<Math.min(R,60);j+=8.2){const x=mx+c*i-s*j,z=mz+s*i+c*j;if(rnd()>.62||town.zone(x,z)!=='p'||town.built(x,z,2)||!clear(x,z,W0+9)||taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<(t[2]+1)**2))continue;taken.push([x,z,1.2]);field.parked=(field.parked||0)+1;const n=pick(cars);field.add(n,x,land.height(x,z),z,-a+(j%2?0:Math.PI)+Math.PI/2,1,/wagon|covered|supercar|medical|pickup/.test(n)?null:pick(paint))}}
+   const c=Math.cos(a),s=Math.sin(a),[x0,z0,x1,z1]=q.box;if(ground.distance((x0+x1)/2,(z0+z1)/2)>230||field.parked>420)continue;const R=Math.hypot(x1-x0,z1-z0)/2,mx=(x0+x1)/2,mz=(z0+z1)/2
+   for(let i=-Math.min(R,90);i<Math.min(R,90);i+=2.9)for(let j=-Math.min(R,60);j<Math.min(R,60);j+=8.2){const x=mx+c*i-s*j,z=mz+s*i+c*j;if(rnd()>.62||town.zone(x,z)!=='p'||town.built(x,z,2)||!clear(x,z,W0+9)||taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<(t[2]+1)**2))continue;taken.push([x,z,1.2]);field.parked=(field.parked||0)+1;const n=pick(cars);if(ground.inside?.(x,z))continue;field.add(n,x,ground.height(x,z),z,-a+(j%2?0:Math.PI)+Math.PI/2,1,/wagon|covered|supercar|medical|pickup/.test(n)?null:pick(paint))}}
  }
  // ---------- Vegetación: alineaciones cerca, bosque y monte bajo lejos ----------
  const plant=(name,x,z,k,guess)=>{if(land?.wet(x,z,9))return;const y=land?land.height(x,z):mesh.height(x,z,guess);if(y!==null)field.add(name,x,y-.06,z,rnd()*6.28,k)}
- const step=land?7:15
+ const grow=(name,x,z,k)=>{if(!ground.wet(x,z))field.add(name,x,ground.height(x,z)-.06,z,rnd()*6.28,k)},step=land?7:15
  for(let s=0;s<raw;s+=step)for(const side of [-1,1])for(const [a,b,p] of [[W0+8,W0+24,.5],[W0+24,W0+59,.75],[75,130,.8],[130,230,.8]]){
   if(rnd()>p*theme.density*thin)continue
   const wood=theme.density>=.8?1:Math.sin(s*.006+a)>.1?1:.25;if(rnd()>wood)continue
   const w=land?0:wallOf(s,side)-12,q=road.sample(s,side*(between(a,b)+w)),name=pick(theme.trees);if((s<250||s>raw-190)&&(side===pit?a<130:a<75))continue
-  if(town){const k=town.zone(q.x,q.z);if(rnd()>({w:1,b:.3,g:.22,f:.04}[k]??(k||city?0:theme.biome==='green'?.3:.12)))continue}
+  if(town&&land){const k=town.zone(q.x,q.z);if(rnd()>({w:1,b:.3,g:.22,f:.04}[k]??(k||city?0:theme.biome==='green'?.3:.12)))continue}
   if(!clear(q.x,q.z,land?W0+7:15)||!room(q.x,q.z,3)||(mesh&&!mesh.free(q.x,q.z,2)))continue
   plant(name,q.x,q.z,between(.78,1.28)*(a>70&&land?1.15:1),q.y);if(rnd()<.4)plant(pick(theme.under),q.x+between(-5,5),q.z+between(-5,5),between(.7,1.3),q.y)
  }
  if(town){ // Cada árbol del mapa, y bosque sólo donde hay bosque
-  const spread=[theme.trees.filter(n=>!/palm|coc/.test(n)),theme.trees];for(const [x,z] of town.trees){if(rnd()>[.5,.85,1][quality]||!clear(x,z,W0+2.5)||taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<(t[2]+1)**2))continue;plant(pick(spread[0].length&&theme.biome!=='desert'?spread[0]:spread[1]),x,z,between(.62,1.05))}
-  for(let i=0,n=0;i<26000&&n<2600*thin;i++){const p=road.pts[Math.floor(rnd()*road.pts.length)],a=rnd()*6.28,r=between(40,760),x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r,k=town.zone(x,z);if(k!=='w'&&!(k==='b'&&rnd()<.2)&&!(k==='g'&&rnd()<.06)&&!(!k&&theme.biome==='green'&&rnd()<.012))continue;if(!clear(x,z,W0+9)||land.wet(x,z)||town.busy(x,z,2)||taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<(t[2]+2)**2))continue;n++;plant(pick(theme.trees),x,z,between(.85,1.4))}
+  const spread=[theme.trees.filter(n=>!/palm|coc/.test(n)),theme.trees];for(const [x,z] of town.trees){if(rnd()>[.5,.85,1][quality]||!clear(x,z,W0+2.5)||taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<(t[2]+1)**2))continue;if(ground.inside?.(x,z))continue;grow(pick(spread[0].length&&theme.biome!=='desert'?spread[0]:spread[1]),x,z,between(.62,1.05))}
+  for(let i=0,n=0;i<26000&&n<2600*thin;i++){const p=road.pts[Math.floor(rnd()*road.pts.length)],a=rnd()*6.28,r=between(40,760),x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r,k=town.zone(x,z);if(k!=='w'&&!(k==='b'&&rnd()<.2)&&!(k==='g'&&rnd()<.06)&&!(!k&&theme.biome==='green'&&rnd()<.012))continue;if(!clear(x,z,W0+9)||ground.wet(x,z)||ground.inside?.(x,z)||town.busy(x,z,2)||taken.some(t=>(t[0]-x)**2+(t[1]-z)**2<(t[2]+2)**2))continue;n++;grow(pick(theme.trees),x,z,between(.85,1.4))}
  }
  if(land&&!town)for(let i=0;i<(theme.forest||0)*thin;i++){ // bosque profundo
   const p=road.pts[Math.floor(rnd()*road.pts.length)],a=rnd()*6.28,r=between(150,820),x=p.x+Math.cos(a)*r,z=p.z+Math.sin(a)*r

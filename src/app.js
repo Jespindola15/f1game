@@ -572,7 +572,7 @@ async function init() {
   const surveyed = loadSurround(venue.id)
   const fine = loadDetails(gfx.values.materials, renderer.capabilities.getMaxAnisotropy())
   const models = await loadModels((n) => report(2 + n * 0.66), !!venue.file, sky, true)
-  const survey = venue.file ? await surveyed : null, town = survey && createSurround(survey, road, THEMES[venue.id], venue, quality)
+  const survey = await surveyed, town = survey && createSurround(survey, road, THEMES[venue.id], venue, quality)
   scenery = world(scene, renderer, road, gfx.values, models, venue, town); car = createCar(scene, models); effects = createEffects(scene, quality, MOODS[sky].basic)
   await occlude(car.root); finishCar(car.root, gfx.values.materials)
   pipe = createPipeline({ renderer, scene, cam, car, road, options: gfx.values, mood: sky, sunlight: scenery.sunlight, dome: scenery.dome, climate: null, field: { round: (c) => dressing?.field.round(c) } }); addEventListener('resize', resize); resize()

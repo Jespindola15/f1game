@@ -62,8 +62,25 @@ export function meshGround(circuit,road){
  const idx=(x,z)=>{const i=Math.floor((x-x0)/cell),j=Math.floor((z-z0)/cell);return i<0||j<0||i>=nx||j>=nz?-1:j*nx+i}
  return {
   height:(x,z,guess=0)=>{const q=idx(x,z);return q<0||low[q]<-1e5||Math.abs(low[q]-guess)>9?null:low[q]},
+  raw:(x,z)=>{const q=idx(x,z);return q<0||low[q]<-1e5?null:low[q]},
   top:(x,z)=>{const q=idx(x,z);return q<0||solid[q]<-1e5||low[q]<-1e5?null:solid[q]-low[q]},
   roof:(x,z)=>{const q=idx(x,z);return q<0?null:solid[q]},
   free:(x,z,r)=>{for(let u=-r;u<=r;u+=cell)for(let v=-r;v<=r;v+=cell){const q=idx(x+u,z+v);if(q<0||low[q]<-1e5||solid[q]>low[q]+.45)return false}return true},
  }
+}
+// Terreno alrededor del modelo de Suzuka: continúa la altura de su borde hacia afuera y pasa por debajo de la malla.
+export function outerLand(scene,mesh,road,theme,town,detail,material){
+ const step=13,margin=1150,xs=road.pts.map(p=>p.x),zs=road.pts.map(p=>p.z),x0=Math.min(...xs)-margin,z0=Math.min(...zs)-margin,nx=Math.ceil((Math.max(...xs)+margin-x0)/step)+1,nz=Math.ceil((Math.max(...zs)+margin-z0)/step)+1
+ const h=new Float32Array(nx*nz),known=new Uint8Array(nx*nz);let list=[]
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const y=mesh.raw(x0+i*step,z0+j*step);if(y!==null){h[j*nx+i]=y;known[j*nx+i]=1;list.push(j*nx+i)}}
+ const done=Uint8Array.from(known),near=k=>[k-1,k+1,k-nx,k+nx].filter(q=>q>=0&&q<nx*nz&&Math.abs(q%nx-k%nx)<2)
+ while(list.length){const next=[];for(const k of list)for(const q of near(k))if(!done[q]){const a=near(q).filter(u=>done[u]);h[q]=a.reduce((s,u)=>s+h[u],0)/a.length-.12;done[q]=1;next.push(q)}list=next}
+ for(let t=0;t<60;t++)for(let k=0;k<nx*nz;k++)if(!known[k]){const a=near(k);h[k]=a.reduce((s,u)=>s+h[u],0)/a.length}
+ const pos=new Float32Array(nx*nz*3),uv=new Float32Array(nx*nz*2),col=new Float32Array(nx*nz*3),idx=[],g=new T.BufferGeometry(),soil={map:material.map}
+ for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const k=j*nx+i,x=x0+i*step,z=z0+j*step,inner=known[k]&&near(k).every(q=>known[q]);pos.set([x,h[k]-(inner?3.2:known[k]?.9:.25),z],k*3);uv.set([x/5,z/5],k*2);const t=.82+.12*Math.sin(x*.013)*Math.cos(z*.017)+.06*Math.sin(x*.05+z*.04);col.set([t,t,t],k*3);if(i&&j)idx.push(k-nx-1,k-1,k-nx,k-nx,k-1,k)}
+ g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('uv',new T.BufferAttribute(uv,2));g.setAttribute('color',new T.BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals()
+ const m=new T.MeshStandardMaterial({map:soil.map,vertexColors:true,roughness:.98});turf(m,{level:detail,key:'t'});town.cover(m,[.76,.87,.67]);const o=new T.Mesh(g,m);o.receiveShadow=true;o.name='terrain';scene.add(o)
+ const far=new T.Mesh(new T.RingGeometry(900,3600,64,1).rotateX(-Math.PI/2),new T.MeshLambertMaterial({color:new T.Color(theme.far)}));far.position.set(x0+nx*step/2,Math.min(...h)-6,z0+nz*step/2);scene.add(far)
+ const height=(x,z)=>{const u=Math.min(nx-1.001,Math.max(0,(x-x0)/step)),v=Math.min(nz-1.001,Math.max(0,(z-z0)/step)),i=Math.floor(u),j=Math.floor(v),f=u-i,q=v-j;return (h[j*nx+i]*(1-f)+h[j*nx+i+1]*f)*(1-q)+(h[(j+1)*nx+i]*(1-f)+h[(j+1)*nx+i+1]*f)*q}
+ return {height,level:-1e6,wet:()=>false,inside:(x,z)=>mesh.raw(x,z)!==null,distance:(x,z)=>{let b=1e12;for(let i=0;i<road.pts.length;i+=9){const p=road.pts[i];b=Math.min(b,(p.x-x)**2+(p.z-z)**2)}return Math.sqrt(b)}}
 }
