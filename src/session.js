@@ -6,6 +6,7 @@ import { createWeather, DRY, bestFor } from './weather.js'
 import { pitControl, inLane, boxOf, startingSets } from './pitstop.js'
 import { createSteward, fullLaps } from './rules.js'
 import { clamp } from './clamp.js'
+import { traits } from './setup.js'
 
 export { teams } from './teams.js'
 import { teams } from './teams.js'
@@ -25,7 +26,7 @@ export function seats(people, n) {
 export const gridMax = teams.length * 2
 
 // Una sesión contiene a todos los autos. "trial" corre solo, "quali" busca tiempo y "race" larga con semáforo.
-export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, level = 'Profesional', start = null, compound = 'medium', humans = null, me = 0, simulateAI = true, damage = true, seed = 7, venue = null, weather = 'dry', rules = true, safety = true, pitAssist = true, order = null, wear = 'auto', air = null, quali = null, carry = null, name = 'Vos', team = 0 } = {}) {
+export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, level = 'Profesional', start = null, compound = 'medium', humans = null, me = 0, simulateAI = true, damage = true, seed = 7, venue = null, weather = 'dry', rules = true, safety = true, pitAssist = true, order = null, wear = 'auto', air = null, quali = null, carry = null, name = 'Vos', team = 0, setup = null } = {}) {
   const race = mode === 'race', timed = mode === 'quali', entries = [], pit = road.pit, raw = road.raw
   const line = race || timed ? racingLine(road, 1) : null
   let rnd = seed
@@ -62,7 +63,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
     const mine = f.id === quali.me, ai = !mine && !f.guest
     enter({ id: f.id, name: f.name, team: f.team, human: !ai, player: mine, ai, remote: ai ? !simulateAI : !mine, skill: f.skill, compound: mine && compounds[compound]?.rain ? compound : fit('soft'), auto: mine && pitAssist, think: ai && simulateAI ? driver(line, { skill: f.skill, seed: i + 1 }) : null })
   })
-  const player = entries.find((e) => e.player)
+  const player = entries.find((e) => e.player); const tuned = setup ? traits(setup) : null; player.car.set = tuned
   player.next = fit('hard') === 'hard' && player.car.compound === 'hard' ? 'medium' : fit('hard')
   const S = { mode, laps, entries, player, line, phase: race ? 'grid' : 'run', t: carry?.t || 0, lights: 0, order: [...entries], events: [], best: 0, road, sky, full, must, scale, random, sent: new Map(), blows: [] }
   const R = (S.race = createSteward(S, { road, on: race && rules, neutral: safety, authority: simulateAI, must, random }))
@@ -81,7 +82,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
   S.reset = () => {
     const c = player.car, best = player.clock
     const clean = vehicle()
-    clean.compound = choice(compound); clean.noDamage = c.noDamage; outfit(clean)
+    clean.compound = choice(compound); clean.noDamage = c.noDamage; clean.set = tuned; outfit(clean)
     copy(c, clean); c.out = false; player.retired = player.dead = false; copy(player.old, c); player.pit = null; player.boxIn = false; c.limiter = 0; c.jack = 0
     c.wheels.forEach((w, i) => Object.assign(w, clean.wheels[i]))
     player.clock = timer(raw)
@@ -112,7 +113,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
     let wait = S.t + 4; ai.forEach((e, i) => { lineUp(e, i, wait); wait += e.human ? 2.5 : 3 }); S.order = ai; S.green = S.t + 4
   }
   // Si se va el anfitrión, quien lo reemplaza sigue manejando los autos de la IA desde donde estaban.
-  S.takeover = () => { entries.forEach((e, i) => { if (!e.ai || !e.remote) return; e.remote = e.car.remote = false; e.sync = null; e.pit = null; e.think = driver(line, { skill: e.skill, seed: i + 1 }) }) }
+  S.takeover = () => { entries.forEach((e, i) => { if (!e.ai || !e.remote) return; e.remote = e.car.remote = false; e.sync = null; e.pit = null; e.think = driver(line, { skill: e.skill, seed: i + 1 }); if (race && e.finish) e.think.skill *= 0.8 }); R.lead?.() }
   // Guarda el auto: deja de estar en pista.
   S.park = (e) => { e.retired = e.car.out = true; e.pit = null; e.car.u = e.car.v = e.car.r = 0 }
   // ---------- Boxes ----------

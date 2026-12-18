@@ -10,7 +10,8 @@ export const label = (p) => ({ time5: '5 segundos', time10: '10 segundos', drive
 // Cuántos se van en cada parte de la clasificación: con 22 autos, seis y seis.
 export const cut = (n) => (n > 10 ? Math.ceil((n - 10) / 2) : 0)
 const off = (w) => w.surface !== 'asphalt'
-export function createSteward(S, { road, on = true, neutral = true, authority = true, must = false, random }) {
+export function createSteward(S, { road, on = true, neutral = true, authority: first = true, must = false, random }) {
+  let authority = first
   const R = { flag: 'verde', sector: null, sc: null, vsc: 0, blue: false, strikes: 0, log: [], overtake: false }
   const say = (text, tone = '') => { R.log.unshift({ text, tone, t: S.t }); if (R.log.length > 12) R.log.pop(); S.events.push({ type: 'race', text, tone }) }
   const give = (e, kind, why) => { if (!on || e.finish) return; const p = pen(kind, why); e.pens.push(p); say(`${label(p)} para ${e.player ? 'vos' : e.name}: ${why}`, 'bad') }
@@ -131,5 +132,7 @@ export function createSteward(S, { road, on = true, neutral = true, authority = 
     return extra
   }
   R.must = must
+  // Quien reemplaza al anfitrión pasa a decidir banderas y autos de seguridad desde donde estaban.
+  R.lead = () => { authority = true; if (R.sc) R.sc.from ??= 0; if (R.yellow) R.yellow.by = { retired: true, car: { u: 0 } } }
   return R
 }

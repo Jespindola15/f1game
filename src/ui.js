@@ -9,6 +9,7 @@ import { fullLaps, label } from './rules.js'
 import { repairs, estimate } from './pitstop.js'
 import { standings, teamStandings, finished } from './season.js'
 import { teams, tint } from './teams.js'
+import { PRESETS, summary } from './setup.js'
 import { outlinePath } from './outline.js'
 import { THEMES } from './world/themes.js'
 import { PROFILES, FIELDS, saveOptions } from './gfx/options.js'
@@ -39,7 +40,7 @@ function enhance() {
   }
   for (const n of document.querySelectorAll('#menu input[type=range]')) {
     const out = node('output'); n.after(out)
-    mirrors.push(() => { text(out, n.value + ' %'); n.style.setProperty('--v', ((n.value - n.min) / (n.max - n.min)) * 100 + '%') })
+    mirrors.push(() => { text(out, n.dataset.sign === undefined ? n.value + ' %' : (n.value > 0 ? '+' : n.value < 0 ? '−' : '') + Math.abs(n.value)); n.style.setProperty('--v', ((n.value - (n.min || 0)) / ((n.max || 100) - (n.min || 0))) * 100 + '%') })
   }
   $('menu').addEventListener('input', refresh); $('menu').addEventListener('change', refresh)
 }
@@ -47,7 +48,7 @@ const portrait = (team) => `/cars/${((team % teams.length) + teams.length) % tea
 const bestOf = (v) => Number(localStorage.getItem('apex2.' + (v.file ? v.id : '2001') + '.best')) || 0
 
 // ---------- Menú ----------
-const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team']
+const prefs = ['aids', 'pitassist', 'guide', 'ghost', 'volume', 'motion', 'sensitivity', 'hudsize', 'laps', 'rivals', 'level', 'gridpos', 'damage', 'rules', 'safety', 'weather', 'quali', 'name', 'team', 'radiomode', 'rumble', 'setpreset', 'setfront', 'setrear', 'setstiff', 'setbias']
 export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, onResume, onRestart, onQuit, gfx, onGraphics, onAgain, onMenu }) {
   const value = (k) => ($(k).type === 'checkbox' ? $(k).checked : $(k).value)
   teams.forEach((t, i) => $('team').add(new Option(t.name, i)))
@@ -66,6 +67,10 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
     b.dataset.team = i; b.style.setProperty('--c', tint(i)); b.onclick = () => { $('team').value = i; fire($('team')) }; $('grid').append(b)
   })
   graphics(gfx, onGraphics); enhance()
+  const KNOBS = ['front', 'rear', 'stiff', 'bias'], setup = () => Object.fromEntries(KNOBS.map((k) => [k, Number($('set' + k).value)])), tuned = () => text($('setinfo'), summary(setup()))
+  $('setpreset').onchange = () => { const p = PRESETS[$('setpreset').value]; if (p) for (const k of KNOBS) $('set' + k).value = p[k]; tuned(); save(); onPanel('setup') }
+  for (const k of KNOBS) $('set' + k).onchange = $('set' + k).oninput = () => { const now = setup(), hit = Object.keys(PRESETS).find((id) => KNOBS.every((q) => PRESETS[id][q] === now[q])); $('setpreset').value = hit || 'propio'; tuned(); save() }
+  for (const k of KNOBS) $('set' + k).addEventListener('change', () => onPanel('setup'))
   for (const [id, c] of Object.entries(compounds)) {
     const i = node('i', { className: c.rain || '' }); i.style.setProperty('--c', c.color)
     const input = node('input', { type: 'radio', name: 'compound', value: id, checked: id === compound })
@@ -73,7 +78,7 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
     $('compound').append(node('label', {}, input, i, c.name))
   }
   const info = () => text($('compoundinfo'), { soft: 'Agarra más y se gasta rápido. Ideal para una vuelta.', medium: 'Equilibrio entre ritmo y duración.', hard: 'Aguanta carreras largas, tarda en dar ritmo.', inter: 'Para pista húmeda o llovizna. En seco agarra menos y se recalienta.', wet: 'Para lluvia fuerte. Sus surcos sacan el agua. En seco agarra mucho menos y se recalienta.' }[compound])
-  info(); hud(); pilot()
+  info(); tuned(); hud(); pilot()
   const full = fullLaps(venue.id, venue.length), far = () => { const n = Number($('laps').value) || 1; text($('distance'), `${Math.round((n / full) * 100)} % de la distancia oficial (${full} vueltas).${n >= 8 ? ' Dos compuestos obligatorios.' : ' Desde 8 vueltas, dos compuestos obligatorios.'}`) }
   far(); $('laps').oninput = () => { far(); pilot() }; refresh()
   const colors = THEMES[venue.id].kerb; ['--k1', '--k2', '--k3'].forEach((k, i) => document.documentElement.style.setProperty(k, colors[i % colors.length]))
@@ -110,7 +115,7 @@ export function createMenu({ venues, venue, outlines, onPanel, onPlay, onRace, o
     else if (b && open) panel(open)
     else list[(i + (down ? 1 : -1) + list.length) % list.length]?.focus()
   }
-  return { panel, save, pad, get open() { return open }, get width() { return width || measure() }, record, get compound() { return compound }, value, num: (k) => Number(value(k)),
+  return { panel, save, pad, get open() { return open }, get width() { return width || measure() }, record, get compound() { return compound }, get setup() { return setup() }, value, num: (k) => Number(value(k)),
     paused(on) { $('home').hidden = on; $('paused').hidden = !on; $('where').hidden = on; $('card').disabled = on; record(); if (open) panel(open); measure() } }
 }
 
@@ -165,6 +170,7 @@ export function createHud(track) {
   }
   return {
     note(s, ms = 1700, flag = false) { text($('notice'), s); $('notice').classList.toggle('flag', flag); until = performance.now() + ms },
+    radio(t) { $('radio').hidden = !t; if (t) text($('radio').lastChild, t) },
     lights(n, show) { $('lights').hidden = !show; lights.forEach((l, i) => l.classList.toggle('on', i < n)) },
     update(S, input, now, road) {
       const e = S.player, c = e.car, k = e.clock, race = S.mode === 'race', kind = compounds[c.compound]
