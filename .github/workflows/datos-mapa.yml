@@ -1,0 +1,24 @@
+# Baja una vez los datos de OpenStreetMap y los guarda en esta misma rama.
+name: Datos del mapa
+on:
+  push:
+    branches: [datos-mapa]
+    paths: ['tools/osm/**', '.github/workflows/datos-mapa.yml']
+permissions:
+  contents: write
+concurrency: datos-mapa
+jobs:
+  bajar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: datos-mapa }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node tools/osm/fetch.mjs | tee data-osm.log
+      - run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          mkdir -p data/osm && mv data-osm.log data/osm/registro.txt
+          git add -f data/osm && git commit -m 'Datos de OpenStreetMap (ODbL)' && git push
