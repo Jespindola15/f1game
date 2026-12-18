@@ -4,6 +4,7 @@ import {compounds} from './physics.js'
 import {CAMBER} from './car.js'
 import {MOVER} from './gfx/layers.js'
 import {reflective} from './gfx/probe.js'
+import {treaded} from './gfx/tread.js'
 import {wetBody} from './gfx/water.js'
 import {LIVERY_RB as LIVERY,liveryText} from './livery.js'
 import {BODIES,shellMaterial,helmetGeometry,helmetMaterial} from './bodies.js'
@@ -34,7 +35,7 @@ export async function createRivals(scene,assets,quality,level=2){
  const shapes=[{shells:shape(body,paint,body.lods),near:[quality?38:16]}];const kindOf={rb22:0};kinds.forEach((b,i)=>{const q=got[5+i];if(q){kindOf[b]=shapes.length;shapes.push({shells:shape(q,shellMaterial(q,{instanced:true,level,cut:true,own:BODIES[b].own}),quality?q.lods:q.lods.slice(1)),near:quality?[quality>1?10:5,quality>1?38:28]:[16]})}})
  const heads=make(helmetGeometry(),helmetMaterial(level),MAX,false);heads.userData={a:new T.InstancedBufferAttribute(new Float32Array(MAX*3),3),b:new T.InstancedBufferAttribute(new Float32Array(MAX*3),3)};heads.geometry.setAttribute('tintA',heads.userData.a);heads.geometry.setAttribute('tintB',heads.userData.b)
  // La banda roja del neumático toma el color del compuesto de cada auto.
- const still=m=>{const k=m.clone();k.onBeforeCompile=s=>{s.vertexShader='attribute vec3 ring;varying vec3 vRing;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRing=ring;');s.fragmentShader='varying vec3 vRing;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat red=diffuseColor.r-max(diffuseColor.g,diffuseColor.b);diffuseColor.rgb=mix(diffuseColor.rgb,vRing*diffuseColor.r,smoothstep(.015,.06,red));').replace(/}\s*$/,'gl_FragColor.a=0.;}')};k.customProgramCacheKey=()=>'nitido';return k}
+ const still=m=>{const k=m.clone();k.onBeforeCompile=s=>{s.vertexShader='attribute vec3 ring;varying vec3 vRing;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvRing=ring;');s.fragmentShader='varying vec3 vRing;\n'+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nfloat red=diffuseColor.r-max(diffuseColor.g,diffuseColor.b);diffuseColor.rgb=mix(diffuseColor.rgb,vRing*diffuseColor.r,smoothstep(.015,.06,red));');treaded(s,'(vRing.b>vRing.r*2.&&vRing.b>vRing.g*1.4?2.:vRing.g>vRing.r*2.?1.:0.)','.6');s.fragmentShader=s.fragmentShader.replace(/}\s*$/,'gl_FragColor.a=0.;}')};k.customProgramCacheKey=()=>'nitido';return k}
  const banded=g=>{const h=new T.BufferGeometry();h.index=g.index;Object.assign(h.attributes,g.attributes);h.setAttribute('ring',new T.InstancedBufferAttribute(new Float32Array(MAX*3),3).setUsage(T.DynamicDrawUsage));return h},tones=Object.fromEntries(Object.entries(compounds).map(([k,c])=>[k,new T.Color(c.color)]))
  const rims=wheels.map(w=>w.lods.slice(0,2).map((g,l)=>make(banded(g),still(w.material),MAX,l===0)))
  // Rueda a alta velocidad: perfil de revolución sin letras ni radios que parpadeen.

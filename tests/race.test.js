@@ -70,3 +70,11 @@ test('adaptive level eases off for a slow player and pushes a fast one', () => {
   const slow = pace(0.8), fast = pace(1)
   assert.ok(slow < 0.93 && fast > slow + 0.03, slow + ' ' + fast)
 })
+test('la goma de lluvia elegida en el garaje se respeta y los rivales usan la que pide el clima', () => {
+  const road = load(venues.find((v) => v.id === 'monza'))
+  const dry = createSession(road, { mode: 'race', rivals: 3, compound: 'inter', weather: 'dry' })
+  assert.equal(dry.player.car.compound, 'inter'); assert.ok(dry.entries.filter((e) => e.ai).every((e) => ['soft', 'medium', 'hard'].includes(e.car.compound)))
+  const storm = createSession(road, { mode: 'race', rivals: 3, compound: 'inter', weather: 'heavy' })
+  assert.equal(storm.player.car.compound, 'inter'); assert.ok(storm.entries.filter((e) => e.ai).every((e) => e.car.compound === 'wet'))
+  assert.equal(createSession(road, { mode: 'race', rivals: 1, compound: 'soft', weather: 'heavy' }).player.car.compound, 'wet')
+})

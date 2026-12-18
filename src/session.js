@@ -47,8 +47,10 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
     return entry
   }
   const wetStart = bestFor(sky.wet), fit = (k) => (wetStart === 'dry' ? k || 'medium' : wetStart)
+  // Si el piloto eligió goma de lluvia se respeta, haga el tiempo que haga.
+  const choice = (k) => (compounds[k]?.rain ? k : fit(k))
   const people = timed ? [] : humans || [{ id: 'me', name, team }]
-  people.forEach((h, i) => enter({ ...h, human: true, player: i === me, remote: i !== me, compound: fit(i === me ? compound : h.compound), auto: i === me && pitAssist }))
+  people.forEach((h, i) => enter({ ...h, human: true, player: i === me, remote: i !== me, compound: choice(i === me ? compound : h.compound), auto: i === me && pitAssist }))
   const places = seats(people, race ? rivals : 0)
   for (let i = 0; i < (race ? rivals : 0); i++) {
     const skill = (levels[level] ?? 0.955) * (1 - 0.0022 * i) - 0.004 * random()
@@ -58,7 +60,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
   // En clasificación los participantes vienen dados: una persona acá, quizás otras en la sala, y la IA.
   if (timed) quali.field().forEach((f, i) => {
     const mine = f.id === quali.me, ai = !mine && !f.guest
-    enter({ id: f.id, name: f.name, team: f.team, human: !ai, player: mine, ai, remote: ai ? !simulateAI : !mine, skill: f.skill, compound: fit('soft'), auto: mine && pitAssist, think: ai && simulateAI ? driver(line, { skill: f.skill, seed: i + 1 }) : null })
+    enter({ id: f.id, name: f.name, team: f.team, human: !ai, player: mine, ai, remote: ai ? !simulateAI : !mine, skill: f.skill, compound: mine && compounds[compound]?.rain ? compound : fit('soft'), auto: mine && pitAssist, think: ai && simulateAI ? driver(line, { skill: f.skill, seed: i + 1 }) : null })
   })
   const player = entries.find((e) => e.player)
   player.next = fit('hard') === 'hard' && player.car.compound === 'hard' ? 'medium' : fit('hard')
@@ -79,7 +81,7 @@ export function createSession(road, { mode = 'trial', laps = 3, rivals = 0, leve
   S.reset = () => {
     const c = player.car, best = player.clock
     const clean = vehicle()
-    clean.compound = fit(compound); clean.noDamage = c.noDamage; outfit(clean)
+    clean.compound = choice(compound); clean.noDamage = c.noDamage; outfit(clean)
     copy(c, clean); c.out = false; player.retired = player.dead = false; copy(player.old, c); player.pit = null; player.boxIn = false; c.limiter = 0; c.jack = 0
     c.wheels.forEach((w, i) => Object.assign(w, clean.wheels[i]))
     player.clock = timer(raw)
