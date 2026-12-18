@@ -107,9 +107,11 @@ export function buildings(scene, town, land, theme, venue, quality) {
       vec2 g=vec2(vFace.x/mix(2.7+id*1.5,1.7+id*.9,isG),vFace.y/(3.15+id*.25)),c=floor(g),f=fract(g);
       // De lejos las ventanas son más chicas que un píxel: se funden en su promedio.
       float fade=clamp(1.5-max(fwidth(g.y),fwidth(g.x))*2.2,0.,1.),sw=mix(.27,.06,isG),sh=mix(.28,.1,isG);
+      // Uno de cada dos edificios de viviendas tiene balcones corridos: ventanal ancho, losa clara y baranda.
+      float balc=step(.5,fract(id*7.3))*isW*(1.-isG)*(1.-isS)*step(9.,vFace.y+6.);sw=mix(sw,.07,balc);sh=mix(sh,.34,balc);
       float pane=step(sw,f.x)*step(f.x,1.-sw)*step(sh,f.y)*step(f.y,1.-sh*.7)*step(0.,vFace.y);pane=mix(mix(.24,.76,isG),pane,fade)*isW*(1.-isS);
       // Los galpones llevan chapa acanalada en vez de ventanas; los pisos, una línea de losa.
-      float ribs=mix(1.,.9+.1*step(.5,fract(vFace.x*1.4)),isS*clamp(1.4-fwidth(vFace.x)*3.,0.,1.)),slab=1.-.1*isW*(1.-isS)*step(.93,f.y)*fade;
+      float ribs=mix(1.,.9+.1*step(.5,fract(vFace.x*1.4)),isS*clamp(1.4-fwidth(vFace.x)*3.,0.,1.)),slab=1.-.1*isW*(1.-isS)*step(.93,f.y)*fade+balc*fade*(.16*step(f.y,.07)-.2*step(.07,f.y)*step(f.y,.1)-.06*step(.1,f.y)*step(f.y,.34)*step(.5,fract(vFace.x*4.))*clamp(1.4-fwidth(vFace.x)*8.,0.,1.));
       diffuseColor.rgb*=ribs*slab*(.93+.12*hs(vec2(id,floor(vFace.y/7.))));vec3 pan=mix(vec3(.10,.12,.135),vec3(.12,.19,.24),isG)*${night ? '.35' : '1.'};
       vec3 wall_=diffuseColor.rgb;float glassy=pane;`)
       .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb=mix(diffuseColor.rgb,pan*(.75+.5*hs(c+id*37.)),glassy);')

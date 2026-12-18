@@ -20,6 +20,10 @@ export function terrain(scene,road,venue,material,detail=2,town=null){
   h[k]=floor-sink-Math.max(0,1-D/60)*.5+hills*rise*(34+26*Math.sin(x*.0041+1)*Math.cos(z*.0037)+15*Math.sin(x*.011+z*.009))
   if(waters.length){if(town?D>9&&town.wet(x,z)&&(town.sea(x,z)||h[k]-level<7):isWet(x,z,D,q)){wet[k]=1;h[k]=Math.min(h[k],level)-2.6}else h[k]=Math.max(h[k],level+.5)}
  }
+ // La costa baja en pendiente hasta el agua en vez de caer a pique, salvo pegado a la pista.
+ if(town&&waters.length){const far=new Float32Array(nx*nz).fill(1e6);let list=[];for(let k=0;k<wet.length;k++)if(wet[k]){far[k]=0;list.push(k)}
+  for(let q=1;q<12&&list.length;q++){const next=[];for(const k of list)for(const u of [k-1,k+1,k-nx,k+nx])if(u>=0&&u<wet.length&&far[u]>q){far[u]=q;next.push(u)}list=next}
+  for(let k=0;k<wet.length;k++)if(far[k]>0&&far[k]<12&&h[k]>level){const free=Math.min(1,Math.max(0,(near[k]-24)/45)),top=level+1.2+far[k]*step*.28;if(h[k]>top)h[k]+=(top-h[k])*free}}
  const at=(a,x,z)=>{const u=Math.min(nx-1.001,Math.max(0,(x-x0)/step)),v=Math.min(nz-1.001,Math.max(0,(z-z0)/step)),i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j;return (a[j*nx+i]*(1-f)+a[j*nx+i+1]*f)*(1-g)+(a[(j+1)*nx+i]*(1-f)+a[(j+1)*nx+i+1]*f)*g}
  const soil=/desert|dune/.test(theme.biome)?makeGround('sand'):theme.biome==='city'&&!town?makeGround('plaza'):{map:material.map,size:5},unit=soil.size
  const pos=new Float32Array(nx*nz*3),uv=new Float32Array(nx*nz*2),col=new Float32Array(nx*nz*3),idx=[]

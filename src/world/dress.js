@@ -46,16 +46,18 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
  const space=side=>{let t=0;for(let s=-120;s<=105;s+=15)for(let d=24;d<100;d+=8){const p=road.sample(s,side*d);let ok=!land?.wet(p.x,p.z);for(const q of grid.get(cell(p.x,p.z))||[]){const g=Math.abs(((road.pts.indexOf(q)*road.ds-s+raw*1.5)%raw)-raw/2);if(g>70&&(q.x-p.x)**2+(q.z-p.z)**2<500)ok=false}t+=ok}return t}
  const pit=PL?.side??(!land||space(1)*1.12>=space(-1)?1:-1),W0=land?venue.wall||16:16,G=PL?PL.out:W0+7.4,Z=G-7.4,b0=PL?PL.boxes.at(-1).s:-108,b1=PL?PL.boxes[0].s:82,atP=(s,d)=>at(s,d*pit),
   // La explanada del paddock está 12 cm sobre el terreno.
-  paved=(s,d)=>land&&s>b0-45&&s<b1+50&&d>G+12.6&&d<G+68?.12:0,putP=(n,s,d,f,o={})=>put(n,s,d*pit,f,{...o,lift:(o.lift||0)+paved(s,d)}),manP=(n,c,s,d,f,w=0)=>man(n,c,s,d*pit,f,w,paved(s,d))
+  paved=(s,d)=>land&&s>b0-45&&s<b1+50&&d>G+12.6&&d<G+(town&&venue.id==='monaco'?24:68)?.12:0,putP=(n,s,d,f,o={})=>put(n,s,d*pit,f,{...o,lift:(o.lift||0)+paved(s,d)}),manP=(n,c,s,d,f,w=0)=>man(n,c,s,d*pit,f,w,paved(s,d))
  const bends=[];for(let i=0,n=road.pts.length;i<n;i++){const p=road.pts[i],q=road.pts[(i+n-1)%n];if(Math.abs(p.k)>=.0075&&Math.abs(q.k)<.0075&&(!bends.length||i*road.ds-bends.at(-1).s>150))bends.push({s:i*road.ds,side:-Math.sign(p.k),k:p.k})}
 
  const pitStyle=PITS[venue.id]||{post:'#e4e7e8',trim:'#f4f5f4',glass:theme.night?'#f3d9a0':'#34505f',roof:theme.biome==='desert'?'#d9cdb4':'#c3cacf',edge:theme.accent,top:9.2+(venue.id.length%3),over:3+venue.id.length%4*.7,fins:venue.id.length%2===0,podium:true}
  // ---------- Edificio de boxes, calle y explanada ----------
  const solid=(g,x=0,y=0,z=0,yaw=0,mat=painted())=>{const m=new T.Mesh(g,mat);m.position.set(x,y,z);m.rotation.y=yaw;m.receiveShadow=true;if(mat.vertexColors)m.castShadow=true;scene.add(m);return m}
  const lanes=PL&&pitLane(scene,road,theme,TEAMS,{asphalt:surfaces.asphalt,level:quality,native:!land})
+ // En Mónaco el paddock real es angosto: detrás de los boxes ya están la calle y el puerto.
+ const yard=town&&venue.id==='monaco'?24:68
  if(land){
   const apron=surfaces.asphalt.clone();apron.color.set('#b9bdbf');apron.polygonOffset=true;apron.polygonOffsetFactor=-1
-  solid(strip(atP,b0-45,b1+50,G+12.6,G+68,.12),0,0,0,0,apron)
+  solid(strip(atP,b0-45,b1+50,G+12.6,G+yard,.12),0,0,0,0,apron)
   if(venue.id==='silverstone')solid(wing(atP,b0-110,b1+110,G,24));else solid(pits(atP,b0-12.6,b1+12.6,G,pitStyle,TEAMS))
  }
  // ---------- Calle de boxes: un puesto por equipo, con mecánicos y herramientas ----------
@@ -78,7 +80,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
 
  // ---------- Paddock: camiones en fila, motorhomes, generadores y circulación ----------
  const depth=G+(venue.id==='silverstone'?38.6:26.6)
- for(let i=0;i<9;i++){const s=-112+i*25
+ if(yard===68)for(let i=0;i<9;i++){const s=-112+i*25
   putP('semi',s,depth+9,'out',{r:4.2,c:['#ffffff','#ffc9c2','#c4d6ff','#ffd9b0','#c9efd9'][i%5]});putP(i%2?'box_truck':'scania',s+8,depth+6,'out',{r:3.2,c:i%2?TEAMS[(i+3)%10]:null})
   putP('generator_big',s+14,depth+2,'in',{r:2});putP('shelving',s+16,depth-1,'in',{r:1.6});putP('pallet_truck',s+12,depth-2,'in',{r:1});putP('plastic_crate',s+10.6,depth-2.4,.4,{});putP('cardboard_box',s+11.2,depth-2.2,1,{})
   putP('table_set',s+3,depth-2,'in',{r:1.3});putP('plastic_chair',s+5,depth-2.6,'out',{jitter:2});putP('planter',s-2,depth-3.6,'in');putP('planter_b',s+1,depth-3.6,'in');putP('trash_can',s+18,depth-3,'in')
@@ -207,8 +209,10 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
   if(venue.id==='yasmarina')mark('yasmarina',.78,-1,52,78)||mark('yasmarina',.78,1,52,78)
   if(venue.id==='monaco'){ // Túnel en la curva larga junto al mar
    let a=0,best=-1e9;for(let s=raw*.4;s<raw*.62;s+=10){let v=0;for(let q=0;q<260;q+=20){const p=road.sample(s+q),k=Math.abs(p.k);v+=k>.004&&k<.022?1:0;if(k>.035)v-=6;v-=Math.abs(p.grade)*4;for(const d of [-1,1]){const u=road.sample(s+q,d*(W0+11));if(land.wet(u.x,u.z,20))v+=.6}}if(v>best){best=v;a=s}}
+   // Con el mapa se sabe dónde está: del Portier a la bajada al puerto.
+   let long=250;if(town){a=1372;long=464}
    const sea=[-1,1].sort((p,q)=>{const c=d=>[0,80,160,240].reduce((n,z)=>n+[14,30,45].reduce((m,w)=>{const u=road.sample(a+z,d*w);return m+(land.wet(u.x,u.z)?1:0)},0),0);return c(q)-c(p)})[0]
-   const [g,l,m]=tunnel((s,d)=>{const p=road.sample(s,d),c=road.sample(s);return {x:p.x,z:p.z,base:c.y}},a,a+250,W0,sea);const t=solid(g);t.castShadow=strong;solid(l,0,0,0,0,m);icons.push({name:'Túnel',s:a+40});for(let q=-10;q<=260;q+=10)for(const d of [-1,1]){const p=road.sample(a+q,d*(W0+5));taken.push([p.x,p.z,8])}}
+   const [g,l,m]=tunnel((s,d)=>{const p=road.sample(s,d),c=road.sample(s);return {x:p.x,z:p.z,base:c.y}},a,a+long,W0,sea);const t=solid(g);t.castShadow=strong;solid(l,0,0,0,0,m);icons.push({name:'Túnel',s:a+40});for(let q=-10;q<=long+10;q+=10)for(const d of [-1,1]){const p=road.sample(a+q,d*(W0+5));taken.push([p.x,p.z,8])}}
   if(venue.id==='zandvoort')for(const f of [.3,.62,.85])put('windmill',raw*f,(rnd()>.5?1:-1)*(W0+46),'in',{r:7,k:1.3})
   if(/singapore|lasvegas/.test(venue.id)){const real=town?.data.k?.rueda,q=real?{x:real[0],z:real[1],y:land.height(real[0],real[1])}:site(venue.id==='singapore'?.02:.52,-pit,120,70);if(q){field.add('ferris_wheel',q.x,q.y,q.z,real?-real[2]:facing({h:q.h},q.side,'in'),venue.id==='singapore'?1:.9);taken.push([q.x,q.z,72]);icons.push({name:'Rueda',x:q.x,y:q.y,z:q.z,h:120})}}
   // Palmeras en hilera al borde de la pista.

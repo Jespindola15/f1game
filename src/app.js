@@ -45,7 +45,7 @@ import { rivalName, levels, seats } from './session.js'
 import outlines from './outlines.json'
 
 const query = new URLSearchParams(location.search), venue = venues.find((v) => v.id === query.get('track')) || venues[0]
-const record = 'apex2.' + (venue.file ? venue.id : '2001'), names = Object.fromEntries(venues.map((v) => [v.id, v.name]))
+const record = 'apex2.' + (venue.file ? (venue.id === 'monaco' ? 'monaco.b' : venue.id) : '2001'), names = Object.fromEntries(venues.map((v) => [v.id, v.name]))
 const frame = () => new Promise((r) => requestAnimationFrame(r)), gfx = loadOptions(), quality = gfx.values.vegetation, sky = moodOf(THEMES[venue.id])
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
 document.title = 'APEX: ' + venue.name

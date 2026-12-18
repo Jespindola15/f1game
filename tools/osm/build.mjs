@@ -52,7 +52,8 @@ const PLACES = { baku: { baku: /flame tower|alov qüll/i }, singapore: { singapo
 const SUZUKA = { at: [136.5387, 34.8456], c: 0.7697961987549818, s: -0.6301469366297799, tx: -536.1960971724378, tz: 208.00538651451782 }
 const LEVEL = { monaco: 21, singapore: 14, baku: 13, jeddah: 9, lasvegas: 8, saopaulo: 8, mexico: 7, shanghai: 12, madrid: 12 }
 const HIGH = { house: 6.2, detached: 6.2, terrace: 6.6, semidetached_house: 6.4, bungalow: 4.4, garage: 2.9, garages: 2.9, shed: 2.7, hut: 2.9, greenhouse: 3.2, kiosk: 3, roof: 4.6, carport: 2.7, apartments: 17, residential: 13, hotel: 24, office: 18, commercial: 11, retail: 7, industrial: 8.5, warehouse: 9, hangar: 11, school: 8.5, church: 13, cathedral: 22, mosque: 12, stadium: 22, hospital: 18, university: 13, parking: 11, farm_auxiliary: 5, barn: 6.5, service: 3.2, toilets: 3, grandstand: 9, train_station: 9, pavilion: 5 }
-const KIND = (t, h, area) => { const b = t.building || t['building:part']; if (/^(roof|carport|canopy)$/.test(b)) return 6; if (/church|cathedral|chapel|mosque|temple|shrine/.test(b) || t.amenity === 'place_of_worship') return 4; if (/industrial|warehouse|hangar|garage|shed|farm|barn|service|greenhouse|storage/.test(b)) return 3; if (/house|detached|terrace|bungalow|villa|cabin|hut/.test(b) || (b === 'yes' && area < 260 && h < 10.5)) return 0; if (h > 48 || (/office/.test(b) && h > 16) || /glass/.test(t['building:material'] || '')) return 2; if (/commercial|retail|supermarket|hospital|school|university|public|civic|stadium|train_station|sports/.test(b)) return 5; return 1 }
+const GLASS = /shanghai|singapore|miami|austin|lasvegas|melbourne|montreal|baku|jeddah|sakhir|lusail|yasmarina/
+const KIND = (t, h, area, id) => { const b = t.building || t['building:part']; if (/^(roof|carport|canopy)$/.test(b)) return 6; if (/church|cathedral|chapel|mosque|temple|shrine/.test(b) || t.amenity === 'place_of_worship') return 4; if (/industrial|warehouse|hangar|garage|shed|farm|barn|service|greenhouse|storage/.test(b)) return 3; if (/house|detached|terrace|bungalow|villa|cabin|hut/.test(b) || (b === 'yes' && area < 260 && h < 10.5)) return 0; if ((h > 48 && GLASS.test(id) && !/apartments|residential/.test(b)) || (/office/.test(b) && h > 16) || /glass/.test(t['building:material'] || '')) return 2; if (/commercial|retail|supermarket|hospital|school|university|public|civic|stadium|train_station|sports/.test(b)) return 5; return 1 }
 const HOLD = { pier: 'z', breakwater: 'r' }
 const COVER = (t) => {
   if (t.natural === 'water' || /^(reservoir|basin)$/.test(t.landuse) || t.waterway === 'riverbank' || t.waterway === 'dock' || t.leisure === 'marina' && 0) return 'a'
@@ -93,7 +94,7 @@ for (const v of venues.filter((v) => (!only.length || only.includes(v.id)) && fs
       const p = ring(o, 0.5); if (!p) continue; const area = Math.abs(areaOf(p)); if (area < 9 || area > 160000) continue
       const c = centre(p), part = !e.t.building, lv = num(e.t['building:levels']), h = num(e.t.height) || (lv ? lv * 3.15 + (num(e.t['roof:levels']) ? 2.4 : 0.8) : 0) || HIGH[b] || (area < 45 ? 3.2 : area < 120 ? 5 : area < 300 ? (LEVEL[v.id] ? LEVEL[v.id] * 0.8 : 6.4) : LEVEL[v.id] || 8.5)
       const low = num(e.t.min_height) || num(e.t['building:min_level']) * 3.15 || 0
-      all.push({ p: areaOf(p) < 0 ? p.reverse() : p, area, c, h: Math.min(h, 900), low: low < h ? low : 0, part, t: e.t, b, kind: KIND(e.t, h, area) })
+      all.push({ p: areaOf(p) < 0 ? p.reverse() : p, area, c, h: Math.min(h, 900), low: low < h ? low : 0, part, t: e.t, b, kind: KIND(e.t, h, area, v.id) })
     }
   }
   // Si el edificio está dividido en partes con su propia altura, se usan las partes.
