@@ -191,7 +191,7 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
  const strong=true,far=[]
  // Busca un lugar libre y seco cerca de un punto del trazado, alejándose de a poco.
  function site(f,side,from,radius,dry=true){for(let d=from;d<from+420;d+=14)for(const ds of [0,40,-40,90,-90]){const p=road.sample(f*raw+ds,side*d);if(clear(p.x,p.z,radius+W0+3)&&room(p.x,p.z,radius)&&(!dry||!land.wet(p.x,p.z,radius*.6)))return {x:p.x,z:p.z,y:land.height(p.x,p.z),h:p.h,side}}return null}
- function mark(id,f,side,from,radius,{yaw,scale=1,lift=0}={}){const real=town?.data.k?.[id],g=new T.Group(),q=real?{x:real[0],z:real[1],y:land.height(real[0],real[1]),side}:site(f,side,from,radius);if(!q)return null;if(real)yaw=-real[2];MARKS[id](g,theme.night,ticks);g.position.set(q.x,q.y-.4+lift,q.z);g.rotation.y=yaw??facing({h:q.h},side,'in');g.scale.setScalar(scale);g.traverse(o=>{if(o.isMesh){o.castShadow=strong&&!o.material.transparent}});scene.add(g);taken.push([q.x,q.z,radius]);icons.push({name:id,x:q.x,y:q.y,z:q.z,h:60*scale});return q}
+ function mark(id,f,side,from,radius,{yaw,scale=1,lift=0}={}){const real=town?.data.k?.[id];if(town&&!real&&id!=='sakhir')return null;const g=new T.Group(),q=real?{x:real[0],z:real[1],y:land.height(real[0],real[1]),side}:site(f,side,from,radius);if(!q)return null;if(real)yaw=-real[2];MARKS[id](g,theme.night,ticks);g.position.set(q.x,q.y-.4+lift,q.z);g.rotation.y=yaw??facing({h:q.h},side,'in');g.scale.setScalar(scale);g.traverse(o=>{if(o.isMesh){o.castShadow=strong&&!o.material.transparent}});scene.add(g);taken.push([q.x,q.z,radius]);icons.push({name:id,x:q.x,y:q.y,z:q.z,h:60*scale});return q}
  if(land){
   if(venue.id==='sakhir')mark('sakhir',.03,-pit,64,15)
   if(venue.id==='shanghai')for(const s of [58,-176]){const g=new T.Group(),p=at(s,0);MARKS.shanghai(g);g.position.set(p.x,p.base,p.z);g.rotation.y=-p.h;scene.add(g);icons.push({name:'Alas de la recta',s})}
@@ -227,14 +227,14 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
  }
  // Rincones propios de cada sede con modelos nuevos.
  if(land){
-  const spot=(name,f,side,from,r,o={})=>{if(town&&/^flats|^office/.test(name))return null;const q=site(f,side,from,r);if(!q)return null;field.add(name,q.x,q.y-.1,q.z,o.yaw??facing({h:q.h},side,'in')+(o.turn||0),o.k||1,o.c||null);taken.push([q.x,q.z,r]);icons.push({name:o.name||name,x:q.x,y:q.y,z:q.z,h:o.h||30});return q}
+  const spot=(name,f,side,from,r,o={})=>{if(town)return null;const q=site(f,side,from,r);if(!q)return null;field.add(name,q.x,q.y-.1,q.z,o.yaw??facing({h:q.h},side,'in')+(o.turn||0),o.k||1,o.c||null);taken.push([q.x,q.z,r]);icons.push({name:o.name||name,x:q.x,y:q.y,z:q.z,h:o.h||30});return q}
   // Playa o terraza: filas de sombrillas con reposeras.
-  const terrace=(f,side,n,rows,kind='beach_umbrella',from=9)=>{const s0=f*raw;let c=0;for(let r=0;r<rows;r++)for(let i=0;i<n;i++){const s=s0+i*4.4+r*1.3,d=side*(wallOf(s,side)+from+r*4.6);if(!put(kind,s,d,rnd()*6,{r:1.5,gap:wallOf(s,side)*.8}))continue;c++;put('sun_lounger',s+1.3,d+side*.4,'in',{force:true});if(i%2)put('sun_lounger',s-1.3,d+side*.4,'in',{force:true});if(rnd()<.5)man(pick(people.names.slice(0,10)),pick(['talk','idle','phone','look']),s+1.9,d-side*1.1,'in')}return c}
+  const terrace=(f,side,n,rows,kind='beach_umbrella',from=9)=>{if(town)return 0;const s0=f*raw;let c=0;for(let r=0;r<rows;r++)for(let i=0;i<n;i++){const s=s0+i*4.4+r*1.3,d=side*(wallOf(s,side)+from+r*4.6);if(!put(kind,s,d,rnd()*6,{r:1.5,gap:wallOf(s,side)*.8}))continue;c++;put('sun_lounger',s+1.3,d+side*.4,'in',{force:true});if(i%2)put('sun_lounger',s-1.3,d+side*.4,'in',{force:true});if(rnd()<.5)man(pick(people.names.slice(0,10)),pick(['talk','idle','phone','look']),s+1.9,d-side*1.1,'in')}return c}
   const marina=(name,n,min=24,max=210)=>{const a=[];for(let m=0;m<1600&&a.length<n;m++){const p=road.pts[Math.floor(rnd()*road.pts.length)],t=rnd()*6.28,d=between(min,max),x=p.x+Math.cos(t)*d,z=p.z+Math.sin(t)*d;if(!land.sail(x,z)||a.some(b=>Math.hypot(b[0]-x,b[1]-z)<16))continue;a.push([x,z]);field.add(name,x,land.level-.12,z,rnd()*6.28,1)}}
-  const stack=(f,side,n)=>{for(let i=0;i<n;i++){const s=f*raw+i*7.2,d=side*(wallOf(s,side)+13);for(let h=0;h<1+(i*7)%3;h++)if(h===0?put((i+h)%2?'container_red':'container_blue',s,d,'fwd',{r:3}):true)h&&put((i+h)%2?'container_red':'container_blue',s,d,'fwd',{lift:h*2.58,force:true});else break}}
+  const stack=(f,side,n)=>{if(town)return;for(let i=0;i<n;i++){const s=f*raw+i*7.2,d=side*(wallOf(s,side)+13);for(let h=0;h<1+(i*7)%3;h++)if(h===0?put((i+h)%2?'container_red':'container_blue',s,d,'fwd',{r:3}):true)h&&put((i+h)%2?'container_red':'container_blue',s,d,'fwd',{lift:h*2.58,force:true});else break}}
   const V=venue.id
   if(V==='jeddah'){spot('mosque_blue',.3,-1,60,48,{name:'Mezquita de la costa',h:70})||spot('mosque_blue',.6,1,60,48);marina('jet_ski',10);stack(.52,1,9)
-   const q=site(.14,-1,90,16)||site(.14,1,70,16);if(q){const g=new T.Group();MARKS.jeddah(g,theme.night,ticks);g.position.set(q.x,q.y,q.z);scene.add(g);taken.push([q.x,q.z,18]);icons.push({name:'Mástil de la bandera',x:q.x,y:q.y,z:q.z,h:120})}}
+   const q=town?null:site(.14,-1,90,16)||site(.14,1,70,16);if(q){const g=new T.Group();MARKS.jeddah(g,theme.night,ticks);g.position.set(q.x,q.y,q.z);scene.add(g);taken.push([q.x,q.z,18]);icons.push({name:'Mástil de la bandera',x:q.x,y:q.y,z:q.z,h:120})}}
   if(V==='sakhir')spot('mosque_gold',.42,1,120,30,{h:40})||spot('mosque_gold',.42,-1,120,30,{h:40})
   if(V==='lusail')spot('mosque_gold',.55,1,130,30,{h:40})||spot('mosque_gold',.55,-1,130,30,{h:40})
   if(V==='baku'){spot('mosque_gold',.7,-1,70,30,{h:40});stack(.9,1,6)}
@@ -262,6 +262,8 @@ export async function dressWorld({scene,road,venue,circuit,quality,distance=1,as
  // ---------- Ciudad real ----------
  let built=null
  if(town&&mesh)town.houses=town.houses.filter(q=>!q.p.some(([x,z])=>ground.inside(x,z)))
+ // Mezquitas: el modelo con cúpula y minaretes, en el lugar y con el tamaño de cada una.
+ if(town&&land&&/jeddah|sakhir|lusail|yasmarina|baku/.test(venue.id))town.houses=town.houses.filter(b=>{if(b.kind!==4)return true;const x=b.p.reduce((a,p)=>a+p[0],0)/b.p.length,z=b.p.reduce((a,p)=>a+p[1],0)/b.p.length;let l=0,a=0;b.p.forEach((p,i)=>{const q=b.p[(i+1)%b.p.length],d=Math.hypot(q[0]-p[0],q[1]-p[1]);if(d>l){l=d;a=Math.atan2(q[1]-p[1],q[0]-p[0])}});const r=Math.max(...b.p.map(p=>Math.hypot(p[0]-x,p[1]-z))),n=r>24?'mosque_blue':'mosque_gold',[w,,d]=field.size(n),k=r*1.7/Math.max(w,d);if(k<.25)return true;field.add(n,x,land.height(x,z)-.1,z,-a,Math.min(1.6,k));return false})
  if(town){built=buildings(scene,town,ground,theme,venue,quality);bridges(scene,town,ground,road,theme)
   for(const q of town.polys)if(q.k==='p'){ // Autos estacionados en los playones que existen
    let best=0,a=0;q.o.forEach(([x,z],i)=>{const [u,v]=q.o[(i+1)%q.o.length],l=Math.hypot(u-x,v-z);if(l>best){best=l;a=Math.atan2(v-z,u-x)}})
